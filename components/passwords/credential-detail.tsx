@@ -1,0 +1,201 @@
+"use client";
+
+import Link from "next/link";
+import { CalendarClock, Ellipsis, ExternalLink, LifeBuoy, ListPlus, Lock, Pencil, ShieldAlert, Star, StarOff, StickyNote, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { Credential } from "@/lib/types";
+import type { CredentialHealth } from "@/lib/password-health";
+import { getStrength, PASSWORD_MAX_AGE_DAYS } from "@/lib/password-health";
+import { credentialCategories, hostOf, lastUsedLabel, safeHref } from "@/lib/credentials";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { byId } from "@/lib/selectors";
+import { useVault } from "@/lib/vault-store";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { CopyField } from "@/components/common/copy-field";
+import { DetailOverlay } from "@/components/common/detail-overlay";
+import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
+import { SiteMark } from "@/components/passwords/site-mark";
+import { PasswordField } from "@/components/passwords/password-field";
+import { RelatedItemsSection } from "@/components/relations/related-items-section";
+
+type CredentialDetailProps = {
+  credential: Credential;
+  health?: CredentialHealth;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onTogglePin: () => void;
+  onUsed: () => void;
+};
+
+function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-10 items-center justify-between gap-3 py-1.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-right text-sm font-medium tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+export function CredentialDetail({ credential, health, open, onOpenChange, onEdit, onDelete, onTogglePin, onUsed }: CredentialDetailProps) {
+  const { contacts, credentials } = useVault();
+  const href = safeHref(credential.url);
+  const host = hostOf(href ?? credential.url);
+  const reusedNames = (health?.reusedWith ?? []).map((id) => byId(credentials, id)?.name).filter((name): name is string => Boolean(name));
+  const ageYears = health?.ageDays ? Math.floor(health.ageDays / 365) : 0;
+  const category = credentialCategories[credential.category];
+  const CategoryIcon = category.icon;
+  const recovery = byId(contacts, credential.recoveryContactId);
+  const usernameContact = byId(contacts, credential.contactId);
+  const warnings = [
+    health?.weak && {
+      title: "This password is weak",
+      body: `${getStrength(credential.password).feedback ?? "It's short or easy to guess."} Generate a stronger one and change it on the site.`,
+      tone: "text-destructive",
+    },
+    health?.reused && {
+      title: "This password is reused",
+      body: `${reusedNames.length > 0 ? `${reusedNames.slice(0, 3).join(", ")}${reusedNames.length > 3 ? ` and ${reusedNames.length - 3} more` : ""} ${reusedNames.length === 1 ? "uses" : "use"} the same password.` : "Another login uses the same password."} If one site leaks, the others are at risk too.`,
+      tone: "text-warning",
+    },
+    health?.old && {
+      title: "This password is old",
+      body: `Changed ${ageYears > 1 ? `over ${ageYears} years` : `more than ${PASSWORD_MAX_AGE_DAYS} days`} ago. Consider changing it, especially for banking and email.`,
+      tone: "text-muted-foreground",
+    },
+  ].filter((warning) => warning !== undefined && warning !== false);
+
+  return (
+    <DetailOverlay
+      open={open}
+      onOpenChange={onOpenChange}
+      header={<SiteMark credential={credential} size="lg" className="mb-2" />}
+      title={credential.name}
+      description={host || category.label}
+      footer={
+        <>
+          <Button variant="outline" className="h-11 flex-1 md:h-9" onClick={onEdit}>
+            <Pencil aria-hidden />
+            Edit login
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="More actions">
+                <Ellipsis aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onSelect={onTogglePin}>
+                {credential.favorite ? <StarOff aria-hidden /> : <Star aria-hidden />}
+                {credential.favorite ? "Unpin" : "Pin to top"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <Trash2 aria-hidden />
+                Delete login
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {warnings.map((warning) => (
+          <div key={warning.title} className="flex items-start gap-3 rounded-xl border bg-card p-3">
+            <ShieldAlert className={cn("mt-0.5 size-4 shrink-0", warning.tone)} aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{warning.title}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{warning.body}</p>
+            </div>
+          </div>
+        ))}
+        {warnings.length > 0 && (
+          <Button variant="outline" className="h-11 w-full md:h-9" onClick={onEdit}>
+            Change password
+          </Button>
+        )}
+
+        <dl className="divide-y rounded-xl border bg-card px-4">
+          <CopyField label={usernameContact ? `Username · ${usernameContact.label}` : "Username"} value={credential.username || undefined} />
+          <PasswordField key={`${credential.id}-${open}`} password={credential.password} onCopied={onUsed} />
+          {credential.url && (
+            <div className="flex min-h-12 items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <dt className="text-xs text-muted-foreground">Website</dt>
+                <dd className="mt-0.5 truncate text-sm font-medium">{host}</dd>
+                {!href && <dd className="text-xs text-muted-foreground">This link can&apos;t be opened safely. Edit it to fix.</dd>}
+              </div>
+              {href && (
+                <Button variant="ghost" size="icon" className="size-10 shrink-0 text-muted-foreground hover:text-foreground md:size-8" asChild>
+                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${host} in a new tab`} title={`Open ${host}`} onClick={onUsed}>
+                    <ExternalLink aria-hidden />
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
+        </dl>
+
+        <RelatedItemsSection item={{ collection: "credentials", id: credential.id }} onNavigate={() => onOpenChange(false)} />
+
+        <DetailAccordion>
+          {recovery && (
+            <DetailAccordionSection value="recovery" title="Recovery" icon={LifeBuoy} meta={recovery.label}>
+              <dl>
+                <CopyField label={recovery.kind === "email" ? "Recovery email" : "Recovery phone"} value={recovery.value} mono={recovery.kind === "phone"} />
+              </dl>
+              <Link
+                href={`/emails-mobile?id=${recovery.id}`}
+                onClick={() => onOpenChange(false)}
+                className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
+              >
+                View in Emails &amp; mobile
+              </Link>
+            </DetailAccordionSection>
+          )}
+          {credential.customFields.length > 0 && (
+            <DetailAccordionSection value="fields" title="Custom fields" icon={ListPlus} meta={credential.customFields.length}>
+              <dl className="divide-y">
+                {credential.customFields.map((field) => (
+                  <CopyField key={field.id} label={field.label} value={field.value} />
+                ))}
+              </dl>
+            </DetailAccordionSection>
+          )}
+          {credential.notes && (
+            <DetailAccordionSection value="notes" title="Notes" icon={StickyNote}>
+              <p className="text-sm whitespace-pre-line">{credential.notes}</p>
+            </DetailAccordionSection>
+          )}
+          <DetailAccordionSection value="details" title="Details" icon={CalendarClock}>
+            <dl className="divide-y">
+              <MetaRow label="Category">
+                <span className="inline-flex items-center gap-1.5">
+                  <CategoryIcon className="size-4 text-muted-foreground" aria-hidden />
+                  {category.label}
+                </span>
+              </MetaRow>
+              <MetaRow label="Last used">{lastUsedLabel(credential.lastUsedAt)}</MetaRow>
+              <MetaRow label="Password changed">{formatDate(credential.passwordChangedAt)}</MetaRow>
+              <MetaRow label="Last updated">{formatDateTime(credential.updatedAt)}</MetaRow>
+              <MetaRow label="Added">{formatDate(credential.createdAt)}</MetaRow>
+            </dl>
+          </DetailAccordionSection>
+        </DetailAccordion>
+
+        <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <Lock className="size-3.5" aria-hidden />
+          Stored only in your vault
+        </p>
+      </div>
+    </DetailOverlay>
+  );
+}

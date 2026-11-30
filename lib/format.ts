@@ -1,0 +1,117 @@
+const DAY_MS = 86_400_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function pad(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+export function localDateIso(date: Date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function nowIso() {
+  return new Date().toISOString();
+}
+
+export function todayIso() {
+  return localDateIso(new Date());
+}
+
+
+function calendarDate(iso: string) {
+  if (iso.length <= 10) return iso;
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime()) ? iso.slice(0, 10) : localDateIso(parsed);
+}
+
+export function daysUntil(iso: string, from = todayIso()) {
+  return Math.round((Date.parse(calendarDate(iso)) - Date.parse(from)) / DAY_MS);
+}
+
+export function formatDate(iso?: string) {
+  if (!iso) return "—";
+  const [y, m, d] = calendarDate(iso).split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+export function formatShortDate(iso: string) {
+  const [, m, d] = calendarDate(iso).split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
+}
+
+export function formatDateTime(iso: string) {
+  const date = new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  const h = date.getHours();
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}, ${h % 12 || 12}:${pad(date.getMinutes())} ${h >= 12 ? "pm" : "am"}`;
+}
+
+export function formatRelative(iso: string, now = nowIso()) {
+  const diff = Date.parse(iso) - Date.parse(now);
+  const minutes = Math.round(Math.abs(diff) / 60_000);
+  if (minutes < 1) return "just now";
+  const days = Math.round(minutes / 1440);
+  const value = minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.round(minutes / 60)}h` : `${days} ${days === 1 ? "day" : "days"}`;
+  return diff >= 0 ? `in ${value}` : `${value} ago`;
+}
+
+export function formatFileSize(kb: number) {
+  return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+}
+
+export function formatInr(amount: number) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount);
+}
+
+export function formatNumber(value: number) {
+  return new Intl.NumberFormat("en-IN").format(value);
+}
+
+export const MASKED_AMOUNT = "₹ ••••••";
+
+export function maskNumber(value: string) {
+  const visibleFrom = value.replace(/[^a-z0-9]/gi, "").length - 4;
+  let seen = 0;
+  return value.replace(/[a-z0-9]/gi, (char) => (seen++ < visibleFrom ? "•" : char));
+}
+
+export function lastFour(value: string) {
+  return value.replace(/\D/g, "").slice(-4);
+}
+
+export function initialsOf(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+export function plural(count: number, one: string, many = `${one}s`) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+export function newId(prefix: string) {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export type ExpiryTone = "expired" | "soon" | "valid";
+
+export type ExpiryStatus = { tone: ExpiryTone; days: number; label: string };
+
+export const EXPIRY_WINDOW_DAYS = 60;
+
+export function getExpiryStatus(expiresOn?: string): ExpiryStatus | null {
+  if (!expiresOn) return null;
+  const days = daysUntil(expiresOn);
+  if (days < 0) return { tone: "expired", days, label: "Expired" };
+  if (days <= EXPIRY_WINDOW_DAYS) return { tone: "soon", days, label: days === 0 ? "Expires today" : `Expires in ${plural(days, "day")}` };
+  return { tone: "valid", days, label: `Valid till ${formatDate(expiresOn)}` };
+}
+
+export const expiryToneClass: Record<ExpiryTone, string> = {
+  expired: "bg-destructive/10 text-destructive",
+  soon: "bg-warning/12 text-warning",
+  valid: "bg-success/10 text-success",
+};

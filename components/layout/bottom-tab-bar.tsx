@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { isActivePath, navItemByHref } from "@/lib/nav";
+import { MobileNavSheet } from "@/components/layout/mobile-nav";
+
+const tabs = [
+  { label: "Home", href: "/", match: ["/"], icon: navItemByHref("/").icon },
+  { label: "Documents", href: "/documents", match: ["/documents"], icon: navItemByHref("/documents").icon },
+  { label: "Cards", href: "/credit-cards", match: ["/credit-cards", "/debit-cards"], icon: navItemByHref("/credit-cards").icon },
+  { label: "Passwords", href: "/passwords", match: ["/passwords"], icon: navItemByHref("/passwords").icon },
+];
+
+const tabClass =
+  "flex min-h-14 w-full flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground";
+
+export function BottomTabBar() {
+  const pathname = usePathname();
+
+  const renderTab = (tab: (typeof tabs)[number]) => {
+    const active = tab.match.some((href) => isActivePath(pathname, href));
+    const Icon = tab.icon;
+    return (
+      <li key={tab.href}>
+        <Link href={tab.href} aria-current={active ? "page" : undefined} className={tabClass}>
+          <span
+            className={cn(
+              "flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150",
+              active && "bg-primary/10 text-primary"
+            )}
+          >
+            <Icon className="size-5" aria-hidden />
+          </span>
+          {tab.label}
+        </Link>
+      </li>
+    );
+  };
+
+  return (
+    <nav
+      aria-label="Quick navigation"
+      data-bottom-tab-bar
+      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <ul className="grid grid-cols-5">
+        {tabs.map(renderTab)}
+        <li>
+          <MobileNavSheet>
+            <button type="button" className={tabClass}>
+              <span className="flex h-7 w-12 items-center justify-center rounded-full">
+                <Menu className="size-5" aria-hidden />
+              </span>
+              More
+            </button>
+          </MobileNavSheet>
+        </li>
+      </ul>
+    </nav>
+  );
+}

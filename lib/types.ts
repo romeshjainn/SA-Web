@@ -1,0 +1,359 @@
+import type { LucideIcon } from "lucide-react";
+import type { Envelope } from "@/lib/crypto/types";
+import type { AttachmentMime } from "@/lib/files/sniff";
+
+export type SettingOption = {
+  value: string;
+  label: string;
+  icon?: LucideIcon;
+};
+
+export type SettingsSectionMeta = {
+  id: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  tint: string;
+  group: string;
+};
+
+export type Profile = {
+  name: string;
+  emailId: string;
+  phoneId: string;
+  altPhoneId?: string;
+  dateOfBirth: string;
+  city: string;
+  country: string;
+  vaultId: string;
+  memberSince: string;
+  verified: boolean;
+};
+
+export type StorageUsage = {
+  usedMb: number;
+  totalMb: number;
+  items: number;
+  files: number;
+};
+
+export type Credit = {
+  name: string;
+  role: string;
+};
+
+export type AppInfo = {
+  name: string;
+  version: string;
+  build: string;
+  releasedOn: string;
+  credits: Credit[];
+};
+
+export type LinkableCollection =
+  | "documents"
+  | "vehicles"
+  | "bankAccounts"
+  | "debitCards"
+  | "creditCards"
+  | "credentials"
+  | "contacts"
+  | "notes";
+
+export type ItemRef = { collection: LinkableCollection; id: string };
+
+export type DocumentTypeId =
+  | "aadhaar"
+  | "pan"
+  | "passport"
+  | "driving-license"
+  | "voter-id"
+  | "certificate"
+  | "marksheet"
+  | "custom";
+
+export type DocumentFieldSpec = {
+  key: string;
+  label: string;
+  placeholder?: string;
+  type?: "text" | "date" | "tel" | "select";
+  options?: string[];
+  inputMode?: "numeric" | "text";
+  mono?: boolean;
+  half?: boolean;
+};
+
+export type CustomField = {
+  id: string;
+  label: string;
+  value: string;
+};
+
+export type DocumentFile = {
+  id: string;
+  name: string;
+  kind: "pdf" | "image";
+  sizeKb: number;
+  pages?: number;
+  mime?: AttachmentMime;
+  sizeBytes?: number;
+  sha256?: string;
+  wrappedKey?: Envelope;
+};
+
+export type ShareLink = {
+  id: string;
+  url: string;
+  createdAt: string;
+  expiresAt: string;
+  allowDownload: boolean;
+  views: number;
+  recipient?: string;
+};
+
+export type VaultDocument = {
+  id: string;
+  type: DocumentTypeId;
+  title: string;
+  holder: string;
+  number: string;
+  issuer: string;
+  issuedOn?: string;
+  expiresOn?: string;
+  values: Record<string, string>;
+  customFields: CustomField[];
+  files: DocumentFile[];
+  updatedAt: string;
+  tags?: string[];
+  customTypeLabel?: string;
+  reminderDays?: number;
+  favorite?: boolean;
+  links?: ItemRef[];
+};
+
+export type VehicleType = "car" | "motorcycle" | "scooter";
+
+export type FuelType = "Petrol" | "Diesel" | "Electric" | "CNG" | "Hybrid";
+
+export type VehicleTone = "blue" | "amber" | "teal" | "violet";
+
+export type VehicleDocumentKind = "rc" | "insurance" | "puc" | "invoice" | "service" | "other";
+
+export type VehicleDocument = {
+  id: string;
+  kind: VehicleDocumentKind;
+  title: string;
+  file: DocumentFile;
+  addedOn: string;
+  expiresOn?: string;
+};
+
+export type Vehicle = {
+  id: string;
+  type: VehicleType;
+  tone: VehicleTone;
+  nickname: string;
+  make: string;
+  model: string;
+  variant: string;
+  year?: number;
+  fuel: FuelType;
+  colour: string;
+  registrationNumber: string;
+  specs: Record<string, string>;
+  registration: {
+    rto: string;
+    registeredOn: string;
+    validTill: string;
+    chassisNumber: string;
+    engineNumber: string;
+    vehicleClass: string;
+  };
+  ownership: {
+    owner: string;
+    serial: string;
+    purchasedOn: string;
+    dealer: string;
+    financer?: string;
+  };
+  insurance: {
+    provider: string;
+    policyNumber: string;
+    plan: string;
+    idv: string;
+    premium: string;
+    ncb: string;
+    validTill: string;
+  };
+  puc?: {
+    certificateNumber: string;
+    centre: string;
+    validTill: string;
+  };
+  service: {
+    odometerKm?: number;
+    lastServiceOn: string;
+    nextServiceOn: string;
+    workshop: string;
+  };
+  customFields: CustomField[];
+  documents: VehicleDocument[];
+  updatedAt: string;
+  links?: ItemRef[];
+};
+
+export type ShareStatus = "active" | "expired" | "revoked";
+
+export type ShareActivity = {
+  id: string;
+  linkId: string;
+  action: "created" | "viewed" | "downloaded";
+  device?: string;
+  location?: string;
+  at: string;
+};
+
+export type Share = {
+  id: string;
+  link: ShareLink;
+  documentIds: string[];
+  fileIds?: string[];
+  status: ShareStatus;
+  endedAt?: string;
+  activity: ShareActivity[];
+};
+
+export type BankId = "hdfc" | "sbi" | "icici" | "axis" | "kotak" | "other";
+
+export type BankAccountType = "Savings" | "Salary" | "Current" | "NRE" | "NRO";
+
+export type BankAccount = {
+  id: string;
+  bank: BankId;
+  bankName: string;
+  nickname: string;
+  type: BankAccountType;
+  holder: string;
+  jointHolder?: string;
+  accountNumber: string;
+  ifsc: string;
+  micr?: string;
+  swift?: string;
+  branch: string;
+  branchAddress?: string;
+  customerId?: string;
+  upiId?: string;
+  nominee?: string;
+  openedOn?: string;
+  balance?: number;
+  balanceUpdatedOn?: string;
+  primary?: boolean;
+  mobileId?: string;
+  emailId?: string;
+  customFields: CustomField[];
+  links?: ItemRef[];
+};
+
+export type CardNetwork = "visa" | "mastercard" | "rupay" | "amex";
+
+export type DebitCard = {
+  id: string;
+  accountId: string;
+  nickname: string;
+  number: string;
+  expiry: string;
+  cvv: string;
+  network: CardNetwork;
+  tier: string;
+  contactless: boolean;
+  atmLimit?: number;
+  posLimit?: number;
+  customFields: CustomField[];
+  links?: ItemRef[];
+};
+
+export type CredentialCategory = "social" | "banking" | "work" | "shopping" | "email" | "custom";
+
+export type Credential = {
+  id: string;
+  name: string;
+  url: string;
+  username: string;
+  contactId?: string;
+  recoveryContactId?: string;
+  password: string;
+  category: CredentialCategory;
+  favorite: boolean;
+  notes?: string;
+  customFields: CustomField[];
+  createdAt: string;
+  updatedAt: string;
+  passwordChangedAt: string;
+  lastUsedAt?: string;
+  links?: ItemRef[];
+};
+
+export type CreditCard = {
+  id: string;
+  nickname: string;
+  bank: BankId;
+  bankName: string;
+  holder: string;
+  number: string;
+  expiry: string;
+  cvv: string;
+  network: CardNetwork;
+  tier: string;
+  contactless: boolean;
+  creditLimit: number;
+  outstanding: number;
+  minimumDue: number;
+  statementDay: number;
+  dueDay: number;
+  autopay: boolean;
+  autopayAccountId?: string;
+  rewards?: string;
+  annualFee?: number;
+  notes?: string;
+  customFields: CustomField[];
+  links?: ItemRef[];
+};
+
+export type NoteType = "note" | "link";
+
+export type ChecklistItem = { id: string; text: string; done: boolean };
+
+export type NoteItem = {
+  id: string;
+  type: NoteType;
+  title: string;
+  content?: string;
+  url?: string;
+  siteName?: string;
+  tags: string[];
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+  archived?: boolean;
+  favorite?: boolean;
+  checklist?: ChecklistItem[];
+  category?: string;
+  links?: ItemRef[];
+};
+
+export type ContactKind = "email" | "phone";
+
+export type Contact = {
+  id: string;
+  kind: ContactKind;
+  value: string;
+  label: string;
+  primary?: boolean;
+  note?: string;
+  addedOn: string;
+  links?: ItemRef[];
+};
+
+export type Preferences = {
+  maskByDefault: boolean;
+};

@@ -1,0 +1,119 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { CloudOff, Loader2, Timer } from "lucide-react";
+import { useVaultSession } from "@/lib/vault/session-provider";
+import { vaultSessionMessage } from "@/lib/vault/errors";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { BrandMark } from "@/components/layout/brand-mark";
+import { FormMessage } from "@/components/auth/form-message";
+import { PasswordInput } from "@/components/auth/password-input";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+import { LockNotice } from "@/components/lock/lock-notice";
+import { useRetryCountdown } from "@/components/lock/use-retry-countdown";
+
+type LockScreenProps = {
+  onForgot: () => void;
+};
+
+export function LockScreen({ onForgot }: LockScreenProps) {
+  const { unlock, unlockRetryAt, keyringSource, lockNotice } = useVaultSession();
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const seconds = useRetryCountdown(unlockRetryAt);
+  const waiting = seconds > 0;
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || waiting) return;
+    if (!password) {
+      setError("Enter your master password.");
+      inputRef.current?.focus();
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      await unlock(password);
+    } catch (caught) {
+      setPassword("");
+      setError(vaultSessionMessage(caught));
+      inputRef.current?.focus();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div>
+      <section className="rounded-xl border bg-card p-5 shadow-card md:p-6" aria-labelledby="lock-title">
+        <form onSubmit={handleSubmit} className="flex flex-col items-center text-center" noValidate>
+          <BrandMark className="size-12 rounded-xl [&>svg]:size-6" />
+          <h1 id="lock-title" className="mt-4 text-lg font-semibold tracking-tight">
+            Vault is locked
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {lockNotice === "password_changed" || lockNotice === "password_changed_elsewhere"
+              ? "Enter your new master password to continue."
+              : "Enter your master password to continue."}
+          </p>
+          {lockNotice && <LockNotice notice={lockNotice} className="mt-4 w-full" />}
+          {keyringSource === "cache" && (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border bg-subtle px-2 py-1 text-xs text-muted-foreground">
+              <CloudOff className="size-3.5" aria-hidden />
+              Offline · unlocking with keys saved on this device
+            </p>
+          )}
+          <div className="mt-6 w-full space-y-3 text-left">
+            {error && <FormMessage tone="error">{error}</FormMessage>}
+            <Label htmlFor="unlock-password" className="sr-only">
+              Master password
+            </Label>
+            <PasswordInput
+              ref={inputRef}
+              id="unlock-password"
+              name="master-password"
+              placeholder="Master password"
+              autoComplete="off"
+              autoFocus
+              required
+              value={password}
+              disabled={pending}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (error) setError(null);
+              }}
+              error={error ?? undefined}
+              className="font-mono"
+            />
+          </div>
+          <Button type="submit" disabled={pending || waiting} className="mt-3 h-11 w-full md:h-9">
+            {pending ? (
+              <>
+                <Loader2 className="motion-safe:animate-spin" aria-hidden />
+                Unlocking…
+              </>
+            ) : waiting ? (
+              <>
+                <Timer aria-hidden />
+                <span className="tabular-nums">Try again in {seconds}s</span>
+              </>
+            ) : (
+              "Unlock"
+            )}
+          </Button>
+          <Button type="button" variant="link" className="mt-2 h-11 text-xs md:h-8" onClick={onForgot}>
+            Forgot master password?
+          </Button>
+        </form>
+      </section>
+      <div className="mt-5 flex items-center justify-center gap-3 text-sm text-muted-foreground">
+        <span>Not you?</span>
+        <SignOutButton />
+      </div>
+    </div>
+  );
+}

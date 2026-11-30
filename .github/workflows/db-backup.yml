@@ -1,0 +1,106 @@
+name: Encrypted database backup
+
+# Requires repository secrets (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_DB_URL        Session-pooler connection string (port 5432) of the production database.
+#   BACKUP_AGE_RECIPIENTS  age public key(s) "age1..." (space/newline separated). The private key stays offline.
+# Optional, for the attachments bucket (Supabase -> Storage -> S3 Connection -> access keys):
+#   SUPABASE_S3_ENDPOINT, SUPABASE_S3_REGION, SUPABASE_S3_ACCESS_KEY_ID, SUPABASE_S3_SECRET_ACCESS_KEY
+# Optional repository variable: BACKUP_RETENTION_DAYS (default 30, GitHub caps it at 90).
+# See docs/OPERATIONS.md.
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PG_MAJOR: "17"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check required secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
+        run: |
+          missing=0
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Secret SUPABASE_DB_URL is not set"; missing=1; fi
+          if [ -z "$AGE_RECIPIENTS" ]; then echo "::error::Secret BACKUP_AGE_RECIPIENTS is not set"; missing=1; fi
+          exit "$missing"
+
+      - name: Install pg_dump ${{ env.PG_MAJOR }} and age
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" age
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+
+      - name: Dump and encrypt database
+        id: dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
+        run: bash scripts/backup-db.sh backups
+
+      - name: Back up attachments bucket (ciphertext) and encrypt
+        env:
+          AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
+          S3_ENDPOINT: ${{ secrets.SUPABASE_S3_ENDPOINT }}
+          AWS_REGION: ${{ secrets.SUPABASE_S3_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "$S3_ENDPOINT" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] || [ -z "$AWS_REGION" ]; then
+            echo "::warning::Storage backup skipped: SUPABASE_S3_* secrets are not configured. Attachments are NOT backed up by this run."
+            exit 0
+          fi
+          recipients=()
+          for r in $AGE_RECIPIENTS; do recipients+=(-r "$r"); done
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          aws configure set default.s3.addressing_style path
+          aws s3 sync "s3://attachments" "$work/attachments" --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          count="$(find "$work/attachments" -type f | wc -l | tr -d ' ')"
+          name="vault-storage-$(date -u +%Y%m%dT%H%M%SZ).tar.age"
+          tar -C "$work" -cf - attachments | age --encrypt "${recipients[@]}" --output "backups/$name"
+          (cd backups && sha256sum "$name" > "$name.sha256")
+          echo "Storage backup: $count object(s) in backups/$name"
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-backup-${{ github.run_id }}
+          path: backups/
+          if-no-files-found: error
+          retention-days: ${{ vars.BACKUP_RETENTION_DAYS || 30 }}
+          compression-level: 0
+
+      - name: Summary
+        env:
+          NAME: ${{ steps.dump.outputs.name }}
+          SIZE: ${{ steps.dump.outputs.size }}
+        run: |
+          {
+            echo "### Encrypted backup"
+            echo "- Database: \`$NAME\` ($SIZE bytes, age-encrypted)"
+            echo "- Artifact: \`vault-backup-${{ github.run_id }}\`"
+            echo "- Restore: see docs/OPERATIONS.md (scripts/restore-db.sh)"
+          } >> "$GITHUB_STEP_SUMMARY"
