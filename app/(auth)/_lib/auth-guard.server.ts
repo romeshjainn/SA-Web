@@ -1,6 +1,6 @@
 import "server-only";
-import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
+import type { VaultOwner } from "@/lib/auth/owner";
 import { createLogger } from "@/lib/security/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerEnv } from "@/lib/supabase/server-env";
@@ -8,48 +8,41 @@ import { clientIpFrom, hashClientIp } from "@/lib/sharing/server/secrets";
 import {
   checkAuthRateLimit,
   createSignInDeviceToken,
+  ownerSubject,
   SIGN_IN_DEVICE_COOKIE,
   SIGN_IN_DEVICE_COOKIE_MAX_AGE_SECONDS,
   signInDeviceHash,
-  type AuthRateLimitFlow,
   type AuthRateLimitOutcome,
 } from "./auth-guard";
 
 const log = createLogger("auth.rate-limit");
 
-function emailHashOf(salt: string, email: string) {
-  return createHmac("sha256", salt).update(`email:${email.toLowerCase()}`, "utf8").digest("hex");
-}
-
-export async function authRateLimit(flow: AuthRateLimitFlow, email: string): Promise<AuthRateLimitOutcome> {
+export async function authRateLimit(owner: VaultOwner): Promise<AuthRateLimitOutcome> {
   try {
     const { shareIpSalt } = getServerEnv();
-    const ip = clientIpFrom(await headers());
-    const emailHash = emailHashOf(shareIpSalt, email);
-    const deviceHash =
-      flow === "sign-in" ? signInDeviceHash(shareIpSalt, emailHash, (await cookies()).get(SIGN_IN_DEVICE_COOKIE)?.value) : null;
+    const ownerHash = ownerSubject(shareIpSalt, owner);
+    const deviceHash = signInDeviceHash(shareIpSalt, ownerHash, (await cookies()).get(SIGN_IN_DEVICE_COOKIE)?.value);
     const admin = createAdminClient();
     const outcome = await checkAuthRateLimit(
-      flow,
-      { ipHash: hashClientIp(shareIpSalt, ip), emailHash, deviceHash },
+      { ipHash: hashClientIp(shareIpSalt, clientIpFrom(await headers())), ownerHash, deviceHash },
       async (key, max, windowSeconds) => {
         const { data, error } = await admin.rpc("check_rate_limit", { p_key: key, p_max: max, p_window_seconds: windowSeconds });
         if (error) throw new Error("Rate limit check failed.", { cause: error });
         return data === true;
       },
     );
-    if (outcome === "unavailable") log.error("auth rate limit check failed", { flow });
+    if (outcome === "unavailable") log.error("sign-in rate limit check failed");
     return outcome;
   } catch (error) {
-    log.error("auth rate limit unavailable", { flow, error });
+    log.error("sign-in rate limit unavailable", { error });
     return "unavailable";
   }
 }
 
-export async function rememberSignInDevice(email: string): Promise<void> {
+export async function rememberSignInDevice(owner: VaultOwner): Promise<void> {
   try {
     const { shareIpSalt } = getServerEnv();
-    (await cookies()).set(SIGN_IN_DEVICE_COOKIE, createSignInDeviceToken(shareIpSalt, emailHashOf(shareIpSalt, email)), {
+    (await cookies()).set(SIGN_IN_DEVICE_COOKIE, createSignInDeviceToken(shareIpSalt, ownerSubject(shareIpSalt, owner)), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",

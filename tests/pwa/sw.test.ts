@@ -71,7 +71,6 @@ describe("service worker", () => {
     const requests = [
       navRequest("/api/shares", { mode: "cors", destination: "" }),
       navRequest("/s/token"),
-      navRequest("/auth/callback?code=abc"),
       navRequest("/login"),
       navRequest("/documents", { headers: { rsc: "1" } }),
       navRequest("/", { method: "POST" }),

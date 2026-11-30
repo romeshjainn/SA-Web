@@ -440,14 +440,14 @@ describe("vault store singletons, access and sharing", () => {
   it("stores profile and preferences as singleton items without derived fields", async () => {
     const { key, engine, store } = await setup();
     await store.hydrate();
-    store.setAccount({ email: "me@example.com", createdAt: "2024-03-10T00:00:00.000Z", emailConfirmed: true });
+    store.setAccount({ createdAt: "2024-03-10T00:00:00.000Z" });
     store.updateProfile({ name: "Asha Rao", vaultId: "VLT-FAKE" });
     store.setPreference("maskByDefault", false);
     await store.flush();
 
     const { state, account } = store.getSnapshot();
-    expect(account.email).toBe("me@example.com");
-    expect(state.profile).toMatchObject({ name: "Asha Rao", vaultId: vaultIdFor(USER_ID), memberSince: "March 2024", verified: true });
+    expect(account.createdAt).toBe("2024-03-10T00:00:00.000Z");
+    expect(state.profile).toMatchObject({ name: "Asha Rao", vaultId: vaultIdFor(USER_ID), memberSince: "March 2024" });
     expect(state.preferences.maskByDefault).toBe(false);
     expect(engine.enqueued.map((c) => [c.id, c.collection])).toEqual([
       ["profile", "profile"],

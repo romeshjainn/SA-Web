@@ -111,7 +111,7 @@ export function LockScreen({ onForgot }: LockScreenProps) {
         </form>
       </section>
       <div className="mt-5 flex items-center justify-center gap-3 text-sm text-muted-foreground">
-        <span>Not you?</span>
+        <span>Finished here?</span>
         <SignOutButton />
       </div>
     </div>

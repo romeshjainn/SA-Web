@@ -27,7 +27,6 @@ export type Profile = {
   country: string;
   vaultId: string;
   memberSince: string;
-  verified: boolean;
 };
 
 export type StorageUsage = {

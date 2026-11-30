@@ -45,7 +45,7 @@ export type NewShare = Pick<ShareLink, "expiresAt" | "allowDownload" | "recipien
 
 export type ItemMeta = { createdAt: string; updatedAt: string; accessedAt?: string };
 
-export type VaultAccount = { userId: string; email: string | null; createdAt?: string | null; emailConfirmed?: boolean };
+export type VaultAccount = { userId: string; createdAt?: string | null };
 
 export type VaultStorePhase = "loading" | "ready" | "error";
 
@@ -267,14 +267,12 @@ function buildProfile(userId: string, account: Omit<VaultAccount, "userId"> | un
     country: "",
     vaultId: "",
     memberSince: "",
-    verified: false,
   };
   return {
     ...base,
     ...(stored as Partial<Profile> | undefined),
     vaultId: vaultIdFor(userId),
     memberSince: memberSince(account?.createdAt),
-    verified: account?.emailConfirmed === true,
   };
 }
 
@@ -300,7 +298,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
   let pendingLoaded: Promise<void> | null = null;
   let retryingDeletes: Promise<void> | null = null;
   let lastDeleteRetry = Number.NEGATIVE_INFINITY;
-  let account: VaultAccount = { userId, email: null, ...options.account };
+  let account: VaultAccount = { userId, ...options.account };
   let phase: VaultStorePhase = "loading";
   let localError: string | null = null;
   let sync: SyncStatus = engine.status ?? IDLE_STATUS;

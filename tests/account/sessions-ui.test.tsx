@@ -36,7 +36,6 @@ const mocks = vi.hoisted(() => {
     session,
     endClientSession: vi.fn(async () => undefined),
     changeAccountPassword: vi.fn(async (): Promise<Record<string, unknown>> => ({ status: "idle" })),
-    signOutEverywhere: vi.fn(async (): Promise<Record<string, unknown>> => ({ status: "success", userId: USER })),
   };
 });
 
@@ -48,7 +47,7 @@ vi.mock("@/app/(app)/settings/actions", () => ({
   changeAccountPassword: mocks.changeAccountPassword,
   deleteAccount: async () => ({ status: "idle" }),
 }));
-vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, signOutEverywhere: mocks.signOutEverywhere }));
+vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     rpc: mocks.rpc,
@@ -227,25 +226,6 @@ describe("Change account password", () => {
     await act(async () => (document.getElementById("change-account-password-form") as HTMLFormElement).requestSubmit());
     await flush();
     expect(mocks.endClientSession).toHaveBeenCalledWith(expect.objectContaining({ reason: "password-changed", userId: USER }));
-  });
-
-  it("explains a failed revocation and retries it", async () => {
-    mocks.changeAccountPassword.mockResolvedValueOnce({ status: "error", code: "revocation_failed", message: "Your password was changed, but Vault couldn't sign out your sessions." });
-    mocks.signOutEverywhere.mockResolvedValueOnce({ status: "error", message: "Still down" });
-    await act(async () => root.render(<SecuritySettings />));
-    openDialog();
-    await flush();
-    await act(async () => (document.getElementById("change-account-password-form") as HTMLFormElement).requestSubmit());
-    await flush();
-    expect(byText(/couldn't sign out your sessions/)).toBeTruthy();
-    expect(mocks.endClientSession).not.toHaveBeenCalled();
-    await act(async () => button("Try again to sign out everywhere").click());
-    await flush();
-    expect(byText("Still down")).toBeTruthy();
-    await act(async () => button("Try again to sign out everywhere").click());
-    await flush();
-    expect(mocks.signOutEverywhere).toHaveBeenCalledTimes(2);
-    expect(mocks.endClientSession).toHaveBeenCalledWith(expect.objectContaining({ reason: "password-changed" }));
   });
 
   it("focuses the first invalid field", async () => {

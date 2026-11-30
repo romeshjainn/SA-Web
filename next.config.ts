@@ -1,11 +1,15 @@
+import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 import { securityHeaderRules } from "./lib/security/headers";
 
 const isDev = process.env.NODE_ENV === "development";
 
+const ownAddresses = Object.values(networkInterfaces()).flatMap((entries) => (entries ?? []).map((entry) => entry.address));
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  allowedDevOrigins: isDev ? ownAddresses : undefined,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   turbopack: {

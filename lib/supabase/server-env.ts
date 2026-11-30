@@ -29,3 +29,13 @@ export function getServerEnv(): ServerEnv {
     shareIpSalt: result.data.SHARE_IP_SALT,
   };
 }
+
+const initialPasswordSchema = z
+  .string()
+  .min(8)
+  .refine((value) => !value.startsWith("replace-with-"));
+
+export function getInitialPassword(): string | null {
+  const result = initialPasswordSchema.safeParse(process.env.INITIAL_PASSWORD);
+  return result.success ? result.data : null;
+}

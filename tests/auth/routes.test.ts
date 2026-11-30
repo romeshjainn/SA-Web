@@ -3,8 +3,6 @@ import { classifyPath, decideProxy, needsSession } from "@/lib/auth/routes";
 
 describe("classifyPath", () => {
   it.each([
-    ["/auth/callback", "bypass"],
-    ["/auth/confirm", "bypass"],
     ["/s/abc123", "bypass"],
     ["/api/health", "bypass"],
     ["/api/shares/access", "bypass"],
@@ -12,9 +10,11 @@ describe("classifyPath", () => {
     ["/sw.js", "bypass"],
     ["/manifest.webmanifest", "bypass"],
     ["/login", "guest"],
-    ["/signup", "guest"],
-    ["/forgot-password", "guest"],
-    ["/reset-password", "open"],
+    ["/signup", "protected"],
+    ["/forgot-password", "protected"],
+    ["/reset-password", "protected"],
+    ["/auth/callback", "protected"],
+    ["/auth/confirm", "protected"],
     ["/api/shares", "protected-api"],
     ["/api/healthz", "protected-api"],
     ["/api/shares/access-log", "protected-api"],
@@ -62,12 +62,10 @@ describe("decideProxy", () => {
       type: "redirect",
       location: "/",
     });
-    expect(decideProxy({ pathname: "/signup", search: "", isAuthenticated: false })).toEqual({ type: "next" });
+    expect(decideProxy({ pathname: "/login", search: "", isAuthenticated: false })).toEqual({ type: "next" });
   });
 
-  it("keeps reset-password and public routes reachable", () => {
-    expect(decideProxy({ pathname: "/reset-password", search: "", isAuthenticated: true })).toEqual({ type: "next" });
-    expect(decideProxy({ pathname: "/reset-password", search: "", isAuthenticated: false })).toEqual({ type: "next" });
+  it("keeps public routes reachable", () => {
     expect(decideProxy({ pathname: "/s/token", search: "", isAuthenticated: false })).toEqual({ type: "next" });
   });
 

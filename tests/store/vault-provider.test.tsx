@@ -8,17 +8,16 @@ import { createFakeEngine, createFakeServices, encryptedRow, USER_ID, type FakeE
 vi.mock("next/navigation", () => ({ usePathname: () => "/notes" }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 
-const { VaultStoreProvider, useVault, useVaultSync, useTrackAccess, useVaultAccount } = await import("@/lib/vault-store");
+const { VaultStoreProvider, useVault, useVaultSync, useTrackAccess } = await import("@/lib/vault-store");
 const { VaultContent } = await import("@/components/layout/vault-content");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function Notes() {
   const { notes } = useVault();
-  const { email } = useVaultAccount();
   useTrackAccess("notes", notes[0]?.id);
   return (
-    <ul data-email={email ?? ""}>
+    <ul>
       {notes.map((note) => (
         <li key={note.id}>{note.title}</li>
       ))}
@@ -51,8 +50,8 @@ async function renderWith(engine: FakeEngine, key: CryptoKey) {
     getVaultKey: () => key,
     createEngine: () => engine,
     createServices: () => createFakeServices(),
-    loadAccount: (apply: (account: { email: string | null }) => void) => {
-      apply({ email: "me@example.com" });
+    loadAccount: (apply: (account: { createdAt?: string | null }) => void) => {
+      apply({ createdAt: "2024-03-10T00:00:00.000Z" });
       return () => undefined;
     },
   };
@@ -94,7 +93,6 @@ describe("VaultStoreProvider", () => {
       await vi.waitFor(() => expect(container.querySelector("[data-testid=phase]")?.textContent).toBe("ready"));
     });
     expect(container.textContent).toContain("Wi-Fi password");
-    expect(container.querySelector("ul")?.getAttribute("data-email")).toBe("me@example.com");
     await vi.waitFor(() => expect(engine.enqueued.map((change) => change.id)).toEqual(["nt-1"]));
   });
 

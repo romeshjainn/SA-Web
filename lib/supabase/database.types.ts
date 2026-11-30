@@ -298,6 +298,20 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      vault_owner: {
+        Row: {
+          singleton: boolean;
+          login_email: string;
+          user_id: string | null;
+          password_set_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          singleton: true;
+        };
+        Update: never;
+        Relationships: [];
+      };
       rate_limits: {
         Row: {
           key: string;

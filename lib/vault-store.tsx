@@ -104,7 +104,7 @@ function loadingSnapshot(userId: string): VaultStoreSnapshot {
     state: emptyVaultState(userId),
     meta: {},
     sync: { state: "idle", pending: 0, failed: 0, offlineReady: false },
-    account: { userId, email: null },
+    account: { userId },
     undecryptable: 0,
     localError: null,
     conflicts: 0,
@@ -157,9 +157,9 @@ function useDefaultDeps(): VaultProviderDeps {
       }),
       loadAccount: (apply) => {
         let active = true;
-        const fromUser = (user: { email?: string | null; created_at?: string; email_confirmed_at?: string | null } | null | undefined) => {
+        const fromUser = (user: { created_at?: string } | null | undefined) => {
           if (!active || !user) return;
-          apply({ email: user.email ?? null, createdAt: user.created_at ?? null, emailConfirmed: Boolean(user.email_confirmed_at) });
+          apply({ createdAt: user.created_at ?? null });
         };
         supabase.auth
           .getSession()
@@ -314,10 +314,6 @@ export function useVaultSync(): VaultSync {
 
 export function useOptionalSyncEngine(): SyncEngine | null {
   return use(VaultSnapshotContext)?.engine ?? null;
-}
-
-export function useVaultAccount(): VaultAccount {
-  return useVaultInternal().snapshot.account;
 }
 
 export function useItemMeta(): Readonly<Record<string, ItemMeta>> {

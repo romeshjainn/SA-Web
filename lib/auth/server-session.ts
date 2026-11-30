@@ -42,18 +42,6 @@ export async function recordSecurityEvent(input: { userId: string; kind: Securit
   }
 }
 
-export type RevokeOutcome = "ok" | "failed";
-
-export async function revokeAllSessions(supabase: SupabaseClient<Database>): Promise<RevokeOutcome> {
-  const { error } = await supabase.rpc("revoke_all_my_sessions", {});
-  if (!error) return "ok";
-  log.warn("revoke_all_my_sessions failed, falling back to global sign-out", { code: error.code ?? "unknown" });
-  const fallback = await supabase.auth.signOut({ scope: "global" });
-  if (!fallback.error) return "ok";
-  log.warn("global sign-out failed", { code: fallback.error.code ?? "unknown" });
-  return "failed";
-}
-
 export async function clearLocalSession(supabase: SupabaseClient<Database>): Promise<void> {
   await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
 }

@@ -2,7 +2,7 @@ const PLACEHOLDER_ORIGIN = "https://vault.invalid";
 const MAX_LENGTH = 2048;
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f\\]/;
 
-const NON_DESTINATION_PREFIXES = ["/login", "/signup", "/forgot-password", "/auth", "/api"];
+const NON_DESTINATION_PREFIXES = ["/login", "/api"];
 
 function matchesPrefix(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);

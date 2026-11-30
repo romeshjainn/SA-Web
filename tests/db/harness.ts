@@ -39,6 +39,7 @@ create schema auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
+  encrypted_password text,
   created_at timestamptz not null default now()
 );
 create type auth.aal_level as enum ('aal1', 'aal2', 'aal3');
@@ -184,6 +185,9 @@ export async function createTestDb(): Promise<TestDb> {
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
     }
   }
+
+  // Most suites need several accounts to prove isolation; single-owner.test.ts re-enables the guard.
+  await pg.exec("alter table auth.users disable trigger vault_guard_owner_insert");
 
   const defaultSessions = new Map<string, string>();
 

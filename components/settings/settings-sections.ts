@@ -4,7 +4,7 @@ import type { SettingsSectionMeta } from "@/lib/types";
 export const settingsGroups = ["Account", "Preferences", "Data"];
 
 export const settingsSections: SettingsSectionMeta[] = [
-  { id: "profile", label: "Profile", description: "Your personal details and account email.", icon: UserRound, tint: "text-primary", group: "Account" },
+  { id: "profile", label: "Profile", description: "Your personal details.", icon: UserRound, tint: "text-primary", group: "Account" },
   { id: "security", label: "Security", description: "Master password, auto-lock, sessions, devices and account.", icon: LockKeyhole, tint: "text-cat-bank", group: "Account" },
   { id: "vault", label: "Vault preferences", description: "Privacy mode.", icon: SlidersHorizontal, tint: "text-cat-identity", group: "Preferences" },
   { id: "appearance", label: "Appearance", description: "Light, dark or match your device.", icon: SunMoon, tint: "text-cat-card", group: "Preferences" },

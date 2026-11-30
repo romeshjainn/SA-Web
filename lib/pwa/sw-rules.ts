@@ -25,7 +25,7 @@ export type SwResponseLike = {
   headers: SwHeaders;
 };
 
-const NEVER_CACHE_PREFIXES = ["/api", "/s", "/auth", "/login", "/signup", "/forgot-password", "/reset-password"];
+const NEVER_CACHE_PREFIXES = ["/api", "/s", "/login"];
 const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest"];
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 const STATIC_EXACT = ["/favicon.ico"];

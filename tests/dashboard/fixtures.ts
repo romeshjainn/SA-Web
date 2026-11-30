@@ -15,7 +15,6 @@ export function vaultState(partial: Partial<LinkableState> = {}, extra: Partial<
       country: "",
       vaultId: "",
       memberSince: "",
-      verified: false,
     },
     preferences: { maskByDefault: false },
     ...extra,

@@ -5,7 +5,7 @@ import { useTransition } from "react";
 import { Loader2, Lock, LogOut, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { initialsOf } from "@/lib/format";
-import { useVault, useVaultAccount, useVaultSync } from "@/lib/vault-store";
+import { useVault, useVaultSync } from "@/lib/vault-store";
 import { createClient } from "@/lib/supabase/client";
 import { clearLocalDataOnSignOut } from "@/lib/sync/sign-out-cleanup";
 import { markSigningOut } from "@/lib/auth/session-signal";
@@ -25,13 +25,12 @@ import { SessionWatchdog } from "@/components/auth/session-watchdog";
 
 export function AccountButton() {
   const { profile } = useVault();
-  const { email } = useVaultAccount();
   const { lock, lockAndWipe, userId } = useVaultSession();
   const { engine } = useVaultSync();
   const [signingOut, startSignOut] = useTransition();
   const name = profile.name.trim();
-  const title = name || email || "Your account";
-  const initials = initialsOf(name) || (email?.[0]?.toUpperCase() ?? "");
+  const title = name || "Your vault";
+  const initials = initialsOf(name) || "V";
 
   function handleSignOut() {
     startSignOut(async () => {
@@ -58,14 +57,14 @@ export function AccountButton() {
             </Avatar>
             <span className="hidden min-w-0 flex-col items-start text-left leading-tight lg:flex">
               <span className="max-w-40 truncate text-sm font-medium">{title}</span>
-              <span className="max-w-40 truncate text-xs font-normal text-muted-foreground">{name && email ? email : "Personal vault"}</span>
+              <span className="max-w-40 truncate text-xs font-normal text-muted-foreground">Personal vault</span>
             </span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={8} className="w-64 p-1.5">
           <DropdownMenuLabel className="flex flex-col gap-0.5 px-2 py-1.5">
-            <span className="truncate text-sm font-medium">{name || "Signed in as"}</span>
-            {email && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}
+            <span className="truncate text-sm font-medium">{title}</span>
+            <span className="truncate text-xs font-normal text-muted-foreground">Personal vault</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild className="min-h-11 gap-3 px-2 md:min-h-9">

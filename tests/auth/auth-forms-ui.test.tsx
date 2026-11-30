@@ -5,14 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthFormState } from "@/lib/auth/form-state";
 
 const actions = vi.hoisted(() => ({
-  signUp: vi.fn<(prev: AuthFormState, data: FormData) => Promise<AuthFormState>>(),
+  setUpPassword: vi.fn<(prev: AuthFormState, data: FormData) => Promise<AuthFormState>>(),
   signIn: vi.fn<(prev: AuthFormState, data: FormData) => Promise<AuthFormState>>(),
 }));
 
 vi.mock("@/app/(auth)/actions", () => actions);
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
-const { SignUpForm } = await import("@/components/auth/signup-form");
 const { LoginForm } = await import("@/components/auth/login-form");
 const { StrengthMeter } = await import("@/components/passwords/strength-meter");
 
@@ -22,7 +21,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  actions.signUp.mockReset();
+  actions.setUpPassword.mockReset();
   actions.signIn.mockReset();
   container = document.createElement("div");
   document.body.append(container);
@@ -53,74 +52,81 @@ async function submit() {
   });
 }
 
-describe("SignUpForm", () => {
-  it("validates on the client, keeps the password and focuses the first invalid field", async () => {
-    await act(async () => root.render(<SignUpForm />));
-    await type("signup-email", "me@example.com");
-    await type("signup-password", "a-long-enough-password");
-    await type("signup-confirm", "a-different-password");
-    await submit();
-
-    expect(actions.signUp).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("Passwords don't match.");
-    expect(field("signup-password").value).toBe("a-long-enough-password");
-    expect(field("signup-confirm").value).toBe("a-different-password");
-    expect(document.activeElement).toBe(field("signup-confirm"));
-
-    await type("signup-confirm", "a-long-enough-password");
-    expect(container.textContent).not.toContain("Passwords don't match.");
+describe("LoginForm", () => {
+  it("asks for a password only, with no account creation or recovery links", async () => {
+    await act(async () => root.render(<LoginForm />));
+    expect([...container.querySelectorAll("input:not([type=hidden])")].map((input) => input.id)).toEqual(["login-password"]);
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.textContent).not.toMatch(/email|sign up|create an account|forgot/i);
   });
 
-  it("flags a short password before any round trip", async () => {
-    await act(async () => root.render(<SignUpForm />));
-    await type("signup-email", "me@example.com");
-    await type("signup-password", "short");
-    await type("signup-confirm", "short");
-    await submit();
-    expect(actions.signUp).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("Use at least 12 characters.");
-    expect(document.activeElement).toBe(field("signup-password"));
+  it("toggles password visibility", async () => {
+    await act(async () => root.render(<LoginForm />));
+    const toggle = container.querySelector<HTMLButtonElement>("button[aria-controls=login-password]")!;
+    await act(async () => toggle.click());
+    expect(field("login-password").type).toBe("text");
+    await act(async () => toggle.click());
+    expect(field("login-password").type).toBe("password");
   });
 
-  it("submits valid input and, on a confirmation-only server error, keeps the password and focuses the confirmation", async () => {
-    actions.signUp.mockResolvedValue({ status: "error", fieldErrors: { confirmPassword: "Passwords don't match." }, values: { email: "me@example.com" } });
-    await act(async () => root.render(<SignUpForm />));
-    await type("signup-email", "me@example.com");
-    await type("signup-password", "a-long-enough-password");
-    await type("signup-confirm", "a-long-enough-password");
+  it("clears the field and refocuses it after a wrong password", async () => {
+    actions.signIn.mockResolvedValue({ status: "error", message: "That password is incorrect." });
+    await act(async () => root.render(<LoginForm />));
+    await type("login-password", "nope");
     await submit();
-
-    expect(actions.signUp).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain("Passwords don't match.");
-    expect(field("signup-password").value).toBe("a-long-enough-password");
-    expect(field("signup-confirm").value).toBe("");
-    expect(document.activeElement).toBe(field("signup-confirm"));
-  });
-
-  it("clears both passwords when the server rejects the password itself", async () => {
-    actions.signUp.mockResolvedValue({ status: "error", fieldErrors: { password: "Use at most 72 characters." }, values: { email: "me@example.com" } });
-    await act(async () => root.render(<SignUpForm />));
-    await type("signup-email", "me@example.com");
-    await type("signup-password", "a-long-enough-password");
-    await type("signup-confirm", "a-long-enough-password");
-    await submit();
-    expect(field("signup-password").value).toBe("");
-    expect(field("signup-confirm").value).toBe("");
-    expect(document.activeElement).toBe(field("signup-password"));
+    expect(container.textContent).toContain("That password is incorrect.");
+    expect(field("login-password").value).toBe("");
+    expect(document.activeElement).toBe(field("login-password"));
   });
 });
 
-describe("LoginForm", () => {
-  it("tabs from the password field to Sign in before Forgot password", async () => {
+describe("first sign-in", () => {
+  async function openSetup() {
+    actions.signIn.mockResolvedValue({ status: "setup" });
     await act(async () => root.render(<LoginForm />));
-    const focusable = [...container.querySelectorAll<HTMLElement>("input:not([type=hidden]), button, a[href]")].filter(
-      (element) => !element.closest("[aria-hidden=true]"),
-    );
-    const names = focusable.map((element) => element.id || element.textContent?.trim() || element.getAttribute("aria-label"));
-    const passwordIndex = names.indexOf("login-password");
-    const next = names.slice(passwordIndex + 1).filter((name) => name !== "Show password");
-    expect(next[0]).toBe("Sign in");
-    expect(next[1]).toBe("Forgot password?");
+    await type("login-password", "Initial-Pass-1");
+    await submit();
+  }
+
+  it("requires a new password before anything else and sends the initial one along", async () => {
+    actions.setUpPassword.mockResolvedValue({ status: "idle" });
+    await openSetup();
+    expect(container.textContent).toContain("Choose your password");
+    await type("setup-password", "Brand-New-Pass-9");
+    await type("setup-confirm", "Brand-New-Pass-9");
+    await submit();
+    const data = actions.setUpPassword.mock.calls[0][1];
+    expect(data.get("initialPassword")).toBe("Initial-Pass-1");
+    expect(data.get("password")).toBe("Brand-New-Pass-9");
+  });
+
+  it("validates on the client, keeps input and focuses the first invalid field", async () => {
+    await openSetup();
+    await type("setup-password", "Brand-New-Pass-9");
+    await type("setup-confirm", "Different-Pass-9");
+    await submit();
+    expect(actions.setUpPassword).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Passwords don't match.");
+    expect(document.activeElement).toBe(field("setup-confirm"));
+    await type("setup-confirm", "Brand-New-Pass-9");
+    expect(container.textContent).not.toContain("Passwords don't match.");
+
+    await type("setup-password", "Initial-Pass-1");
+    await type("setup-confirm", "Initial-Pass-1");
+    await submit();
+    expect(container.textContent).toContain("different from the initial one");
+  });
+
+  it("shows server errors and can go back to an empty sign-in form", async () => {
+    actions.setUpPassword.mockResolvedValue({ status: "error", message: "A password has already been set." });
+    await openSetup();
+    await type("setup-password", "Brand-New-Pass-9");
+    await type("setup-confirm", "Brand-New-Pass-9");
+    await submit();
+    expect(container.textContent).toContain("A password has already been set.");
+    const back = [...container.querySelectorAll("button")].find((button) => button.textContent === "Back to sign in")!;
+    await act(async () => back.click());
+    expect(field("login-password").value).toBe("");
   });
 });
 

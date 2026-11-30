@@ -19,7 +19,6 @@ export type AccountDeps = {
   admin(): AccountAdmin;
   updatePassword(userId: string, password: string): Promise<"ok" | "weak" | "unavailable">;
   recordEvent(kind: AccountEventKind, user: SessionUser): Promise<void>;
-  revokeAllSessions(): Promise<boolean>;
   signOutLocal(): Promise<void>;
 };
 
@@ -68,9 +67,6 @@ export async function runChangeAccountPassword(deps: AccountDeps, formData: Form
   if (updated === "unavailable") return error(ACCOUNT_MESSAGES.unavailable);
 
   await deps.recordEvent("account_password_changed", user).catch(() => undefined);
-  const revoked = await deps.revokeAllSessions().catch(() => false);
-  if (!revoked) return { status: "error", code: "revocation_failed", message: ACCOUNT_MESSAGES.revocationFailed };
-
   await deps.signOutLocal().catch(() => undefined);
   return { status: "success", message: ACCOUNT_MESSAGES.passwordUpdated };
 }

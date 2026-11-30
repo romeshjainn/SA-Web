@@ -1,14 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
 export type AccountInfo = {
   id: string;
-  email: string;
-  emailVerified: boolean;
-  pendingEmail: string | null;
   createdAt: string;
   lastSignInAt: string | null;
 };
@@ -21,9 +18,6 @@ export type AccountState =
 export function toAccountInfo(user: User): AccountInfo {
   return {
     id: user.id,
-    email: user.email ?? "",
-    emailVerified: Boolean(user.email_confirmed_at),
-    pendingEmail: user.new_email ?? null,
     createdAt: user.created_at,
     lastSignInAt: user.last_sign_in_at ?? null,
   };
@@ -36,7 +30,6 @@ export function accountReference(userId: string) {
 
 export function useAccount() {
   const [state, setState] = useState<AccountState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -56,12 +49,7 @@ export function useAccount() {
       active = false;
       data.subscription.unsubscribe();
     };
-  }, [attempt]);
-
-  const retry = useCallback(() => {
-    setState({ status: "loading" });
-    setAttempt((value) => value + 1);
   }, []);
 
-  return { state, retry };
+  return state;
 }

@@ -131,16 +131,9 @@ describe("device registry", () => {
 });
 
 describe("account info", () => {
-  it("derives verification and a short reference", () => {
-    const info = toAccountInfo({
-      id: USER,
-      email: "me@example.com",
-      email_confirmed_at: "2026-01-01T00:00:00Z",
-      created_at: "2025-03-02T00:00:00Z",
-      new_email: undefined,
-    } as unknown as User);
-    expect(info).toMatchObject({ email: "me@example.com", emailVerified: true, pendingEmail: null, createdAt: "2025-03-02T00:00:00Z" });
-    expect(toAccountInfo({ id: USER, created_at: "x" } as unknown as User).emailVerified).toBe(false);
+  it("exposes no login identity, only a short reference", () => {
+    const info = toAccountInfo({ id: USER, email: "owner@vault.invalid", created_at: "2025-03-02T00:00:00Z" } as unknown as User);
+    expect(info).toEqual({ id: USER, createdAt: "2025-03-02T00:00:00Z", lastSignInAt: null });
     expect(accountReference(USER)).toBe("VLT-7F0C-1F7E");
   });
 });

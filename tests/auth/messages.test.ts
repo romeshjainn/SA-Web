@@ -1,49 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { destinationAfterVerify } from "@/lib/auth/callback";
-import { AUTH_MESSAGES, authErrorMessage, authNoticeFor, sessionEndedPath } from "@/lib/auth/messages";
+import { authNoticeFor, classifyPasswordError, sessionEndedPath } from "@/lib/auth/messages";
 
-describe("authErrorMessage", () => {
-  it("uses one message for unknown users and wrong passwords", () => {
-    expect(authErrorMessage("sign-in", { code: "invalid_credentials", status: 400 })).toBe(AUTH_MESSAGES.invalidCredentials);
-    expect(authErrorMessage("sign-in", { code: "user_not_found", status: 400 })).toBe(AUTH_MESSAGES.invalidCredentials);
-    expect(authErrorMessage("sign-in", { status: 400 })).toBe(AUTH_MESSAGES.invalidCredentials);
-  });
-
-  it("maps rate limits and outages", () => {
-    expect(authErrorMessage("sign-in", { status: 429 })).toBe(AUTH_MESSAGES.rateLimited);
-    expect(authErrorMessage("reset-request", { code: "over_email_send_rate_limit", status: 429 })).toBe(AUTH_MESSAGES.rateLimited);
-    expect(authErrorMessage("sign-up", { name: "AuthRetryableFetchError", status: 0 })).toBe(AUTH_MESSAGES.unavailable);
-  });
-
-  it("keeps reset-request errors generic", () => {
-    expect(authErrorMessage("reset-request", { code: "user_not_found", status: 400 })).toBe(AUTH_MESSAGES.generic);
-  });
-
-  it("explains password policy failures", () => {
-    expect(authErrorMessage("sign-up", { code: "weak_password", status: 422 })).toBe(AUTH_MESSAGES.weakPassword);
-    expect(authErrorMessage("sign-up", { code: "signup_disabled", status: 422 })).toBe(AUTH_MESSAGES.signupsClosed);
-    expect(authErrorMessage("update-password", { code: "same_password", status: 422 })).toBe(AUTH_MESSAGES.samePassword);
-    expect(authErrorMessage("update-password", { status: 401 })).toBe(AUTH_MESSAGES.resetSessionMissing);
+describe("classifyPasswordError", () => {
+  it("separates wrong passwords from limits and outages", () => {
+    expect(classifyPasswordError({ code: "invalid_credentials", status: 400 })).toBe("wrong");
+    expect(classifyPasswordError({ status: 400 })).toBe("wrong");
+    expect(classifyPasswordError({ status: 429 })).toBe("rate_limited");
+    expect(classifyPasswordError({ code: "over_request_rate_limit" })).toBe("rate_limited");
+    expect(classifyPasswordError({ status: 0 })).toBe("unavailable");
+    expect(classifyPasswordError({ status: 500 })).toBe("unavailable");
+    expect(classifyPasswordError({ status: 400, code: "email_provider_disabled" })).toBe("unavailable");
   });
 });
 
 describe("authNoticeFor", () => {
   it("returns notices for known params only", () => {
     expect(authNoticeFor({ signedOut: "1" })?.tone).toBe("success");
-    expect(authNoticeFor({ error: "link" })?.tone).toBe("error");
-    expect(authNoticeFor({ error: "<script>" })).toBeNull();
+    expect(authNoticeFor({ signedOut: "<script>" })).toBeNull();
     expect(authNoticeFor({})).toBeNull();
-  });
-});
-
-describe("destinationAfterVerify", () => {
-  it("routes recovery links to reset-password regardless of next", () => {
-    expect(destinationAfterVerify("recovery", "//evil.example")).toBe("/reset-password");
-  });
-
-  it("sanitizes next for other types", () => {
-    expect(destinationAfterVerify("signup", "/documents")).toBe("/documents");
-    expect(destinationAfterVerify("email", "https://evil.example")).toBe("/");
   });
 });
 

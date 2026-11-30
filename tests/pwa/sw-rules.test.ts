@@ -45,13 +45,8 @@ describe("classifyRequest", () => {
     "/api/health",
     "/s/abc123",
     "/s",
-    "/auth/callback?code=x",
-    "/auth/confirm",
     "/login",
     "/login?next=/",
-    "/signup",
-    "/forgot-password",
-    "/reset-password",
     "/sw.js",
     "/manifest.webmanifest",
   ])("never handles %s", (path) => {

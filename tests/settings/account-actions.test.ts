@@ -53,7 +53,7 @@ function form(values: Record<string, string>) {
 }
 
 function deps(overrides: Partial<AccountDeps> = {}, admin = fakeAdmin({}).admin) {
-  const calls = { updatePassword: [] as string[], revokeAll: 0, signOutLocal: 0, events: [] as string[], order: [] as string[] };
+  const calls = { updatePassword: [] as string[], signOutLocal: 0, events: [] as string[], order: [] as string[] };
   const value: AccountDeps = {
     currentUser: async () => USER,
     verifyPassword: async (_email, password) => (password === "Current-Pass-123" ? "ok" : "wrong"),
@@ -66,11 +66,6 @@ function deps(overrides: Partial<AccountDeps> = {}, admin = fakeAdmin({}).admin)
     recordEvent: async (kind) => {
       calls.events.push(kind);
       calls.order.push(`event:${kind}`);
-    },
-    revokeAllSessions: async () => {
-      calls.revokeAll++;
-      calls.order.push("revoke");
-      return true;
     },
     signOutLocal: async () => {
       calls.signOutLocal++;
@@ -212,40 +207,23 @@ describe("runDeleteAccount", () => {
 describe("runChangeAccountPassword", () => {
   const valid = { currentPassword: "Current-Pass-123", password: "Brand-New-Pass-9", confirmPassword: "Brand-New-Pass-9" };
 
-  it("verifies, updates, records the event, then revokes every session including this one", async () => {
+  it("verifies, updates, records the event, then clears this session", async () => {
     const { deps: d, calls } = deps();
     const result = await runChangeAccountPassword(d, form(valid));
     expect(result).toEqual({ status: "success", message: ACCOUNT_MESSAGES.passwordUpdated });
     expect(calls.updatePassword).toEqual(["Brand-New-Pass-9"]);
     expect(calls.events).toEqual(["account_password_changed"]);
-    expect(calls.order).toEqual(["update", "event:account_password_changed", "revoke", "local"]);
+    expect(calls.order).toEqual(["update", "event:account_password_changed", "local"]);
   });
 
-  it("reports a failed revocation explicitly and keeps this session for a retry", async () => {
-    const { deps: d, calls } = deps({ revokeAllSessions: async () => false });
-    const result = await runChangeAccountPassword(d, form(valid));
-    expect(result).toEqual({ status: "error", code: "revocation_failed", message: ACCOUNT_MESSAGES.revocationFailed });
-    expect(calls.updatePassword).toHaveLength(1);
-    expect(calls.signOutLocal).toBe(0);
-  });
-
-  it("treats a throwing revocation as failed and a failed event log as non-fatal", async () => {
-    const { deps: d } = deps({
-      recordEvent: async () => {
-        throw new Error("log down");
-      },
-      revokeAllSessions: async () => {
-        throw new Error("network");
-      },
-    });
-    expect((await runChangeAccountPassword(d, form(valid))).code).toBe("revocation_failed");
-    const ok = deps({
+  it("treats a failed event log as non-fatal", async () => {
+    const { deps: d, calls } = deps({
       recordEvent: async () => {
         throw new Error("log down");
       },
     });
-    expect((await runChangeAccountPassword(ok.deps, form(valid))).status).toBe("success");
-    expect(ok.calls.revokeAll).toBe(1);
+    expect((await runChangeAccountPassword(d, form(valid))).status).toBe("success");
+    expect(calls.signOutLocal).toBe(1);
   });
 
   it("maps a wrong current password to the current password field", async () => {
@@ -253,19 +231,16 @@ describe("runChangeAccountPassword", () => {
     const result = await runChangeAccountPassword(d, form({ ...valid, currentPassword: "nope" }));
     expect(result.fieldErrors).toEqual({ currentPassword: ACCOUNT_MESSAGES.wrongPassword });
     expect(calls.updatePassword).toHaveLength(0);
-    expect(calls.revokeAll).toBe(0);
   });
 
   it("surfaces weak passwords and outages without signing out", async () => {
     const weak = deps({ updatePassword: async () => "weak" });
     expect((await runChangeAccountPassword(weak.deps, form(valid))).fieldErrors?.password).toBeTruthy();
-    expect(weak.calls.revokeAll).toBe(0);
     expect(weak.calls.events).toHaveLength(0);
     const down = deps({ verifyPassword: async () => "unavailable" });
     expect((await runChangeAccountPassword(down.deps, form(valid))).message).toBe(ACCOUNT_MESSAGES.unavailable);
     const failedUpdate = deps({ updatePassword: async () => "unavailable" });
     expect((await runChangeAccountPassword(failedUpdate.deps, form(valid))).message).toBe(ACCOUNT_MESSAGES.unavailable);
-    expect(failedUpdate.calls.revokeAll).toBe(0);
   });
 
   it("requires a live session before touching the password", async () => {

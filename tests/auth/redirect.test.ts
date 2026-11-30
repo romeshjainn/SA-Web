@@ -6,7 +6,6 @@ describe("sanitizeNext", () => {
     ["/", "/"],
     ["/documents", "/documents"],
     ["/settings/security?tab=1", "/settings/security?tab=1"],
-    ["/reset-password", "/reset-password"],
     ["/documents#frag", "/documents"],
     ["/a/../passwords", "/passwords"],
   ])("keeps same-origin path %s", (input, expected) => {
@@ -29,10 +28,7 @@ describe("sanitizeNext", () => {
     " /documents",
     "/login",
     "/login?next=/x",
-    "/signup",
-    "/forgot-password",
-    "/auth/callback?code=x",
-    "/AUTH/confirm",
+    "/LOGIN",
     "/api/shares",
     "/" + "a".repeat(3000),
   ])("rejects %j", (input) => {

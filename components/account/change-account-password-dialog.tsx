@@ -1,14 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import { Loader2, RotateCw } from "lucide-react";
+import { useActionState, useEffect, useRef } from "react";
 import type { SyncEngine } from "@/lib/sync/engine";
-import { PASSWORD_MIN_LENGTH } from "@/lib/auth/schemas";
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { changeAccountPassword } from "@/app/(app)/settings/actions";
-import { signOutEverywhere } from "@/app/(auth)/actions";
 import { initialSettingsActionState } from "@/app/(app)/settings/_lib/account-schemas";
-import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/common/form-field";
 import { FormMessage } from "@/components/auth/form-message";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -33,14 +30,10 @@ type ChangeAccountPasswordDialogProps = {
 
 function ChangeAccountPasswordOverlay({ onOpenChange, userId, engine, lock }: Omit<ChangeAccountPasswordDialogProps, "open">) {
   const [state, action, pending] = useActionState(changeAccountPassword, initialSettingsActionState);
-  const [retryFinished, setRetryFinished] = useState(false);
-  const [retrying, setRetrying] = useState(false);
-  const [retryError, setRetryError] = useState<string | null>(null);
   const handled = useRef(state);
   const errors = state.fieldErrors ?? {};
-  const revocationFailed = state.code === "revocation_failed";
-  const finishing = state.status === "success" || retryFinished;
-  const busy = pending || finishing || retrying;
+  const finishing = state.status === "success";
+  const busy = pending || finishing;
 
   useEffect(() => {
     if (handled.current === state) return;
@@ -53,49 +46,12 @@ function ChangeAccountPasswordOverlay({ onOpenChange, userId, engine, lock }: Om
     if (first) document.getElementById(FIELD_IDS[first])?.focus();
   }, [state, userId, engine, lock]);
 
-  async function retryRevocation() {
-    setRetrying(true);
-    setRetryError(null);
-    const result = await signOutEverywhere().catch(() => null);
-    if (result?.status === "success" || (result?.status === "error" && result.signedOut)) {
-      setRetryFinished(true);
-      void endClientSession({
-        reason: result.status === "success" ? "password-changed" : "ended",
-        userId,
-        supabase: createClient(),
-        engine,
-        lock,
-      });
-      return;
-    }
-    setRetrying(false);
-    setRetryError(result?.message ?? "Vault couldn't reach the server. Try again in a moment.");
-  }
-
-  if (revocationFailed) {
-    return (
-      <SettingsOverlay open onOpenChange={(open) => !busy && onOpenChange(open)} title="Finish signing out" description="Your password was changed.">
-        <div className="space-y-4">
-          <FormMessage tone="error">{retryError ?? state.message}</FormMessage>
-          <p className="text-xs/5 text-muted-foreground">
-            Until every session is signed out, a device that was already signed in may keep access. Your new password is already
-            required for new sign-ins.
-          </p>
-          <Button className="h-11 w-full gap-1.5 md:h-9" disabled={busy} onClick={() => void retryRevocation()}>
-            {busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <RotateCw aria-hidden />}
-            {finishing ? "Signing out…" : retrying ? "Trying again…" : "Try again to sign out everywhere"}
-          </Button>
-        </div>
-      </SettingsOverlay>
-    );
-  }
-
   return (
     <SettingsOverlay
       open
       onOpenChange={(open) => !busy && onOpenChange(open)}
       title="Change account password"
-      description="You'll be signed out everywhere, including this device, and sign in again with the new password."
+      description="You'll be signed out everywhere, including this device and any trusted ones, and sign in again with the new password."
       action={{ formId: FORM_ID, label: "Change password", pendingLabel: finishing ? "Signing out…" : "Changing…", pending: busy }}
     >
       <form id={FORM_ID} action={action} className="space-y-4" noValidate>
@@ -116,7 +72,7 @@ function ChangeAccountPasswordOverlay({ onOpenChange, userId, engine, lock }: Om
           id={FIELD_IDS.password}
           label="New account password"
           required
-          hint={`At least ${PASSWORD_MIN_LENGTH} characters, with upper and lowercase letters and a number.`}
+          hint={PASSWORD_HINT}
           error={errors.password}
         >
           <PasswordInput
