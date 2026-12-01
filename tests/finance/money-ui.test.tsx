@@ -280,7 +280,9 @@ describe("quick update", () => {
     expect(vault().creditCards[0]).toMatchObject({ outstanding: 100, minimumDue: 100, balanceHistory: [{ from: 400, to: 100 }] });
     expect(total()).toContain("₹1,750");
     expect(total()).toContain("₹1,650.00 after cards");
-    expect(engine.enqueued).toHaveLength(3);
+    await act(async () => {
+      await vi.waitFor(() => expect(engine.enqueued).toHaveLength(3));
+    });
   });
 
   it("undoes a row back to exactly what it was", async () => {
@@ -301,7 +303,9 @@ describe("quick update", () => {
       Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
     });
     expect(vault().bankAccounts[0].balance).toBe(777);
-    expect(engine.enqueued).toHaveLength(1);
+    await act(async () => {
+      await vi.waitFor(() => expect(engine.enqueued).toHaveLength(1));
+    });
     await act(async () => document.getElementById("quick-a1")!.blur());
     expect(engine.enqueued).toHaveLength(1);
   });
