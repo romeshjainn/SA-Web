@@ -70,12 +70,22 @@ describe("service worker", () => {
     expect([...sw.caches.stores.get(SHELL_CACHE)!.entries.keys()]).toEqual([ORIGIN + "/documents"]);
   });
 
-  it("never intercepts api, share, rsc or cross-origin requests", () => {
+  it("passes page transitions through untouched and never stores them", async () => {
+    const payload = html("rsc", { "content-type": "text/x-component", "x-vault-build": "build-1" });
+    const sw = loadServiceWorker(async () => payload);
+    const response = await sw.fetch(navRequest("/documents", { mode: "cors", destination: "", headers: { rsc: "1" } }), { clientId: "a" }).settled();
+    expect(response).toBe(payload);
+    expect(await sw.caches.keys()).toEqual([]);
+  });
+
+  it("never intercepts api, share, prefetch, server action or cross-origin requests", () => {
     const sw = loadServiceWorker(async () => html());
     const requests = [
       navRequest("/api/shares", { mode: "cors", destination: "" }),
       navRequest("/s/token"),
-      navRequest("/documents", { headers: { rsc: "1" } }),
+      navRequest("/documents", { headers: { rsc: "1", "next-router-prefetch": "1" } }),
+      navRequest("/documents", { headers: { rsc: "1", "next-action": "x" } }),
+      navRequest("/api/shares", { mode: "cors", destination: "", headers: { rsc: "1" } }),
       navRequest("/", { method: "POST" }),
       { ...navRequest("/"), url: "https://project.supabase.co/rest/v1/vault_items" },
     ];

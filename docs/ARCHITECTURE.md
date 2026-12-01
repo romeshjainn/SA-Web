@@ -58,7 +58,7 @@ set a new master password. Key rotation of VK = re-encrypt all items (documented
 ## Database (`supabase/migrations/*.sql`) — RLS on every table
 - `vault_keyring(user_id uuid pk → auth.users on delete cascade, kdf jsonb, wrapped_key jsonb, wrapped_key_recovery jsonb null, key_version int default 1, created_at, updated_at)`
 - `vault_items(user_id uuid → auth.users cascade, id text (1..64 chars), collection text (check in list below), envelope jsonb null (null when deleted), revision int not null default 1, deleted bool default false, key_version int default 1, client_updated_at timestamptz, updated_at timestamptz server-set, seq bigint server-set from a global sequence on every insert/update; pk(user_id,id); index (user_id, seq))`
-  - collections: `documents, vehicles, bankAccounts, debitCards, creditCards, credentials, contacts, notes, holdings, shares, profile, preferences`
+  - collections: `documents, vehicles, bankAccounts, debitCards, creditCards, credentials, contacts, notes, holdings, reminders, shares, profile, preferences`
   - Writes go through RPC `vault_upsert_item(p_id, p_collection, p_envelope, p_base_revision, p_deleted, p_client_updated_at)` (SECURITY INVOKER, uses auth.uid()) returning `{ status: 'ok' | 'conflict', revision, seq, server_envelope, server_deleted, server_client_updated_at }`. base_revision 0 = create (idempotent if row already exists with same envelope). Conflict when stored revision ≠ base.
   - Trigger copies the previous envelope into `vault_item_revisions(user_id, item_id, revision, envelope, deleted, created_at)` (keep last 20 per item) — protects against accidental overwrite/delete; RLS owner-select only.
 - `attachments(user_id, id uuid, item_id text null, size_bytes bigint check (>0 and <= 26214400), sha256 text, wrapped_key jsonb, deleted bool default false, created_at, updated_at, seq bigint)`; per-user quota 1 GiB enforced by trigger (raises `VAULT_QUOTA_EXCEEDED`).
@@ -296,7 +296,7 @@ Implementation notes (`lib/pwa/`, `public/sw.js`, `components/offline/`):
   `tests/pwa/sw-sync.test.ts` keeps identical (`UPDATE_SW_RULES=1 npx vitest run tests/pwa/sw-sync.test.ts` regenerates it).
 - Caches `vault-shell-v1` (exists only while offline mode is on; navigations to app routes, network-first, keyed by path without query, ≤ 40) and `vault-static-v1`
   (`/_next/static/*`, `/icons/*`, `/favicon.ico`, stale-while-revalidate, ≤ 300). Bypassed: non-GET, cross-origin, `/api`, `/s`,
-  `/auth`, auth pages, RSC/prefetch/server-action requests, `/_next/image`, ranged or `Authorization` requests.
+  `/auth`, auth pages, prefetch/server-action requests, `/_next/image`, ranged or `Authorization` requests.
   Only 200 + same-origin (`basic`) + non-redirected responses are stored, so proxy redirects to `/login` are never cached.
 - Deviation: partially prerendered (app) pages are always sent by Next with
   `private, no-cache, no-store, max-age=0, must-revalidate`, so a strict no-store rule would make offline reload impossible.
@@ -310,6 +310,46 @@ Implementation notes (`lib/pwa/`, `public/sw.js`, `components/offline/`):
   the shell cache, which is the worker's opt-in signal), and deletes shell caches while the flag is off. Sign-out deletes every `vault-*` cache.
 - `instrumentation-client.ts` captures `beforeinstallprompt` before hydration; `lib/pwa/install.ts` holds install state for
   `<InstallAppButton />`, which renders only when Chrome offers an install.
+
+## Over-the-air updates (`lib/ota/`, `components/ota/`, `app/ota/manifest.json`, `public/sw.js`)
+The Android app is a Capacitor shell that loads the deployed site (`server.url`), so a Vercel production deployment *is* the release.
+Pages depend on the server (`proxy.ts` sessions, server actions, `/api/*`, `searchParams` rendering), so a static export, and with it
+Capgo or any other plugin that swaps `webDir` bundles, would break sign-in and sharing. The service worker manages bundles instead.
+Nothing native is ever delivered this way.
+
+**Publish.** `git push` → Vercel build. `next.config.ts` calls `stampBuild()` once per build: `VAULT_BUILD_ID` (`<commit>-<time>`),
+`VAULT_BUILT_AT`, version, channel (`production` / `preview` / `local`, from `VERCEL_ENV`) and `VAULT_MIN_NATIVE_API` (`ota.config.json`).
+Every response carries `X-Vault-Build` and `X-Vault-Min-Native`; the prerendered `/ota/manifest.json` lists each JS/CSS/font file with its
+SHA-256. There is no publish step. After a successful Production `deployment_status`, `.github/workflows/ota.yml` runs
+`scripts/verify-ota.mjs`: commit, channel, every asset hash and the page header must match.
+
+**Lifecycle (Android only; browsers never create a `vault-ota-*` cache).**
+1. Check: on launch, resume and reconnect (at most every 5 minutes; a failed check or download retries on the next trigger).
+2. Download: assets and signed-in page shells go to `vault-ota-bundle-<id>` in the background. Every asset must match its hash and every
+   page must come from that build, otherwise nothing is staged. A finished bundle waits; one "Update ready" toast is shown per build.
+3. Open session: page transitions keep using the confirmed build's payloads, so a deployment never reloads an app in use. Exception:
+   a link with a query string (`?id=`, `?new=`) or a page outside `OTA_SHELL_URLS` opened after a deployment loads the new build.
+4. Apply: the next launch, or Restart, loads the new build from the network.
+5. Confirm: 3 seconds after a boot without an error boundary, the bundle becomes `confirmed`; only then is the install time recorded
+   (`vault:ota-installed` in localStorage) and the previous bundle deleted.
+6. Roll back: two unconfirmed boots, a reported crash or a chunk that fails its hash bring back the confirmed bundle and block that build
+   for 24 hours; a newer build is tried at once. A 5xx page or (with offline access on) no network also serves the confirmed bundle.
+
+Bundles hold build output and the same user-independent HTML/RSC as the shell cache. IndexedDB, the keyring, the outbox and preferences are
+never touched. Sign-out deletes all bundles. Updates come only from the app's own HTTPS origin, channel-checked, with redirects rejected.
+The manifest is not separately signed: hashes catch corruption and mixed deployments, while authenticity rests on TLS and on access to
+GitHub and Vercel.
+
+**Last updated** (Settings → About): web shows `builtAt` of the live deployment; Android shows the confirmed install time, or the newer of
+the bundle's and the APK's build time when there is no later install. Both are available offline.
+
+**Native changes** (plugins, permissions, Gradle, `capacitor.config.ts`) need a new APK. If web code *requires* one, raise `NATIVE_API`
+in `android/app/build.gradle` and `minNativeApi` in `ota.config.json` to the same number; older APKs keep their confirmed bundle and
+show "New app needed". APKs without `AppInfoPlugin` count as level 1.
+
+**Settings.** Vercel: system environment variables exposed (default) and the production branch connected; set
+`NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (`openssl rand -base64 32`, Production, Sensitive) so a rolled-back build can still call server actions.
+GitHub: repository variable `OTA_ORIGIN` if the domain is not `https://myvault-rose.vercel.app`. A custom domain also needs an APK built with `VAULT_APP_URL`.
 
 ## File ownership
 Each implementer edits only the files in its scope. Shared files (`lib/types.ts`, `app/(app)/layout.tsx`,

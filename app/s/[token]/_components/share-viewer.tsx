@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { formatDateTime } from "@/lib/format";
 import { decryptShareBundle, type ShareBundle, type SharedFile } from "@/lib/sharing/bundle";
 import { fetchShareFile, requestShareAccess } from "@/lib/sharing/recipient";
 import { importShareKey, parseShareFragment } from "@/lib/sharing/token";
@@ -20,12 +21,6 @@ type Phase =
   | { kind: "ready"; bundle: ShareBundle; allowDownload: boolean; expiresAt: string };
 
 const FILE_CONCURRENCY = 3;
-
-function formatExpiry(iso: string) {
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(
-    new Date(iso),
-  );
-}
 
 const DOWNLOAD_DENIED: Partial<Record<string, string>> = {
   download_not_allowed: "Downloads are turned off for this link",
@@ -202,8 +197,8 @@ export function ShareViewer({ token }: { token: string }) {
           {multiple ? `${bundle.documents.length} shared documents` : first.title || first.typeLabel}
         </h1>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
-          <span className="font-mono text-xs tabular-nums">Shared {formatExpiry(bundle.createdAt)}</span>
-          <span className="font-mono text-xs tabular-nums">Link expires {formatExpiry(expiresAt)}</span>
+          <span className="font-mono text-xs tabular-nums">Shared {formatDateTime(bundle.createdAt)}</span>
+          <span className="font-mono text-xs tabular-nums">Link expires {formatDateTime(expiresAt)}</span>
           <Badge variant="outline" className="gap-1">
             {allowDownload ? <Download aria-hidden /> : <Eye aria-hidden />}
             {allowDownload ? "Download allowed" : "View only"}

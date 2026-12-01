@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { InstallAppButton } from "@/components/offline/install-app-button";
 import { PwaController } from "@/components/offline/pwa-controller";
+import { OtaController } from "@/components/ota/ota-controller";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -14,6 +15,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-1 flex-col items-center px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] md:justify-center md:py-16">
       <PwaController warm={false} />
+      <OtaController signedIn={false} />
       <div className="flex w-full max-w-sm flex-col">
         <Link
           href="/login"

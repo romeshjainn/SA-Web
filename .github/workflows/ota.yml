@@ -1,0 +1,29 @@
+name: OTA
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify published OTA bundle
+    if: github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: ota-production
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the manifest, every asset hash and the page build header
+        env:
+          OTA_ORIGIN: ${{ vars.OTA_ORIGIN || 'https://myvault-rose.vercel.app' }}
+          OTA_EXPECTED_SHA: ${{ github.event.deployment.sha }}
+        run: node scripts/verify-ota.mjs

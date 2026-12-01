@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, CreditCard, Gauge, ListPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BankAccount, DebitCard } from "@/lib/types";
+import { bankFace, bankInitials } from "@/lib/banks";
 import { getCardExpiry, networkLabels, type CardFace } from "@/lib/cards";
 import { formatInr } from "@/lib/format";
 import { accountLabel } from "@/lib/selectors";
@@ -44,12 +45,20 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
       id={STRIP_PANEL_ID}
       role="tabpanel"
       aria-labelledby={stripTabId(card.id)}
-      className="space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200"
+      className="space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
       <div className="rounded-xl border bg-card shadow-card">
         <div className="flex flex-col gap-4 p-4 md:p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <BankMark bank={face.bank} />
+            <span
+              aria-hidden
+              className={cn(
+                "flex size-12 shrink-0 items-center justify-center rounded-xl text-lg font-semibold tracking-tight text-face-foreground select-none",
+                bankFace(face.bank, face.bankName)
+              )}
+            >
+              {bankInitials(face.bank, face.bankName)}
+            </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="truncate text-base font-semibold tracking-tight">{name}</h2>

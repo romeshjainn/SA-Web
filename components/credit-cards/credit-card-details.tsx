@@ -1,26 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { CircleCheck, CreditCard as CardIcon, Gift, ListPlus, ReceiptText, Repeat, StickyNote } from "lucide-react";
+import { CircleCheck, CreditCard as CardIcon, Gift, History, ListPlus, Pencil, Plus, ReceiptText, Repeat, StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { BankAccount, CreditCard } from "@/lib/types";
-import { formatShortDate, lastFour } from "@/lib/format";
+import type { BankAccount, CardStatement, CreditCard } from "@/lib/types";
+import { formatDate, formatShortDate, lastFour } from "@/lib/format";
+import { bankFace, bankInitials } from "@/lib/banks";
+import { billToneClass, getCardBills, isOpenBill, statementsOf } from "@/lib/card-bills";
+import { useToday } from "@/lib/use-today";
 import { creditCardFace, formatCardNumber, getCardExpiry, networkLabels } from "@/lib/cards";
+import { cardEntry } from "@/lib/money";
 import { accountLabel } from "@/lib/selectors";
 import {
   amount,
   annualFeeLabel,
   availableOf,
-  canMarkPaid,
-  getPaymentStatus,
   nextDateForDay,
   ordinal,
-  paymentToneClass,
   utilizationOf,
 } from "@/lib/credit-cards";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BankMark } from "@/components/cards/bank-mark";
 import { CardActions } from "@/components/cards/card-actions";
 import { CvvValue } from "@/components/cards/cvv-value";
 import { CopyField } from "@/components/common/copy-field";
@@ -29,6 +29,8 @@ import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 import { SecretField } from "@/components/credit-cards/secret-field";
 import { UtilizationMeter } from "@/components/credit-cards/utilization-meter";
+import { BalanceHistory } from "@/components/money/balance-history";
+import { EditableBalance } from "@/components/money/editable-balance";
 
 type CreditCardDetailsProps = {
   card: CreditCard;
@@ -37,7 +39,8 @@ type CreditCardDetailsProps = {
   revealed: boolean;
   onRevealedChange: (revealed: boolean) => void;
   onEdit: () => void;
-  onMarkPaid: () => void;
+  onMarkPaid: (statement?: CardStatement) => void;
+  onEditBill: (statement?: CardStatement) => void;
   onDelete: () => void;
 };
 
@@ -49,12 +52,17 @@ export function CreditCardDetails({
   onRevealedChange,
   onEdit,
   onMarkPaid,
+  onEditBill,
   onDelete,
 }: CreditCardDetailsProps) {
   const face = creditCardFace(card);
   const expiry = getCardExpiry(card.expiry);
-  const status = getPaymentStatus(card);
+  const bills = getCardBills(card, useToday());
+  const currentDue = bills.find((bill) => bill.dueDate)?.dueDate;
+  const statements = statementsOf(card);
   const used = utilizationOf(card);
+  const hasLimit = card.creditLimit > 0;
+  const history = card.balanceHistory ?? [];
   const digits = card.number.replace(/\D/g, "");
 
   return (
@@ -62,12 +70,20 @@ export function CreditCardDetails({
       id={STRIP_PANEL_ID}
       role="tabpanel"
       aria-labelledby={stripTabId(card.id)}
-      className="space-y-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-200"
+      className="space-y-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
       <section aria-label={`${card.nickname} overview`} className="rounded-xl border bg-card shadow-card">
-        <div className="flex flex-col gap-3 p-4 md:p-5 lg:flex-row lg:items-center">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <BankMark bank={card.bank} />
+        <div className="space-y-4 p-4 md:p-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden
+              className={cn(
+                "flex size-12 shrink-0 items-center justify-center rounded-xl text-lg font-semibold tracking-tight text-face-foreground select-none",
+                bankFace(face.bank, face.bankName)
+              )}
+            >
+              {bankInitials(face.bank, face.bankName)}
+            </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h2 className="truncate text-base font-semibold tracking-tight">{card.nickname}</h2>
@@ -84,38 +100,74 @@ export function CreditCardDetails({
                 )}
               </div>
               <p className="truncate text-sm text-muted-foreground">
-                {[face.bankName, card.tier, networkLabels[card.network]].filter(Boolean).join(" · ")}
+                {[face.bankName, card.tier, card.network && networkLabels[card.network]].filter(Boolean).join(" · ")}
               </p>
             </div>
           </div>
-          <CardActions face={face} name={card.nickname} onEdit={onEdit} onDelete={onDelete} className="lg:shrink-0" />
-        </div>
-
-        <div className="grid border-t lg:grid-cols-2 lg:divide-x">
-          <div className="space-y-4 p-4 md:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Outstanding</p>
-                <p
-                  key={String(showAmounts)}
-                  className="mt-0.5 truncate font-mono text-metric tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
-                >
-                  {amount(card.outstanding, showAmounts)}
-                </p>
-                <p className={cn("mt-0.5 flex items-center gap-1 text-xs", paymentToneClass[status.tone])}>
-                  {status.tone === "autopay" && <Repeat className="size-3.5" aria-hidden />}
-                  {status.tone === "paid" ? status.label : `${status.label} · ${formatShortDate(status.dueDate)}`}
-                </p>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between lg:justify-start lg:gap-6">
+              <div className="min-w-0 sm:flex-1 lg:w-72 lg:flex-none">
+                <EditableBalance entry={cardEntry(card)} label="Outstanding" show={showAmounts} />
               </div>
-              {canMarkPaid(card, status) && (
-                <Button variant="outline" className="h-11 shrink-0 px-3 md:h-8" onClick={onMarkPaid}>
+              {bills[0].tone === "idle" && card.outstanding > 0 && (
+                <Button variant="outline" className="h-11 shrink-0 px-3 md:h-9" onClick={() => onMarkPaid()}>
                   <CircleCheck aria-hidden />
                   Mark paid
                 </Button>
               )}
             </div>
+            <CardActions face={face} name={card.nickname} onEdit={onEdit} onDelete={onDelete} className="lg:shrink-0" />
+          </div>
+        </div>
 
-            <div className="space-y-1.5">
+        <ul aria-label="Bills" className="divide-y border-t">
+          {bills.map((bill) => {
+            const open = isOpenBill(bill);
+            const { statement } = bill;
+            return (
+              <li key={bill.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 md:px-5">
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="text-xs text-muted-foreground">{open ? "Bill to pay" : "Bill"}</p>
+                  {open && (
+                    <p className="mt-0.5 font-mono text-lg font-semibold tracking-tight tabular-nums">
+                      {bill.amount === undefined ? <span className="font-sans text-sm font-medium">Amount not added</span> : amount(bill.amount, showAmounts)}
+                    </p>
+                  )}
+                  <p className={cn("mt-0.5 flex items-center gap-1 text-xs font-medium", billToneClass[bill.tone])}>
+                    {bill.tone === "autopay" && <Repeat className="size-3.5" aria-hidden />}
+                    {bill.tone === "paid" && <CircleCheck className="size-3.5" aria-hidden />}
+                    {bill.dueDate ? `${bill.label} · ${formatShortDate(bill.dueDate)}` : bill.label}
+                  </p>
+                  {bill.detail && <p className="mt-0.5 text-xs text-muted-foreground">{bill.detail}</p>}
+                  {bill.carried && <p className="mt-0.5 text-xs text-destructive">{formatShortDate(bill.carried.statementDate)} bill not paid</p>}
+                </div>
+                <div className="flex gap-2">
+                  {open && statement && (
+                    <Button className="h-11 px-3 md:h-9" onClick={() => onMarkPaid(statement)}>
+                      <CircleCheck aria-hidden />
+                      Mark paid
+                    </Button>
+                  )}
+                  {statement ? (
+                    <Button variant="outline" className="h-11 px-3 md:h-9" onClick={() => onEditBill(statement)}>
+                      <Pencil aria-hidden />
+                      Edit bill
+                    </Button>
+                  ) : (
+                    <Button variant="outline" className="h-11 px-3 md:h-9" onClick={() => onEditBill()}>
+                      <Plus aria-hidden />
+                      Add bill
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className={cn("grid border-t", hasLimit && "lg:grid-cols-2 lg:divide-x")}>
+          {hasLimit && (
+            <div className="space-y-1.5 p-4 md:p-5">
               <div className="flex justify-between gap-3 text-xs">
                 <span className="text-muted-foreground">Credit used</span>
                 <span className="font-mono font-medium tabular-nums">{Math.round(used)}%</span>
@@ -126,9 +178,9 @@ export function CreditCardDetails({
                 <span className="font-mono tabular-nums">{amount(card.creditLimit, showAmounts)}</span>
               </p>
             </div>
-          </div>
+          )}
 
-          <dl className="divide-y border-t px-4 py-2 md:px-5 lg:border-t-0">
+          <dl className={cn("divide-y px-4 py-2 md:px-5", hasLimit && "border-t lg:border-t-0")}>
             <SecretField
               label="Card number"
               value={digits}
@@ -155,19 +207,19 @@ export function CreditCardDetails({
             <div className="grid grid-cols-2 gap-x-4">
               <CopyField
                 label="Statement date"
-                value={`${ordinal(card.statementDay)} · next ${formatShortDate(nextDateForDay(card.statementDay))}`}
+                value={card.statementDay === undefined ? undefined : `${ordinal(card.statementDay)} · next ${formatShortDate(nextDateForDay(card.statementDay))}`}
                 copyable={false}
               />
               <CopyField
                 label="Payment due"
-                value={`${ordinal(card.dueDay)} · ${formatShortDate(status.dueDate)}`}
+                value={card.dueDay === undefined ? undefined : `${ordinal(card.dueDay)} · ${formatShortDate(currentDue ?? nextDateForDay(card.dueDay))}`}
                 copyable={false}
               />
             </div>
             <CopyField label="Minimum due" value={amount(card.minimumDue, showAmounts)} copyable={false} />
             <div className="grid grid-cols-2 gap-x-4">
-              <CopyField label="Credit limit" value={amount(card.creditLimit, showAmounts)} copyable={false} />
-              <CopyField label="Available" value={amount(availableOf(card), showAmounts)} copyable={false} />
+              <CopyField label="Credit limit" value={hasLimit ? amount(card.creditLimit, showAmounts) : undefined} copyable={false} />
+              <CopyField label="Available" value={hasLimit ? amount(availableOf(card), showAmounts) : undefined} copyable={false} />
             </div>
             <div className="flex min-h-12 flex-col justify-center py-2">
               <dt className="text-xs text-muted-foreground">Autopay</dt>
@@ -192,6 +244,41 @@ export function CreditCardDetails({
           </dl>
         </DetailAccordionSection>
 
+        {statements.length > 0 && (
+          <DetailAccordionSection value="bills" title="Bill history" icon={ReceiptText} meta={statements.length}>
+            <ul className="divide-y">
+              {statements.map((statement) => (
+                <li key={statement.id}>
+                  <button
+                    type="button"
+                    onClick={() => onEditBill(statement)}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm py-2 text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="sr-only">Edit bill</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{formatDate(statement.statementDate)}</span>
+                      <span className={cn("block text-xs", statement.paidOn ? "text-success" : "text-muted-foreground")}>
+                        {statement.paidOn
+                          ? `Paid ${formatShortDate(statement.paidOn)}`
+                          : statement.amount > 0
+                            ? `Not paid · due ${formatShortDate(statement.dueDate)}`
+                            : "Nothing to pay"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-mono text-sm tabular-nums">{amount(statement.amount, showAmounts)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </DetailAccordionSection>
+        )}
+
+        {history.length > 0 && (
+          <DetailAccordionSection value="history" title="Previous updates" icon={History} meta={history.length}>
+            <BalanceHistory history={history} show={showAmounts} />
+          </DetailAccordionSection>
+        )}
+
         <DetailAccordionSection value="benefits" title="Benefits" icon={Gift}>
           <dl className="grid grid-cols-2 gap-x-4">
             <CopyField label="Rewards" value={card.rewards} copyable={false} />
@@ -209,7 +296,7 @@ export function CreditCardDetails({
               </dd>
             </div>
             <div className="grid grid-cols-3 gap-x-4">
-              <CopyField label="Network" value={networkLabels[card.network]} copyable={false} />
+              <CopyField label="Network" value={card.network && networkLabels[card.network]} copyable={false} />
               <CopyField label="Variant" value={card.tier} copyable={false} />
               <CopyField label="Contactless" value={card.contactless ? "Yes" : "No"} copyable={false} />
             </div>

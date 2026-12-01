@@ -5,7 +5,7 @@ import type { ItemMeta, VaultState } from "@/lib/vault-store";
 import { cardExpiryIso } from "@/lib/cards";
 import { bankNameOf } from "@/lib/banks";
 import { getPasswordHealth } from "@/lib/password-health";
-import { EXPIRY_WINDOW_DAYS, getExpiryStatus, lastFour, plural, type ExpiryStatus } from "@/lib/format";
+import { EXPIRY_WINDOW_DAYS, endingOf, getExpiryStatus, plural, type ExpiryStatus } from "@/lib/format";
 import { LINKABLE_COLLECTIONS, collectionMeta, describeItem, hrefForItem, refKey, type LinkableItem } from "@/lib/relations";
 
 export function byId<T extends { id: string }>(items: T[], id?: string) {
@@ -17,7 +17,7 @@ export function contactValue(state: Pick<VaultState, "contacts">, id?: string) {
 }
 
 export function accountLabel(account: BankAccount) {
-  return `${account.nickname || bankNameOf(account.bank, account.bankName)} ·· ${lastFour(account.accountNumber)}`;
+  return `${account.nickname || bankNameOf(account.bank, account.bankName)}${endingOf(account.accountNumber)}`;
 }
 
 export function cardsForAccount(state: Pick<VaultState, "debitCards">, accountId: string) {
@@ -71,7 +71,6 @@ export function getCounts(state: VaultState): Record<string, number> {
     "/bank-accounts": state.bankAccounts.length,
     "/debit-cards": state.debitCards.length,
     "/credit-cards": state.creditCards.length,
-    "/investments-wallets": state.holdings.length,
     "/passwords": state.credentials.length,
     "/emails-mobile": state.contacts.length,
   };
@@ -80,7 +79,7 @@ export function getCounts(state: VaultState): Record<string, number> {
 export function totalItems(state: VaultState) {
   return Object.entries(getCounts(state))
     .filter(([href]) => href !== "/shared")
-    .reduce((sum, [, count]) => sum + count, 0);
+    .reduce((sum, [, count]) => sum + count, state.holdings.length + state.reminders.length);
 }
 
 export type ExpiringItem = {

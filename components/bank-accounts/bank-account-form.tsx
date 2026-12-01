@@ -16,7 +16,8 @@ import {
   type BankAccountErrors,
 } from "@/lib/banks";
 import { validateCustomFields } from "@/lib/cards";
-import { newId, nowIso, todayIso } from "@/lib/format";
+import { withBankBalance } from "@/lib/balances";
+import { newId, todayIso } from "@/lib/format";
 import {
   accountNumberField,
   ifscField,
@@ -31,6 +32,8 @@ import {
   swiftField,
   upiIdField,
 } from "@/lib/validation";
+import { usePersonalDetails } from "@/lib/personal/context";
+import { factsFor, type PersonalFact } from "@/lib/personal/details";
 import { useVault } from "@/lib/vault-store";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
@@ -38,9 +41,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BankMark } from "@/components/cards/bank-mark";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
+import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass, triggerClass, type FieldControlProps } from "@/components/common/form-field";
 import { FormOverlay, useUnsavedChanges } from "@/components/common/form-overlay";
 import { MoneyInput } from "@/components/common/money-input";
+import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
 
 type BankAccountFormProps = {
   open: boolean;
@@ -57,7 +62,7 @@ const FORM_ID = "bank-account-form";
 const NONE = "none";
 const CUSTOM_ID = "bank-customFields";
 const accountTypes: BankAccountType[] = ["Savings", "Salary", "Current", "NRE", "NRO"];
-const MORE_KEYS: TextKey[] = ["customerId", "branch", "micr", "branchAddress", "swift", "upiId", "nominee", "openedOn", "balance"];
+const MORE_KEYS: TextKey[] = ["customerId", "branch", "micr", "branchAddress", "swift", "upiId", "nominee", "openedOn"];
 
 function initialDraft(account: BankAccount | undefined, holder: string): Draft {
   return {
@@ -81,6 +86,7 @@ function initialDraft(account: BankAccount | undefined, holder: string): Draft {
 
 function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" | "onSave">) {
   const { profile, contacts } = useVault();
+  const details = usePersonalDetails();
   const [bank, setBank] = useState<BankId>(account?.bank ?? "hdfc");
   const [type, setType] = useState<BankAccountType>(account?.type ?? "Savings");
   const [draft, setDraft] = useState(() => initialDraft(account, profile.name));
@@ -126,10 +132,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
       return;
     }
     const optional = (key: TextKey) => draft[key].trim() || undefined;
-    const balance = parseMoney(draft.balance);
-    const balanceChanged = balance !== account?.balance;
-
-    onSave({
+    const next: BankAccount = {
       ...account,
       id: account?.id ?? newId("acc"),
       bank,
@@ -147,14 +150,13 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
       upiId: normalizeUpiId(draft.upiId) || undefined,
       nominee: optional("nominee"),
       openedOn: optional("openedOn"),
-      balance,
-      balanceUpdatedOn: balance === undefined ? undefined : balanceChanged ? nowIso() : account?.balanceUpdatedOn,
       mobileId: mobileId === NONE ? undefined : mobileId,
       emailId: emailId === NONE ? undefined : emailId,
       customFields: customFields
         .map((field) => ({ ...field, label: field.label.trim(), value: field.value.trim() }))
         .filter((field) => field.label),
-    });
+    };
+    onSave(withBankBalance(next, parseMoney(draft.balance)));
   }
 
   return (
@@ -211,13 +213,21 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
             </Select>
           )}
         </FormField>
-        <FormField id="bank-holder" label="Account holder" required error={errors.holder} hint="Name as per bank records" className="sm:col-span-2">
-          {(control) => <Input {...text("holder", control, { max: BANK_TEXT_LIMITS.holder + 20 })} placeholder="Full name" autoComplete="name" />}
+        <FormField id="bank-balance" label="Current balance" optional error={errors.balance} className="sm:col-span-2">
+          {(control) => <MoneyInput {...control} value={draft.balance} onValueChange={(value) => set("balance", value)} />}
+        </FormField>
+        <FormField id="bank-holder" label="Account holder" optional error={errors.holder} hint="Name as per bank records" className="sm:col-span-2">
+          {(control) => (
+            <>
+              <Input {...text("holder", control, { max: BANK_TEXT_LIMITS.holder + 20 })} placeholder="Full name" autoComplete="name" />
+              <PersonalSuggestions facts={factsFor(details, "fullName")} value={draft.holder} onPick={(fact) => set("holder", fact.value)} />
+            </>
+          )}
         </FormField>
         <FormField
           id="bank-accountNumber"
           label="Account number"
-          required
+          optional
           error={errors.accountNumber}
           hint={accountNumberField.hint}
           className="sm:col-span-2"
@@ -234,7 +244,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
         <FormField
           id="bank-ifsc"
           label="IFSC"
-          required
+          optional
           error={errors.ifsc}
           hint={
             ifscWarning
@@ -259,7 +269,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
           <AccordionTrigger className="min-h-12 items-center py-3 hover:no-underline">
             <span className="flex flex-1 items-center gap-2 pr-2">
               More details
-              <span className="ml-auto text-xs font-normal text-muted-foreground">Branch, UPI, balance</span>
+              <span className="ml-auto text-xs font-normal text-muted-foreground">Branch, UPI, nominee</span>
             </span>
           </AccordionTrigger>
           <AccordionContent className="pb-4">
@@ -323,13 +333,24 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
                 )}
               </FormField>
               <FormField id="bank-openedOn" label="Opened on" optional error={errors.openedOn}>
-                {(control) => <Input {...text("openedOn", control)} type="date" max={todayIso()} />}
+                {(control) => <DatePicker {...control} max={todayIso()} value={draft.openedOn} onValueChange={(openedOn) => set("openedOn", openedOn)} />}
               </FormField>
-              <FormField id="bank-balance" label="Current balance" optional error={errors.balance} hint="For your reference. Masked until you reveal it.">
-                {(control) => <MoneyInput {...control} value={draft.balance} onValueChange={(value) => set("balance", value)} placeholder="0.00" />}
-              </FormField>
-              <ContactSelect id="bank-mobile" label="Registered mobile" value={mobileId} onChange={setMobileId} options={phones} />
-              <ContactSelect id="bank-email" label="Registered email" value={emailId} onChange={setEmailId} options={emails} />
+              <ContactSelect
+                id="bank-mobile"
+                label="Registered mobile"
+                value={mobileId}
+                onChange={setMobileId}
+                options={phones}
+                suggestions={factsFor(details, "phone", "altPhone")}
+              />
+              <ContactSelect
+                id="bank-email"
+                label="Registered email"
+                value={emailId}
+                onChange={setEmailId}
+                options={emails}
+                suggestions={factsFor(details, "email")}
+              />
             </div>
             <div id={CUSTOM_ID} className="space-y-1.5 pt-6">
               <CustomFieldsEditor
@@ -354,9 +375,16 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
   );
 }
 
-type ContactSelectProps = { id: string; label: string; value: string; onChange: (value: string) => void; options: Contact[] };
+type ContactSelectProps = {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Contact[];
+  suggestions: PersonalFact[];
+};
 
-function ContactSelect({ id, label, value, onChange, options }: ContactSelectProps) {
+function ContactSelect({ id, label, value, onChange, options, suggestions }: ContactSelectProps) {
   return (
     <FormField id={id} label={label} optional>
       <Select value={value} onValueChange={onChange}>
@@ -373,6 +401,7 @@ function ContactSelect({ id, label, value, onChange, options }: ContactSelectPro
           ))}
         </SelectContent>
       </Select>
+      <PersonalSuggestions facts={suggestions} value={value === NONE ? "" : value} onPick={(fact) => fact.contactId && onChange(fact.contactId)} />
     </FormField>
   );
 }
@@ -384,7 +413,7 @@ export function BankAccountForm({ open, onOpenChange, account, onSave }: BankAcc
       onOpenChange={onOpenChange}
       title={account ? "Edit bank account" : "Add bank account"}
       description={
-        account ? "Update account, branch and nominee details." : "Bank, holder, account number and IFSC are enough to start. Add the rest any time."
+        account ? "Update account, branch and nominee details." : "The bank and its balance are enough to start. Add the rest any time."
       }
       formId={FORM_ID}
       submitLabel={account ? "Save changes" : "Add account"}

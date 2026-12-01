@@ -23,7 +23,7 @@ export type CardFace = {
   holder: string;
   number: string;
   expiry: string;
-  network: CardNetwork;
+  network?: CardNetwork;
   tier: string;
   contactless: boolean;
 };
@@ -81,7 +81,7 @@ export function maskedCardNumber(number: string) {
 }
 
 export function cardDetailsText(face: CardFace, nickname: string) {
-  return [`${nickname} · ${face.bankName}`, `Card ending ${lastFour(face.number)}`, `Expiry ${face.expiry}`, face.holder && `Name ${face.holder}`]
+  return [`${nickname} · ${face.bankName}`, face.number && `Card ending ${lastFour(face.number)}`, face.expiry && `Expiry ${face.expiry}`, face.holder && `Name ${face.holder}`]
     .filter(Boolean)
     .join("\n");
 }
@@ -90,17 +90,17 @@ export type CardBasicsErrors = { number?: string; expiry?: string };
 
 export type CardBasics = { number: string; expiry: string };
 
-export function validateCardBasics({ number, expiry }: CardBasics, saved?: CardBasics, today = todayIso()): CardBasicsErrors {
+export function validateCardBasics({ number, expiry }: CardBasics, saved?: CardBasics, today = todayIso(), required = true): CardBasicsErrors {
   const digits = number.replace(/\D/g, "");
   const keptNumber = Boolean(saved) && digits === saved?.number.replace(/\D/g, "");
   const keptExpiry = Boolean(saved) && expiry === saved?.expiry;
-  const numberError = keptNumber
+  const numberError = keptNumber && digits
     ? digits.length >= 12 && digits.length <= 19
       ? null
       : "Card numbers are 12 to 19 digits"
-    : validateCardNumber(number, { required: true });
+    : validateCardNumber(number, { required });
   const expiryError =
-    keptExpiry && isValidExpiry(expiry) ? null : validateCardExpiry(expiry, { required: true, today });
+    keptExpiry && isValidExpiry(expiry) ? null : validateCardExpiry(expiry, { required, today });
   return { number: numberError ?? undefined, expiry: expiryError ?? undefined };
 }
 

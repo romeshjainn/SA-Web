@@ -28,7 +28,7 @@ export function SidebarNav({ onNavigate, collapsed = false, className, ...props 
         aria-current={active ? "page" : undefined}
         aria-label={collapsed ? item.label : undefined}
         className={cn(
-          "group/item relative flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm font-medium text-sidebar-foreground/75 outline-none transition-[background-color,color] duration-150 motion-reduce:transition-none",
+          "group/item relative flex min-h-9 items-center gap-3 rounded-lg px-2 text-sm font-medium text-sidebar-foreground/75 outline-none transition-[background-color,color] duration-150 motion-reduce:transition-none",
           "before:absolute before:top-1/2 before:left-0 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary before:opacity-0 before:transition-opacity before:duration-150",
           "hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring",
           "aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:before:opacity-100",
@@ -78,9 +78,9 @@ export function SidebarNav({ onNavigate, collapsed = false, className, ...props 
   };
 
   return (
-    <nav aria-label="Main" className={cn("flex flex-col gap-4 lg:gap-3", className)} {...props}>
+    <nav aria-label="Main" className={cn("flex flex-col gap-2.5 lg:gap-3", className)} {...props}>
       {navGroups.map((group, index) => (
-        <div key={group.label} className="flex flex-col gap-0.5">
+        <div key={group.label} className="flex flex-col lg:gap-0.5">
           {collapsed ? (
             <>
               <span className="sr-only">{group.label}</span>
@@ -89,10 +89,10 @@ export function SidebarNav({ onNavigate, collapsed = false, className, ...props 
           ) : (
             <p className="px-2 pb-0.5 text-xs font-medium text-muted-foreground lg:px-1.5">{group.label}</p>
           )}
-          <ul className="flex flex-col gap-0.5">{group.items.map(renderLink)}</ul>
+          <ul className="flex flex-col lg:gap-0.5">{group.items.map(renderLink)}</ul>
         </div>
       ))}
-      <ul className="mt-auto flex flex-col gap-0.5 border-t border-sidebar-border pt-3 lg:pt-2">
+      <ul className="mt-auto flex flex-col border-t border-sidebar-border pt-2 lg:gap-0.5">
         {renderLink(settingsItem)}
       </ul>
     </nav>

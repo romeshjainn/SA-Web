@@ -203,19 +203,19 @@ describe("ProfileFieldRow", () => {
     );
     await act(async () => (container.querySelector('[aria-label="Add date of birth"]') as HTMLElement).click());
     const input = container.querySelector("input")!;
-    expect(input.type).toBe("date");
+    expect(input.placeholder).toBe("dd-mm-yyyy");
     expect(input.getAttribute("aria-required")).toBeNull();
     expect(input.getAttribute("aria-describedby")).toBe(`${input.id}-hint`);
     expect(container.querySelector("form")!.noValidate).toBe(true);
 
-    await typeInto(input, "2030-01-01");
+    await typeInto(input, "01-01-2030");
     await act(async () => buttonByText(container, "Save changes").click());
     expect(onSave).not.toHaveBeenCalled();
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(document.getElementById(`${input.id}-error`)?.textContent).toBe("The date of birth can't be in the future");
     expect(document.activeElement).toBe(input);
 
-    await typeInto(input, "1990-05-14");
+    await typeInto(input, "14051990");
     await act(async () => buttonByText(container, "Save changes").click());
     expect(onSave).toHaveBeenCalledWith("1990-05-14");
   });

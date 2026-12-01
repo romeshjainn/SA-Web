@@ -11,6 +11,7 @@ export const VAULT_COLLECTIONS = [
   "contacts",
   "notes",
   "holdings",
+  "reminders",
   "shares",
   "profile",
   "preferences",

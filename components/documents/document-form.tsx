@@ -17,6 +17,7 @@ import {
 } from "@/lib/document-types";
 import { EXPIRY_WINDOW_DAYS, expiryToneClass, newId, nowIso, plural, todayIso } from "@/lib/format";
 import {
+  isIsoDate,
   normalizeTags,
   validateCustomField,
   validateExpiryDate,
@@ -26,9 +27,12 @@ import {
   validateTitle,
   type ValidationError,
 } from "@/lib/validation";
+import { usePersonalDetails } from "@/lib/personal/context";
+import { documentFieldKey, documentNumberKey, documentPrefill, factsFor, isOwnerName, type PersonalFact } from "@/lib/personal/details";
 import { Accordion } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass, triggerClass } from "@/components/common/form-field";
 import { FormattedInput } from "@/components/common/formatted-input";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
@@ -37,6 +41,7 @@ import { useAttachmentActions } from "@/components/files/use-attachment-actions"
 import { DISCARD_DESCRIPTION, useUnsavedChanges } from "@/components/common/form-overlay";
 import { DocumentTagsInput } from "@/components/documents/document-tags-input";
 import { FileDropzone } from "@/components/documents/file-dropzone";
+import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
 
 type DocumentFormProps = {
   id: string;
@@ -54,6 +59,8 @@ const numberClass = "h-12 font-mono text-base tracking-wider tabular-nums md:h-1
 const MORE_KEYS = ["issuer", "issuedOn", "tags"];
 
 export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubmit }: DocumentFormProps) {
+  const details = usePersonalDetails();
+  const [prefilled, setPrefilled] = useState<Record<string, PersonalFact>>({});
   const [typeId, setTypeId] = useState<DocumentTypeId | undefined>(document?.type);
   const [title, setTitle] = useState(document?.title ?? "");
   const [customTypeLabel, setCustomTypeLabel] = useState(document?.customTypeLabel ?? "");
@@ -120,14 +127,30 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
   const config = getDocumentType(typeId ?? "custom");
   const isCustom = config.id === "custom";
   const rule = documentNumberRule(config.id);
+  const forOwner = isOwnerName(details, holderName);
   const numberChanged = !document || number.trim() !== document.number.trim() || document.type !== typeId;
   const showExpiry = config.expires || Boolean(expiresOn);
   const reminderDays = reminder === DEFAULT_REMINDER ? undefined : Number(reminder);
-  const status = documentExpiryStatus({ expiresOn: expiresOn || undefined, reminderDays });
+  const status = documentExpiryStatus({ expiresOn: isIsoDate(expiresOn) ? expiresOn : undefined, reminderDays });
   const onBusyChange = useCallback((busy: boolean) => setUploading(busy), []);
 
   function clearError(key: string) {
     if (errors[key]) setErrors((current) => ({ ...current, [key]: undefined }));
+  }
+
+  function refill(type: DocumentTypeId | undefined, name: string) {
+    if (document) return;
+    const kept = Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== prefilled[key]?.value));
+    const facts = type ? documentPrefill(details, type, name) : {};
+    const next = Object.fromEntries(Object.entries(facts).filter(([key]) => !kept[key]?.trim()));
+    setValues({ ...kept, ...Object.fromEntries(Object.entries(next).map(([key, fact]) => [key, fact.value])) });
+    setPrefilled(next);
+  }
+
+  function changeHolder(name: string) {
+    if (isOwnerName(details, name) !== forOwner) refill(typeId, name);
+    setHolderName(name);
+    clearError("holder");
   }
 
   function changeType(next: DocumentTypeId) {
@@ -137,6 +160,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
       clearError("title");
     }
     setTypeId(next);
+    refill(next, holderName);
     setNumber((current) => documentNumberRule(next).format(current));
     setErrors((current) => ({ ...current, type: undefined, number: undefined }));
   }
@@ -217,34 +241,46 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
     const fieldId = `${id}-${field.key}`;
     const value = values[field.key] ?? "";
     const error = errors[`field:${field.key}`];
+    const fact = prefilled[field.key];
+    const hint = fact && fact.value === value ? `From ${fact.source}` : undefined;
+    const suggestions = forOwner ? factsFor(details, documentFieldKey(config.id, field.key)) : [];
 
     return (
-      <FormField key={field.key} id={fieldId} label={field.label} optional error={error} className={cn(!field.half && "sm:col-span-2")}>
-        {(control) =>
-          field.type === "select" ? (
-            <Select value={value} onValueChange={(next) => setValue(field.key, next)}>
-              <SelectTrigger {...control} className={triggerClass}>
-                <SelectValue placeholder="Select" />
-              </SelectTrigger>
-              <SelectContent>
-                {field.options?.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <Input
-              {...control}
-              {...documentFieldInput(field)}
-              value={value}
-              max={field.key === "dob" ? todayIso() : undefined}
-              onChange={(event) => setValue(field.key, event.target.value)}
-              className={cn(inputClass, (field.mono || field.type === "date" || field.type === "tel") && "font-mono tabular-nums")}
-            />
-          )
-        }
+      <FormField key={field.key} id={fieldId} label={field.label} optional hint={hint} error={error} className={cn(!field.half && "sm:col-span-2")}>
+        {(control) => (
+          <>
+            {field.type === "select" ? (
+              <Select value={value} onValueChange={(next) => setValue(field.key, next)}>
+                <SelectTrigger {...control} className={triggerClass}>
+                  <SelectValue placeholder="Select" />
+                </SelectTrigger>
+                <SelectContent>
+                  {field.options?.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : field.type === "date" ? (
+              <DatePicker
+                {...control}
+                value={value}
+                max={field.key === "dob" ? todayIso() : undefined}
+                onValueChange={(next) => setValue(field.key, next)}
+              />
+            ) : (
+              <Input
+                {...control}
+                {...documentFieldInput(field)}
+                value={value}
+                onChange={(event) => setValue(field.key, event.target.value)}
+                className={cn(inputClass, (field.mono || field.type === "tel") && "font-mono tabular-nums")}
+              />
+            )}
+            <PersonalSuggestions facts={suggestions} value={value} onPick={(fact) => setValue(field.key, fact.value)} />
+          </>
+        )}
       </FormField>
     );
   }
@@ -336,47 +372,57 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
           error={errors.number}
           className="sm:col-span-2"
         >
-          {(control) =>
-            config.id === "aadhaar" ? (
-              <FormattedInput
-                {...control}
-                {...rule.input}
+          {(control) => (
+            <>
+              {config.id === "aadhaar" ? (
+                <FormattedInput
+                  {...control}
+                  {...rule.input}
+                  value={number}
+                  format={rule.format}
+                  onValueChange={(next) => {
+                    setNumber(next);
+                    clearError("number");
+                  }}
+                  className={numberClass}
+                />
+              ) : (
+                <Input
+                  {...control}
+                  {...rule.input}
+                  value={number}
+                  onChange={(event) => {
+                    setNumber(rule.format(event.target.value));
+                    clearError("number");
+                  }}
+                  className={numberClass}
+                />
+              )}
+              <PersonalSuggestions
+                facts={forOwner && !document ? factsFor(details, documentNumberKey(config.id)) : []}
                 value={number}
-                format={rule.format}
-                onValueChange={(next) => {
-                  setNumber(next);
+                onPick={(fact) => {
+                  setNumber(rule.format(fact.value));
                   clearError("number");
                 }}
-                className={numberClass}
               />
-            ) : (
-              <Input
-                {...control}
-                {...rule.input}
-                value={number}
-                onChange={(event) => {
-                  setNumber(rule.format(event.target.value));
-                  clearError("number");
-                }}
-                className={numberClass}
-              />
-            )
-          }
+            </>
+          )}
         </FormField>
 
         <FormField id={`${id}-holder`} label="Name on document" optional error={errors.holder} className="sm:col-span-2">
           {(control) => (
-            <Input
-              {...control}
-              value={holderName}
-              onChange={(event) => {
-                setHolderName(event.target.value);
-                clearError("holder");
-              }}
-              autoComplete="name"
-              maxLength={DOCUMENT_LIMITS.holder + 10}
-              className={inputClass}
-            />
+            <>
+              <Input
+                {...control}
+                value={holderName}
+                onChange={(event) => changeHolder(event.target.value)}
+                autoComplete="name"
+                maxLength={DOCUMENT_LIMITS.holder + 10}
+                className={inputClass}
+              />
+              <PersonalSuggestions facts={factsFor(details, "fullName")} value={holderName} onPick={(fact) => changeHolder(fact.value)} />
+            </>
           )}
         </FormField>
 
@@ -392,16 +438,14 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
             className={expiresOn ? undefined : "sm:col-span-2"}
           >
             {(control) => (
-              <Input
+              <DatePicker
                 {...control}
-                type="date"
                 value={expiresOn}
                 min={issuedOn || undefined}
-                onChange={(event) => {
-                  setExpiresOn(event.target.value);
+                onValueChange={(next) => {
+                  setExpiresOn(next);
                   clearError("expiresOn");
                 }}
-                className={cn(inputClass, "font-mono tabular-nums")}
               />
             )}
           </FormField>
@@ -478,16 +522,14 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
             </FormField>
             <FormField id={`${id}-issued`} label="Issued on" optional error={errors.issuedOn} className="sm:col-span-2">
               {(control) => (
-                <Input
+                <DatePicker
                   {...control}
-                  type="date"
                   value={issuedOn}
                   max={todayIso()}
-                  onChange={(event) => {
-                    setIssuedOn(event.target.value);
+                  onValueChange={(next) => {
+                    setIssuedOn(next);
                     setErrors((current) => ({ ...current, issuedOn: undefined, expiresOn: undefined }));
                   }}
-                  className={cn(inputClass, "font-mono tabular-nums")}
                 />
               )}
             </FormField>
@@ -510,6 +552,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                   setCustomFields(next);
                   setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith("custom:"))));
                 }}
+                personal={forOwner}
                 invalid={customErrors.length > 0}
                 errorId="custom-fields-error"
               />

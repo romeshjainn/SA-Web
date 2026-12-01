@@ -1,5 +1,4 @@
 const DAY_MS = 86_400_000;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function pad(value: number) {
   return String(value).padStart(2, "0");
@@ -30,20 +29,24 @@ export function daysUntil(iso: string, from = todayIso()) {
 
 export function formatDate(iso?: string) {
   if (!iso) return "—";
-  const [y, m, d] = calendarDate(iso).split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  const [d, m, y] = calendarDate(iso).split("-").reverse();
+  return y ? `${d}-${m}-${y}` : `${d}-${m}`;
 }
 
 export function formatShortDate(iso: string) {
-  const [, m, d] = calendarDate(iso).split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]}`;
+  return formatDate(iso);
+}
+
+export function formatTime(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? "pm" : "am"}`;
 }
 
 export function formatDateTime(iso: string) {
   const date = new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso);
   if (Number.isNaN(date.getTime())) return "—";
   const h = date.getHours();
-  return `${date.getDate()} ${MONTHS[date.getMonth()]}, ${h % 12 || 12}:${pad(date.getMinutes())} ${h >= 12 ? "pm" : "am"}`;
+  return `${formatDate(localDateIso(date))}, ${h % 12 || 12}:${pad(date.getMinutes())} ${h >= 12 ? "pm" : "am"}`;
 }
 
 export function formatRelative(iso: string, now = nowIso()) {
@@ -77,6 +80,11 @@ export function maskNumber(value: string) {
 
 export function lastFour(value: string) {
   return value.replace(/\D/g, "").slice(-4);
+}
+
+export function endingOf(number: string, separator = " ·· ") {
+  const ending = lastFour(number);
+  return ending ? `${separator}${ending}` : "";
 }
 
 export function initialsOf(name: string) {

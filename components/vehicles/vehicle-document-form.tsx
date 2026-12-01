@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 import type { Vehicle, VehicleDocument, VehicleDocumentKind } from "@/lib/types";
 import { TEXT_LIMITS, validateDate, validateTitle } from "@/lib/validation";
 import { documentExpiry, documentKinds, kindHasExpiry, kindSyncsRenewal } from "@/lib/vehicles";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass, triggerClass } from "@/components/common/form-field";
 import { useUnsavedChanges } from "@/components/common/form-overlay";
 
@@ -94,15 +94,13 @@ export function VehicleDocumentForm({ id, vehicle, document, onSave }: VehicleDo
           }
         >
           {(control) => (
-            <Input
+            <DatePicker
               {...control}
-              type="date"
               value={expiresOn}
-              onChange={(event) => {
-                setExpiresOn(event.target.value);
+              onValueChange={(next) => {
+                setExpiresOn(next);
                 if (errors.expiresOn) setErrors((current) => ({ ...current, expiresOn: null }));
               }}
-              className={cn(inputClass, "font-mono tabular-nums")}
             />
           )}
         </FormField>

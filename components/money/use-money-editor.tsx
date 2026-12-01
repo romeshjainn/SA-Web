@@ -2,25 +2,22 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { BankAccount, Holding, HoldingKind } from "@/lib/types";
-import { HOLDING_KINDS, holdingKinds, sumMoney, type MoneyEntry } from "@/lib/money";
-import { nowIso } from "@/lib/format";
+import type { Holding } from "@/lib/types";
+import { ADD_KINDS, sumMoney, type AddKind, type MoneyEntry, type MoneySource } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
-import { BankBalanceForm } from "@/components/money/bank-balance-form";
-import { HoldingForm } from "@/components/money/holding-form";
+import { MoneyItemForm } from "@/components/money/money-item-form";
 import { MoveMoneyForm } from "@/components/money/move-money-form";
+import { useUpdateBalance } from "@/components/money/use-update-balance";
 
-type Form =
-  | { type: "holding"; kinds: HoldingKind[]; holding?: Holding }
-  | { type: "bank"; account: BankAccount }
-  | { type: "move" };
+type Form = { type: "item"; kinds: AddKind[]; holding?: Holding } | { type: "move" };
 
 export function useMoneyEditor(startAdding = false) {
   const { bankAccounts, holdings, actions } = useVault();
-  const addableKinds = HOLDING_KINDS.filter((kind) => kind !== "cash" || !holdings.some((holding) => holding.kind === "cash"));
-  const [form, setForm] = useState<Form>({ type: "holding", kinds: addableKinds });
+  const { setBalance } = useUpdateBalance();
+  const addableKinds = ADD_KINDS.filter((kind) => kind !== "cash" || !holdings.some((holding) => holding.kind === "cash"));
+  const [form, setForm] = useState<Form>({ type: "item", kinds: addableKinds });
   const [open, setOpen] = useState(startAdding);
   const [session, setSession] = useState(0);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
@@ -35,37 +32,27 @@ export function useMoneyEditor(startAdding = false) {
 
   if (startAdding !== prevStartAdding) {
     setPrevStartAdding(startAdding);
-    if (startAdding) openForm({ type: "holding", kinds: addableKinds });
+    if (startAdding) openForm({ type: "item", kinds: addableKinds });
   }
 
-  function setBankBalance(account: BankAccount, balance: number | undefined) {
-    actions.save("bankAccounts", { ...account, balance, balanceUpdatedOn: balance === undefined ? undefined : nowIso() });
-  }
-
-  function saveHolding(holding: Holding) {
-    const isNew = !byId(holdings, holding.id);
-    actions.save("holdings", holding);
+  function saveItem(item: MoneySource) {
+    let message = "Bank account added";
+    if (item.type === "bank") {
+      actions.save("bankAccounts", { ...item.account, primary: bankAccounts.length === 0 });
+    } else if (item.type === "card") {
+      actions.save("creditCards", item.card);
+      message = `${item.card.nickname} added`;
+    } else {
+      message = `${item.holding.name} ${byId(holdings, item.holding.id) ? "saved" : "added"}`;
+      actions.save("holdings", item.holding);
+    }
     setOpen(false);
-    toast.success(`${holdingKinds[holding.kind].label} ${isNew ? "added" : "saved"}`);
-  }
-
-  function saveBalance(id: string, balance: number | undefined) {
-    const account = byId(bankAccounts, id);
-    setOpen(false);
-    if (!account) return;
-    setBankBalance(account, balance);
-    toast.success("Balance saved");
-  }
-
-  function applyDelta(entry: MoneyEntry, delta: number) {
-    const amount = sumMoney([entry.amount, delta]);
-    if (entry.source.type === "bank") setBankBalance(entry.source.account, amount);
-    else actions.save("holdings", { ...entry.source.holding, amount });
+    toast.success(message);
   }
 
   function move(from: MoneyEntry, to: MoneyEntry, amount: number) {
-    applyDelta(from, -amount);
-    applyDelta(to, amount);
+    setBalance(from, sumMoney([from.amount, -amount]));
+    setBalance(to, sumMoney([to.amount, amount]));
     setOpen(false);
     toast.success(`Moved from ${from.title} to ${to.title}`);
   }
@@ -79,17 +66,8 @@ export function useMoneyEditor(startAdding = false) {
 
   const overlays = (
     <>
-      {form.type === "holding" && (
-        <HoldingForm key={session} open={open} onOpenChange={setOpen} holding={form.holding} kinds={form.kinds} onSave={saveHolding} />
-      )}
-      {form.type === "bank" && (
-        <BankBalanceForm
-          key={session}
-          open={open}
-          onOpenChange={setOpen}
-          account={form.account}
-          onSave={(balance) => saveBalance(form.account.id, balance)}
-        />
+      {form.type === "item" && (
+        <MoneyItemForm key={session} open={open} onOpenChange={setOpen} holding={form.holding} kinds={form.kinds} onSave={saveItem} />
       )}
       {form.type === "move" && <MoveMoneyForm key={session} open={open} onOpenChange={setOpen} onMove={move} />}
       <ConfirmDeleteDialog
@@ -104,14 +82,11 @@ export function useMoneyEditor(startAdding = false) {
 
   return {
     overlays,
-    add: (kinds: HoldingKind[] = addableKinds) => openForm({ type: "holding", kinds }),
+    add: (kinds: AddKind[] = addableKinds) => openForm({ type: "item", kinds }),
     move: () => openForm({ type: "move" }),
-    edit: ({ source }: MoneyEntry) =>
-      openForm(
-        source.type === "bank"
-          ? { type: "bank", account: source.account }
-          : { type: "holding", kinds: [source.holding.kind], holding: source.holding }
-      ),
+    edit: ({ source }: MoneyEntry) => {
+      if (source.type === "holding") openForm({ type: "item", kinds: [source.holding.kind], holding: source.holding });
+    },
     requestDelete: ({ source }: MoneyEntry) => {
       if (source.type !== "holding") return;
       setDeleting(source.holding);

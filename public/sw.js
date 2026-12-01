@@ -1,4 +1,4 @@
-/* Vault service worker. Caches static assets; caches page shells only while offline access is on; never vault data. */
+/* Vault service worker. Caches static assets; caches page shells while offline access is on, and in the Android app as update bundles; never vault data. */
 "use strict";
 
 // <sw-rules> generated from lib/pwa/sw-rules.ts — kept identical by tests/pwa/sw-sync.test.ts
@@ -12,7 +12,7 @@ const MAX_SHELL_ENTRIES = 40;
 const MAX_STATIC_ENTRIES = 300;
 const NEVER_CACHE_PREFIXES = ["/api", "/s", "/login"];
 const OFFLINE_FALLBACK_PREFIXES = ["/login"];
-const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest"];
+const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest", "/ota/manifest.json"];
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 const STATIC_EXACT = ["/favicon.ico"];
 function matchesRoute(pathname, route) {
@@ -39,6 +39,31 @@ function isRscRequest(url, headers) {
         headers.get("rsc") !== null ||
         headers.get("next-router-prefetch") !== null ||
         headers.get("next-action") !== null);
+}
+function isPageTransition(request, origin) {
+    if (request.method !== "GET" || request.headers.get("rsc") !== "1")
+        return false;
+    if (request.headers.get("next-router-prefetch") !== null || request.headers.get("next-router-segment-prefetch") !== null)
+        return false;
+    if (request.headers.get("next-action") !== null)
+        return false;
+    let url;
+    try {
+        url = new URL(request.url);
+    }
+    catch {
+        return false;
+    }
+    if (url.origin !== origin || Array.from(url.searchParams.keys()).some((key) => key !== "_rsc"))
+        return false;
+    return !isNeverCachedPath(url.pathname) && !url.pathname.startsWith("/_next/");
+}
+function isPagePayload(response) {
+    if (response.status !== 200 || response.type !== "basic" || response.redirected)
+        return false;
+    if (carriesAuthNoStore(response.headers))
+        return false;
+    return (response.headers.get("content-type") || "").toLowerCase().startsWith("text/x-component");
 }
 function classifyRequest(request, origin) {
     if (request.method !== "GET")
@@ -109,6 +134,9 @@ function shellCacheKey(requestUrl) {
     const url = new URL(requestUrl);
     return url.origin + url.pathname;
 }
+function pagePayloadKey(requestUrl) {
+    return shellCacheKey(requestUrl) + "?_rsc";
+}
 function isWarmableUrl(candidate, origin) {
     if (typeof candidate !== "string" || candidate.length === 0 || candidate.length > 512)
         return false;
@@ -126,7 +154,73 @@ function isWarmableUrl(candidate, origin) {
     return !isStaticAssetPath(url.pathname);
 }
 function isObsoleteCache(name) {
-    return name.startsWith(CACHE_PREFIX) && CURRENT_CACHES.indexOf(name) === -1;
+    return name.startsWith(CACHE_PREFIX) && !name.startsWith(OTA_CACHE_PREFIX) && CURRENT_CACHES.indexOf(name) === -1;
+}
+const OTA_CACHE_PREFIX = CACHE_PREFIX + "ota-";
+const OTA_STATE_CACHE = OTA_CACHE_PREFIX + "state";
+const OTA_MANIFEST_PATH = "/ota/manifest.json";
+const OTA_MAX_FAILED_BOOTS = 2;
+const OTA_BLOCK_MS = 24 * 60 * 60 * 1000;
+const OTA_MAX_ASSETS = 1000;
+function emptyOtaState(channel, nativeApi) {
+    return { channel, nativeApi, confirmed: null, staged: null, blocked: {}, attempt: null };
+}
+function otaBundleCache(id) {
+    return OTA_CACHE_PREFIX + "bundle-" + id;
+}
+function parseOtaManifest(value) {
+    if (!value || typeof value !== "object")
+        return null;
+    const data = value;
+    if (data.schema !== 1)
+        return null;
+    const { id, version, commit, builtAt, channel, minNativeApi, assets } = data;
+    if (typeof id !== "string" || !/^[a-z0-9-]{3,64}$/.test(id))
+        return null;
+    if (typeof version !== "string" || typeof commit !== "string" || typeof channel !== "string")
+        return null;
+    if (typeof builtAt !== "string" || !(Date.parse(builtAt) > 0))
+        return null;
+    if (typeof minNativeApi !== "number" || !Number.isInteger(minNativeApi) || minNativeApi < 1)
+        return null;
+    if (!assets || typeof assets !== "object")
+        return null;
+    const entries = Object.entries(assets);
+    if (entries.length === 0 || entries.length > OTA_MAX_ASSETS)
+        return null;
+    for (const [path, hash] of entries) {
+        if (!/^\/_next\/static\/[\w./~-]+$/.test(path) || path.indexOf("..") !== -1)
+            return null;
+        if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash))
+            return null;
+    }
+    return { id, version, commit, builtAt, channel, minNativeApi, assets: Object.fromEntries(entries) };
+}
+function isOtaBlocked(state, id, now) {
+    const since = Object.hasOwn(state.blocked, id) ? state.blocked[id] : undefined;
+    return since !== undefined && now - since < OTA_BLOCK_MS;
+}
+function decideOtaBoot(state, id, minNativeApi, now) {
+    if (!state.confirmed || state.confirmed.id === id)
+        return { serve: "network", state };
+    if (minNativeApi > state.nativeApi || isOtaBlocked(state, id, now))
+        return { serve: "confirmed", state };
+    const count = state.attempt && state.attempt.id === id ? state.attempt.count : 0;
+    if (count >= OTA_MAX_FAILED_BOOTS) {
+        return { serve: "confirmed", state: { ...state, attempt: null, staged: null, blocked: { [id]: now } } };
+    }
+    return { serve: "network", state: { ...state, attempt: { id, count: count + 1 } } };
+}
+function otaStatus(state, latest, runningId, now) {
+    if (state.confirmed && state.confirmed.id === latest.id)
+        return latest.id === runningId ? "current" : "ready";
+    if (latest.minNativeApi > state.nativeApi)
+        return "incompatible";
+    if (isOtaBlocked(state, latest.id, now))
+        return "rolled-back";
+    if (latest.id === runningId)
+        return "installing";
+    return state.staged && state.staged.id === latest.id ? "ready" : "available";
 }
 function escapeHtml(value) {
     return value
@@ -178,6 +272,274 @@ const OFFLINE_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
 };
+
+const OTA_STATE_KEY = self.location.origin + "/__ota/state";
+const OTA_MANIFEST_KEY = self.location.origin + "/__ota/manifest";
+const OTA_CLIENT_KEY = self.location.origin + "/__ota/client";
+const OTA_DOWNLOADS = 6;
+const OTA_MANIFEST_WAIT_MS = 4000;
+let otaPending = null;
+let otaQueue = Promise.resolve();
+
+function otaRun(task) {
+  const result = otaQueue.then(task);
+  otaQueue = result.catch(() => undefined);
+  return result;
+}
+
+async function readOtaState() {
+  if (!(await caches.has(OTA_STATE_CACHE))) return null;
+  const stored = await (await caches.open(OTA_STATE_CACHE)).match(OTA_STATE_KEY);
+  return stored ? stored.json().catch(() => null) : null;
+}
+
+async function writeOtaState(state) {
+  await (await caches.open(OTA_STATE_CACHE)).put(OTA_STATE_KEY, new Response(JSON.stringify(state)));
+}
+
+function otaBuildOf(manifest) {
+  return { id: manifest.id, version: manifest.version, commit: manifest.commit, builtAt: manifest.builtAt };
+}
+
+async function fetchOtaManifest() {
+  const response = await fetch(self.location.origin + OTA_MANIFEST_PATH, { cache: "no-store", credentials: "omit", redirect: "error" });
+  const manifest = response.status === 200 ? parseOtaManifest(await response.json()) : null;
+  if (!manifest) throw new Error("invalid-manifest");
+  return manifest;
+}
+
+async function sha256(response) {
+  const digest = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function bundleMatch(build, key) {
+  if (!build || !(await caches.has(otaBundleCache(build.id)))) return undefined;
+  return (await caches.open(otaBundleCache(build.id))).match(key);
+}
+
+async function bundleManifest(build) {
+  const stored = await bundleMatch(build, OTA_MANIFEST_KEY);
+  return stored ? stored.json() : null;
+}
+
+async function stagePagePayload(cache, manifest, url) {
+  const key = pagePayloadKey(url);
+  const response = await fetch(key, { credentials: "same-origin", redirect: "follow", cache: "no-cache", headers: { RSC: "1" } });
+  if (!isPagePayload(response)) return;
+  if (response.headers.get("x-vault-build") !== manifest.id) throw new Error("build-changed");
+  await cache.put(key, response);
+}
+
+async function stageBundle(manifest, urls) {
+  const origin = self.location.origin;
+  const cache = await caches.open(otaBundleCache(manifest.id));
+  const existing = await caches.open(STATIC_CACHE);
+  const queue = Object.entries(manifest.assets);
+
+  const download = async () => {
+    for (let entry = queue.shift(); entry; entry = queue.shift()) {
+      const [path, hash] = entry;
+      const key = origin + path;
+      const saved = await cache.match(key);
+      if (saved && (await sha256(saved)) === hash) continue;
+      const reusable = await existing.match(key);
+      if (reusable && (await sha256(reusable.clone())) === hash) {
+        await cache.put(key, reusable);
+        continue;
+      }
+      const response = await fetch(key, { cache: "no-cache", credentials: "same-origin", redirect: "error" });
+      if (!isCacheableResponse(response, "static") || (await sha256(response.clone())) !== hash) throw new Error("integrity");
+      await cache.put(key, response);
+    }
+  };
+  await Promise.all(Array.from({ length: OTA_DOWNLOADS }, download));
+
+  const shells = Array.from(new Set(urls.filter((url) => isWarmableUrl(url, origin)))).slice(0, MAX_SHELL_ENTRIES);
+  for (const shell of shells) {
+    const url = new URL(shell, origin).href;
+    const response = await fetch(url, { credentials: "same-origin", redirect: "follow", cache: "no-cache" });
+    if (!isCacheableResponse(response, "navigation")) continue;
+    if (response.headers.get("x-vault-build") !== manifest.id) throw new Error("build-changed");
+    await cache.put(shellCacheKey(url), response);
+    await stagePagePayload(cache, manifest, url);
+  }
+  if (!(await cache.match(origin + "/"))) throw new Error("no-shell");
+  await cache.put(OTA_MANIFEST_KEY, new Response(JSON.stringify(manifest)));
+}
+
+async function pruneBundles(state) {
+  const keep = [OTA_STATE_CACHE];
+  if (state.confirmed) keep.push(otaBundleCache(state.confirmed.id));
+  if (state.staged) keep.push(otaBundleCache(state.staged.id));
+  const names = await caches.keys();
+  await Promise.all(names.filter((name) => name.startsWith(OTA_CACHE_PREFIX) && keep.indexOf(name) === -1).map((name) => caches.delete(name)));
+}
+
+async function loadOtaState(data) {
+  const state = (await readOtaState()) || emptyOtaState(data.channel, data.nativeApi);
+  return { ...state, channel: data.channel, nativeApi: data.nativeApi };
+}
+
+async function channelManifest(data) {
+  const manifest = await fetchOtaManifest();
+  if (manifest.channel !== data.channel) throw new Error("wrong-channel");
+  return manifest;
+}
+
+async function requireOtaState() {
+  const state = await readOtaState();
+  if (!state) throw new Error("cleared");
+  return state;
+}
+
+function otaResult(state, manifest, data) {
+  return { status: otaStatus(state, manifest, data.runningId, Date.now()), latest: otaBuildOf(manifest), confirmed: state.confirmed };
+}
+
+async function otaCheck(data) {
+  const manifest = await channelManifest(data);
+  let state = await loadOtaState(data);
+  if (state.staged && !(await bundleManifest(state.staged))) state = { ...state, staged: null };
+  await writeOtaState(state);
+  return otaResult(state, manifest, data);
+}
+
+async function otaStage(data) {
+  const manifest = await channelManifest(data);
+  let state = await requireOtaState();
+  if (otaStatus(state, manifest, data.runningId, Date.now()) === "available") {
+    await stageBundle(manifest, data.urls);
+    state = { ...(await requireOtaState()), staged: otaBuildOf(manifest) };
+    await writeOtaState(state);
+    await pruneBundles(state);
+  }
+  return otaResult(state, manifest, data);
+}
+
+async function otaConfirm(data) {
+  let state = { ...(await loadOtaState(data)), attempt: null };
+  await writeOtaState(state);
+  if (state.confirmed && state.confirmed.id === data.runningId && (await bundleManifest(state.confirmed))) {
+    return { confirmed: state.confirmed };
+  }
+  let build = state.staged && state.staged.id === data.runningId && (await bundleManifest(state.staged)) ? state.staged : null;
+  if (!build) {
+    const manifest = await channelManifest(data);
+    if (manifest.id !== data.runningId) return { confirmed: state.confirmed };
+    await stageBundle(manifest, data.urls);
+    build = otaBuildOf(manifest);
+  }
+  state = { ...(await requireOtaState()), confirmed: build, staged: null, blocked: {}, attempt: null };
+  await writeOtaState(state);
+  otaPending = null;
+  await pruneBundles(state);
+  return { confirmed: state.confirmed };
+}
+
+async function otaReport(data, failed) {
+  const state = await readOtaState();
+  if (!state || !state.confirmed || state.confirmed.id === data.runningId) return {};
+  await writeOtaState({ ...state, attempt: failed ? { id: data.runningId, count: OTA_MAX_FAILED_BOOTS } : null });
+  return {};
+}
+
+const OTA_HANDLERS = {
+  OTA_CHECK: otaCheck,
+  OTA_STAGE: otaStage,
+  OTA_CONFIRM: otaConfirm,
+  OTA_CANCEL: (data) => otaReport(data, false),
+  OTA_FAIL: (data) => otaReport(data, true),
+};
+
+function isOtaMessage(data) {
+  return (
+    Object.hasOwn(OTA_HANDLERS, data.type) &&
+    typeof data.runningId === "string" &&
+    typeof data.channel === "string" &&
+    Number.isInteger(data.nativeApi) &&
+    Array.isArray(data.urls)
+  );
+}
+
+async function confirmedShell(state, requestUrl) {
+  return state ? bundleMatch(state.confirmed, shellCacheKey(requestUrl)) : undefined;
+}
+
+async function rollbackResponse(state, request) {
+  const shell = await confirmedShell(state, request.url);
+  if (shell) return shell;
+  const home = self.location.origin + "/";
+  return (await bundleMatch(state.confirmed, home)) ? Response.redirect(home, 302) : undefined;
+}
+
+async function gateNavigation(event, response) {
+  const state = await readOtaState();
+  if (!state) return response;
+  if (response.status >= 500) return (await confirmedShell(state, event.request.url)) || response;
+  const build = response.headers.get("x-vault-build");
+  if (!build || response.status !== 200) return response;
+  const decision = decideOtaBoot(state, build, Number(response.headers.get("x-vault-min-native")) || 1, Date.now());
+  if (decision.serve === "confirmed") {
+    const fallback = await rollbackResponse(state, event.request);
+    if (!fallback) return response;
+    if (decision.state !== state) await writeOtaState(decision.state);
+    return fallback;
+  }
+  if (decision.state !== state) await writeOtaState(decision.state);
+  if (state.confirmed && state.confirmed.id !== build && !(state.staged && state.staged.id === build)) {
+    otaPending = fetchOtaManifest().catch(() => null);
+  }
+  return response;
+}
+
+async function readOtaClient() {
+  if (!(await caches.has(OTA_STATE_CACHE))) return null;
+  const stored = await (await caches.open(OTA_STATE_CACHE)).match(OTA_CLIENT_KEY);
+  return stored ? stored.json().catch(() => null) : null;
+}
+
+async function noteOtaClient(source, build) {
+  if (!source || !source.id) return;
+  const known = await readOtaClient();
+  if (known && known.id === source.id && known.build === build) return;
+  if (!(await caches.has(OTA_STATE_CACHE))) return;
+  await (await caches.open(OTA_STATE_CACHE)).put(OTA_CLIENT_KEY, new Response(JSON.stringify({ id: source.id, build })));
+}
+
+async function pinnedPayload(event, build) {
+  const client = await readOtaClient();
+  if (!client || client.id !== event.clientId || client.build === build) return undefined;
+  const state = await readOtaState();
+  if (!state || !state.confirmed || state.confirmed.id !== client.build) return undefined;
+  return bundleMatch(state.confirmed, pagePayloadKey(event.request.url));
+}
+
+async function handlePageTransition(event) {
+  const response = await fetch(event.request);
+  const build = response.headers.get("x-vault-build");
+  if (!build || !isPagePayload(response)) return response;
+  return (await pinnedPayload(event, build).catch(() => undefined)) || response;
+}
+
+async function expectedHash(path) {
+  const state = await readOtaState();
+  if (!state) return undefined;
+  for (const build of [state.confirmed, state.staged]) {
+    const manifest = await bundleManifest(build);
+    if (manifest && Object.hasOwn(manifest.assets, path)) return { id: manifest.id, hash: manifest.assets[path] };
+  }
+  if (!otaPending) return undefined;
+  const manifest = await Promise.race([otaPending, new Promise((resolve) => setTimeout(() => resolve(null), OTA_MANIFEST_WAIT_MS))]);
+  return manifest && Object.hasOwn(manifest.assets, path) ? { id: manifest.id, hash: manifest.assets[path] } : undefined;
+}
+
+async function bundledAsset(path) {
+  const state = await readOtaState();
+  if (!state) return undefined;
+  const key = self.location.origin + path;
+  return (await bundleMatch(state.confirmed, key)) || (await bundleMatch(state.staged, key));
+}
 
 async function trimCache(cacheName, maxEntries) {
   const cache = await caches.open(cacheName);
@@ -253,12 +615,17 @@ async function handleNavigation(event) {
   const request = event.request;
   try {
     const response = await fetchNavigation(event);
-    if (isCacheableResponse(response, "navigation")) {
+    const gated = await gateNavigation(event, response).catch(() => response);
+    if (gated === response && isCacheableResponse(response, "navigation")) {
       event.waitUntil(storeShell(request.url, response.clone()));
     }
-    return response;
+    return gated;
   } catch {
     if (await isShellEnabled()) {
+      const bundled = await readOtaState()
+        .then((state) => confirmedShell(state, request.url))
+        .catch(() => undefined);
+      if (bundled) return bundled;
       const cache = await caches.open(SHELL_CACHE);
       const cached = await cache.match(shellCacheKey(request.url));
       if (cached) return cached;
@@ -271,10 +638,21 @@ async function handleStatic(event) {
   const request = event.request;
   const cache = await caches.open(STATIC_CACHE);
   const cached = await cache.match(request);
-  if (cached && isImmutableAssetPath(new URL(request.url).pathname)) return cached;
+  const path = new URL(request.url).pathname;
+  const immutable = isImmutableAssetPath(path);
+  if (cached && immutable) return cached;
+  if (immutable) {
+    const bundled = await bundledAsset(path).catch(() => undefined);
+    if (bundled) return bundled;
+  }
   const network = fetch(request)
-    .then((response) => {
+    .then(async (response) => {
       if (isCacheableResponse(response, "static")) {
+        const expected = immutable ? await expectedHash(path).catch(() => undefined) : undefined;
+        if (expected && (await sha256(response.clone())) !== expected.hash) {
+          event.waitUntil(otaRun(() => otaReport({ runningId: expected.id }, true)));
+          return Response.error();
+        }
         return storeResponse(STATIC_CACHE, request, response.clone(), MAX_STATIC_ENTRIES).then(() => response);
       }
       return response;
@@ -286,6 +664,29 @@ async function handleStatic(event) {
   }
   const response = await network;
   return response || Response.error();
+}
+
+const SHARE_TARGET_PATH = "/share-target";
+const MAX_SHARE_LENGTH = 8000;
+
+function isShareTarget(request) {
+  if (request.method !== "POST" || request.mode !== "navigate") return false;
+  const url = new URL(request.url);
+  return url.origin === self.location.origin && url.pathname === SHARE_TARGET_PATH;
+}
+
+async function handleShareTarget(request) {
+  const shared = new URLSearchParams();
+  try {
+    const form = await request.formData();
+    for (const name of ["title", "text", "url"]) {
+      const value = form.get(name);
+      if (typeof value === "string" && value) shared.set(name, value.slice(0, MAX_SHARE_LENGTH));
+    }
+  } catch {
+    return Response.redirect(new URL("/notes", self.location.origin).href, 303);
+  }
+  return Response.redirect(new URL("/notes#share&" + shared.toString(), self.location.origin).href, 303);
 }
 
 self.addEventListener("install", (event) => {
@@ -306,6 +707,14 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (isShareTarget(event.request)) {
+    event.respondWith(handleShareTarget(event.request));
+    return;
+  }
+  if (isPageTransition(event.request, self.location.origin)) {
+    event.respondWith(handlePageTransition(event));
+    return;
+  }
   const strategy = classifyRequest(event.request, self.location.origin);
   if (strategy === "navigation") event.respondWith(handleNavigation(event));
   else if (strategy === "network") event.respondWith(handleNetworkNavigation(event));
@@ -331,5 +740,16 @@ self.addEventListener("message", (event) => {
     event.waitUntil(clearAllCaches().then(() => reply({ type: "CLEARED" })));
   } else if (data.type === "GET_VERSION") {
     reply({ type: "VERSION", version: SW_VERSION });
+  } else if (isOtaMessage(data)) {
+    event.waitUntil(
+      otaRun(async () => {
+        const result = await OTA_HANDLERS[data.type](data);
+        await noteOtaClient(event.source, data.runningId).catch(() => undefined);
+        return result;
+      }).then(
+        (result) => reply({ type: "OTA", ok: true, ...result }),
+        (error) => reply({ type: "OTA", ok: false, reason: String((error && error.message) || "failed").slice(0, 80) }),
+      ),
+    );
   }
 });

@@ -4,16 +4,25 @@ import { CalendarClock, CreditCard, Layers, Plus, ShieldAlert, Vault } from "luc
 import { useItemMeta, useVault } from "@/lib/vault-store";
 import { getCounts, getExpiringItems, getPasswordStats, getRecentItems, totalItems } from "@/lib/selectors";
 import { EXPIRY_WINDOW_DAYS, plural } from "@/lib/format";
+import { getBills, summarizeBills } from "@/lib/card-bills";
+import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
 import { StatTile } from "@/components/dashboard/stat-tile";
 import { AttentionList } from "@/components/dashboard/attention-list";
 import { RecentList } from "@/components/dashboard/recent-list";
+import { MoneySummaryCard } from "@/components/dashboard/money-summary-card";
+import { ReminderPrompt } from "@/components/dashboard/reminder-prompt";
+import { BillList } from "@/components/credit-cards/bill-list";
+import { useBillActions } from "@/components/credit-cards/use-bill-actions";
+import { useShowAmounts } from "@/components/money/use-show-amounts";
+import { DueRemindersCard } from "@/components/dashboard/due-reminders-card";
 import { CategoryGrid } from "@/components/dashboard/category-grid";
 
-function statusLine(attention: number, atRisk: number) {
+function statusLine(attention: number, atRisk: number, bills: number) {
   const parts = [
+    bills > 0 && `${plural(bills, "card bill")} ${bills === 1 ? "needs" : "need"} attention`,
     attention > 0 && `${plural(attention, "item")} ${attention === 1 ? "needs" : "need"} attention`,
     atRisk > 0 && `${plural(atRisk, "password")} at risk`,
   ].filter(Boolean);
@@ -23,6 +32,9 @@ function statusLine(attention: number, atRisk: number) {
 export function DashboardView() {
   const state = useVault();
   const meta = useItemMeta();
+  const [show, toggleShow] = useShowAmounts();
+  const billing = useBillActions();
+  const bills = summarizeBills(getBills(state.creditCards, useToday()));
   const counts = getCounts(state);
   const total = totalItems(state);
   const expiring = getExpiringItems(state);
@@ -45,9 +57,17 @@ export function DashboardView() {
       <div>
         <h2 className="text-lg font-semibold tracking-tight md:text-xl">Welcome back{firstName ? `, ${firstName}` : ""}</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {total === 0 ? "Your vault is empty." : statusLine(expiring.length, passwords.atRisk)}
+          {total === 0 ? "Your vault is empty." : statusLine(expiring.length, passwords.atRisk, bills.attention)}
         </p>
       </div>
+
+      <BillList cards={state.creditCards} show={show} limit={5} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill}>
+        <ReminderPrompt />
+      </BillList>
+
+      <DueRemindersCard />
+
+      <MoneySummaryCard show={show} onToggle={toggleShow} />
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Total items" value={total} meta={`Across ${plural(sections, "section")}`} icon={Layers} />
@@ -96,6 +116,8 @@ export function DashboardView() {
           {recent.length > 0 && <RecentList items={recent} className="lg:col-span-2" />}
         </div>
       )}
+
+      {billing.overlay}
 
       <div className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden">
         <QuickAddMenu side="top" align="end">

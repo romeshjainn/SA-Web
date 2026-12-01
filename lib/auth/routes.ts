@@ -8,7 +8,7 @@ export type ProxyDecision =
   | { type: "redirect"; location: string }
   | { type: "unauthorized" };
 
-const BYPASS_EXACT = new Set(["/sw.js", "/manifest.webmanifest", "/robots.txt", "/favicon.ico", "/api/health", "/api/shares/access"]);
+const BYPASS_EXACT = new Set(["/sw.js", "/manifest.webmanifest", "/robots.txt", "/favicon.ico", "/api/health", "/ota/manifest.json", "/api/shares/access"]);
 const BYPASS_PREFIXES = ["/s", "/api/cron"];
 const GUEST_ROUTES = ["/login"];
 

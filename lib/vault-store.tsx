@@ -13,6 +13,8 @@ import { recentKeyringLoad } from "@/lib/vault/keyring-signal";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 import { notifySessionEnded } from "@/lib/auth/session-signal";
 import { useVaultSession } from "@/lib/vault/session-provider";
+import { PersonalDetailsContext } from "@/lib/personal/context";
+import { buildPersonalDetails } from "@/lib/personal/details";
 import { createShareLink, revokeShareLink, ShareRequestError } from "@/lib/sharing/client";
 import { deleteAttachment } from "@/lib/files/attachments";
 import { attachmentCacheFromSyncEngine } from "@/lib/files/cache";
@@ -43,6 +45,7 @@ type VaultActions = {
   updateProfile: (patch: Partial<Profile>) => void;
   setPreference: <P extends keyof Preferences>(key: P, value: Preferences[P]) => void;
   eraseAll: () => Promise<void>;
+  flush: () => Promise<VaultState | null>;
   markAccessed: (key: CollectionKey, id: string) => void;
   link: (owner: ItemRef, refs: ItemRef[]) => number;
   unlink: (a: ItemRef, b: ItemRef) => () => void;
@@ -278,6 +281,10 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
       updateProfile: (patch) => store?.updateProfile(patch),
       setPreference: (key, value) => store?.setPreference(key, value),
       eraseAll: () => (store ? store.eraseAll() : locked()),
+      flush: async () => {
+        await store?.flush();
+        return store?.getSnapshot().state ?? null;
+      },
       markAccessed: (key, id) => store?.markAccessed(key, id),
       link: (owner, refs) => store?.link(owner, refs) ?? 0,
       unlink: (a, b) => store?.unlink(a, b) ?? (() => undefined),
@@ -285,12 +292,16 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
   }, [store]);
 
   const value = useMemo<VaultContextValue>(() => ({ ...snapshot.state, actions }), [snapshot.state, actions]);
+  const { profile, contacts, documents } = snapshot.state;
+  const personal = useMemo(() => buildPersonalDetails({ profile, contacts, documents }), [profile, contacts, documents]);
   const internal = useMemo(() => ({ snapshot, store, engine: fullEngine }), [snapshot, store, fullEngine]);
 
   return (
     <VaultSnapshotContext value={internal}>
       <VaultContext value={value}>
-        <QueryCacheProvider cache={mounted?.queries ?? null}>{children}</QueryCacheProvider>
+        <PersonalDetailsContext value={personal}>
+          <QueryCacheProvider cache={mounted?.queries ?? null}>{children}</QueryCacheProvider>
+        </PersonalDetailsContext>
       </VaultContext>
     </VaultSnapshotContext>
   );

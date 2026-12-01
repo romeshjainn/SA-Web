@@ -9,7 +9,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -18,13 +17,12 @@ type CardActionsProps = {
   name: string;
   onEdit: () => void;
   onDelete: () => void;
-  children?: React.ReactNode;
   className?: string;
 };
 
-const action = "h-11 flex-1 sm:flex-none md:h-9";
+const action = "h-11 flex-1 px-0 sm:flex-none sm:px-2.5 md:h-9";
 
-export function CardActions({ face, name, onEdit, onDelete, children, className }: CardActionsProps) {
+export function CardActions({ face, name, onEdit, onDelete, className }: CardActionsProps) {
   const { copied, copy } = useCopy();
   const text = cardDetailsText(face, name);
 
@@ -38,11 +36,15 @@ export function CardActions({ face, name, onEdit, onDelete, children, className 
 
   return (
     <div className={cn("flex gap-2", className)}>
-      <Button variant="outline" className={action} onClick={() => copy(text, "Card details")}>
+      <Button variant="outline" className={action} aria-label={`Copy ${name} details`} onClick={() => copy(text, "Card details")}>
         {copied ? <Check className="text-success" aria-hidden /> : <ClipboardCopy aria-hidden />}
-        Copy details
+        Copy
       </Button>
-      <Button variant="outline" className={action} onClick={onEdit}>
+      <Button variant="outline" className={action} aria-label={`Share ${name} details`} onClick={share}>
+        <Share2 aria-hidden />
+        Share
+      </Button>
+      <Button variant="outline" className={action} aria-label={`Edit ${name}`} onClick={onEdit}>
         <Pencil aria-hidden />
         Edit
       </Button>
@@ -53,13 +55,7 @@ export function CardActions({ face, name, onEdit, onDelete, children, className 
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem onSelect={share}>
-            <Share2 aria-hidden />
-            Share
-          </DropdownMenuItem>
-          {children}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+          <DropdownMenuItem className="min-h-11 md:min-h-8" variant="destructive" onSelect={onDelete}>
             <Trash2 aria-hidden />
             Delete card
           </DropdownMenuItem>

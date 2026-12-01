@@ -13,6 +13,7 @@ import {
   warmAppShell,
   watchForUpdates,
 } from "@/lib/pwa/register";
+import { isNativeAndroid } from "@/lib/sms/native";
 import { getOfflineEnabled, subscribeOfflineEnabled } from "@/lib/sync/offline-flag";
 
 const UPDATE_TOAST_ID = "vault-app-update";
@@ -36,6 +37,7 @@ function markWarmed(): boolean {
 }
 
 function showUpdateToast(worker: ServiceWorker) {
+  if (isNativeAndroid()) return;
   toast("Update available", {
     id: UPDATE_TOAST_ID,
     description: "Reload to use the latest version. You'll unlock your vault again.",

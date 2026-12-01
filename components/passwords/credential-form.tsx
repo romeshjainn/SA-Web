@@ -17,6 +17,8 @@ import {
 } from "@/lib/credentials";
 import { findReuse } from "@/lib/password-health";
 import { TEXT_LIMITS, urlField, validateUrl } from "@/lib/validation";
+import { usePersonalDetails } from "@/lib/personal/context";
+import { factsFor } from "@/lib/personal/details";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -31,6 +33,7 @@ import { SiteMark } from "@/components/passwords/site-mark";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
 import { PasswordGenerator } from "@/components/passwords/password-generator";
 import { UsernameField } from "@/components/passwords/username-field";
+import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
 import { findContactByValue } from "@/components/contacts/contact-kinds";
 
 export const CREDENTIAL_FORM_ID = "credential-form";
@@ -56,6 +59,8 @@ const FIELD_IDS: Record<FieldKey, string> = {
 const FIELD_ORDER: FieldKey[] = ["name", "url", "username", "password", "notes", "customFields"];
 
 export function CredentialForm({ credential: c, contacts, credentials = [], onSave }: CredentialFormProps) {
+  const details = usePersonalDetails();
+  const ownContacts = factsFor(details, "email", "phone", "altPhone");
   const [name, setName] = useState(c?.name ?? "");
   const [url, setUrl] = useState(c?.url ?? "");
   const [username, setUsername] = useState(c?.username ?? "");
@@ -201,16 +206,26 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
         }
       >
         {(control) => (
-          <UsernameField
-            {...control}
-            value={username}
-            onChange={(value) => {
-              setUsername(value);
-              clearError("username");
-            }}
-            contacts={contacts}
-            maxLength={USERNAME_MAX_LENGTH}
-          />
+          <>
+            <UsernameField
+              {...control}
+              value={username}
+              onChange={(value) => {
+                setUsername(value);
+                clearError("username");
+              }}
+              contacts={contacts}
+              maxLength={USERNAME_MAX_LENGTH}
+            />
+            <PersonalSuggestions
+              facts={ownContacts}
+              value={username}
+              onPick={(fact) => {
+                setUsername(fact.value);
+                clearError("username");
+              }}
+            />
+          </>
         )}
       </FormField>
 
@@ -292,24 +307,31 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
               hint={contacts.length === 0 ? "Add emails and numbers in Emails & mobile to pick one here" : "Where the site sends reset links or codes"}
             >
               {(control) => (
-                <Select
-                  value={recoveryExists && recoveryContactId ? recoveryContactId : NO_RECOVERY}
-                  onValueChange={(value) => setRecoveryContactId(value === NO_RECOVERY ? undefined : value)}
-                  disabled={contacts.length === 0}
-                >
-                  <SelectTrigger {...control} className={triggerClass}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_RECOVERY}>None</SelectItem>
-                    {contacts.map((contact) => (
-                      <SelectItem key={contact.id} value={contact.id}>
-                        <span className={cn("truncate", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
-                        <span className="text-muted-foreground">· {contact.label}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <>
+                  <Select
+                    value={recoveryExists && recoveryContactId ? recoveryContactId : NO_RECOVERY}
+                    onValueChange={(value) => setRecoveryContactId(value === NO_RECOVERY ? undefined : value)}
+                    disabled={contacts.length === 0}
+                  >
+                    <SelectTrigger {...control} className={triggerClass}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_RECOVERY}>None</SelectItem>
+                      {contacts.map((contact) => (
+                        <SelectItem key={contact.id} value={contact.id}>
+                          <span className={cn("truncate", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
+                          <span className="text-muted-foreground">· {contact.label}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <PersonalSuggestions
+                    facts={ownContacts}
+                    value={recoveryExists && recoveryContactId ? recoveryContactId : ""}
+                    onPick={(fact) => setRecoveryContactId(fact.contactId)}
+                  />
+                </>
               )}
             </FormField>
 

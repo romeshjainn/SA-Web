@@ -1,4 +1,4 @@
-import { todayIso } from "@/lib/format";
+import { formatDate, todayIso } from "@/lib/format";
 import { isBlank, numericInput, type FieldMeta, type ValidateOptions, type ValidationError } from "@/lib/validation/types";
 
 export const MIN_DATE = "1900-01-01";
@@ -11,6 +11,34 @@ export function isIsoDate(value: string) {
   const [year, month, day] = match.slice(1).map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+export function isYearlessDate(value: string) {
+  return /^--\d{2}-\d{2}$/.test(value) && isIsoDate(`2000${value.slice(1)}`);
+}
+
+export function dateText(value: string) {
+  return isIsoDate(value) || isYearlessDate(value) ? formatDate(value) : value;
+}
+
+export function formatDateText(text: string) {
+  if (isIsoDate(text.trim())) return formatDate(text.trim());
+  const digits = text
+    .replace(/^(\d)\D$/, "0$1")
+    .replace(/^(\d{2})\D?(\d)\D$/, "$10$2")
+    .replace(/\D/g, "")
+    .slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join("-");
+}
+
+export function parseDateText(text: string, { optionalYear = false } = {}): string | null {
+  const trimmed = text.trim();
+  if (isIsoDate(trimmed)) return trimmed;
+  const match = /^(\d{1,2})[-/. ](\d{1,2})(?:[-/. ](\d{4}))?$/.exec(trimmed);
+  if (!match) return null;
+  const monthAndDay = `${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+  const date = match[3] ? `${match[3]}-${monthAndDay}` : `--${monthAndDay}`;
+  return isIsoDate(date) || (optionalYear && isYearlessDate(date)) ? date : null;
 }
 
 function shiftYears(iso: string, years: number) {
@@ -45,6 +73,10 @@ export function validateIssueDate(value: string, options: ValidateOptions & { to
 
 export function validateDateOfBirth(value: string, { today = todayIso(), ...options }: ValidateOptions & { today?: string } = {}): ValidationError {
   return validateDate(value, { ...options, today, label: "date of birth", notInFuture: true, min: shiftYears(today, -MAX_AGE_YEARS) });
+}
+
+export function validateBirthday(value: string, options: ValidateOptions & { today?: string } = {}): ValidationError {
+  return isYearlessDate(value) ? null : validateDate(value, { ...options, label: "birthday", notInFuture: true });
 }
 
 export function validateExpiryDate(

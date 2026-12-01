@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Vault</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #f8fafc; --fg: #172033; --muted: #5f6878; --btn: #2b3a67; --btn-fg: #ffffff; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #0b0d12; --fg: #f1f3f7; --muted: #a0a8b5; --btn: #a9b8ea; --btn-fg: #0b0d12; } }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+      main { padding: 24px; max-width: 320px; text-align: center; }
+      h1 { margin: 0 0 8px; font-size: 20px; }
+      p { margin: 0 0 20px; color: var(--muted); }
+      button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: var(--btn); color: var(--btn-fg); font: inherit; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Can't reach Vault</h1>
+      <p>Check your internet connection and try again.</p>
+      <button type="button" onclick="history.length > 1 ? history.back() : location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

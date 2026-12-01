@@ -16,6 +16,12 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0b0d12",
     categories: ["productivity", "utilities"],
     prefer_related_applications: false,
+    share_target: {
+      action: "/share-target",
+      method: "POST",
+      enctype: "application/x-www-form-urlencoded",
+      params: { title: "title", text: "text", url: "url" },
+    },
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

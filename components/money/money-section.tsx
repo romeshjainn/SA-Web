@@ -12,12 +12,13 @@ type MoneySectionProps = {
   entries: MoneyEntry[];
   emptyText: string;
   show: boolean;
-  onEdit: (entry: MoneyEntry) => void;
-  onDelete: (entry: MoneyEntry) => void;
+  onEdit?: (entry: MoneyEntry) => void;
+  onDelete?: (entry: MoneyEntry) => void;
+  onOpen?: (entry: MoneyEntry) => void;
   children?: React.ReactNode;
 };
 
-export function MoneySection({ id, label, icon: Icon, tint, entries, emptyText, show, onEdit, onDelete, children }: MoneySectionProps) {
+export function MoneySection({ id, label, icon: Icon, tint, entries, emptyText, show, onEdit, onDelete, onOpen, children }: MoneySectionProps) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-card">
       <div className="flex min-h-14 items-center gap-3 py-1.5 pr-2 pl-4 md:pl-5">
@@ -35,7 +36,7 @@ export function MoneySection({ id, label, icon: Icon, tint, entries, emptyText, 
       {entries.length > 0 ? (
         <ul className="divide-y border-t">
           {entries.map((entry) => (
-            <MoneyRow key={entry.id} entry={entry} show={show} onEdit={() => onEdit(entry)} onDelete={() => onDelete(entry)} />
+            <MoneyRow key={entry.id} entry={entry} show={show} onEdit={onEdit} onDelete={onDelete} onOpen={onOpen} />
           ))}
         </ul>
       ) : (

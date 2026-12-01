@@ -4,6 +4,10 @@ export default function NotesLoading() {
   return (
     <div className="space-y-6 md:space-y-8" aria-busy="true" aria-label="Loading your notes">
       <div className="space-y-4">
+        <div className="flex h-11 items-center gap-4 border-b">
+          <Skeleton className="h-4 w-14" />
+          <Skeleton className="h-4 w-28" />
+        </div>
         <div className="flex items-end justify-between gap-3">
           <div className="space-y-2">
             <Skeleton className="h-6 w-36" />

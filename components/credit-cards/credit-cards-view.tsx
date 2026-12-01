@@ -5,10 +5,13 @@ import { CreditCard as CardIcon, Eye, EyeOff, Plus } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import type { CreditCard } from "@/lib/types";
-import { lastFour, plural } from "@/lib/format";
+import { endingOf, formatShortDate, plural } from "@/lib/format";
 import { creditCardFace } from "@/lib/cards";
+import { cardEntry } from "@/lib/money";
 import { byId } from "@/lib/selectors";
-import { getPaymentStatus } from "@/lib/credit-cards";
+import { getBills, isOpenBill, withBillingDays } from "@/lib/card-bills";
+import { useToday } from "@/lib/use-today";
+import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,16 +21,19 @@ import { CreditCardCarousel } from "@/components/credit-cards/credit-card-carous
 import { CreditCardDetails } from "@/components/credit-cards/credit-card-details";
 import { CreditCardFormSheet } from "@/components/credit-cards/credit-card-form-sheet";
 import { CreditCardsSummary } from "@/components/credit-cards/credit-cards-summary";
-import { SpendingBreakdown } from "@/components/credit-cards/spending-breakdown";
-import { UpcomingPayments } from "@/components/credit-cards/upcoming-payments";
+import { BillList } from "@/components/credit-cards/bill-list";
+import { useBillActions } from "@/components/credit-cards/use-bill-actions";
+import { MoneySection } from "@/components/money/money-section";
+import { useShowAmounts } from "@/components/money/use-show-amounts";
 
 type CreditCardsViewProps = { initialId?: string; startAdding?: boolean };
 
 export function CreditCardsView({ initialId, startAdding = false }: CreditCardsViewProps) {
-  const { creditCards: cards, bankAccounts, preferences, actions } = useVault();
+  const { creditCards: cards, bankAccounts, actions } = useVault();
+  const billing = useBillActions();
   const reduceMotion = useReducedMotion();
   const cardsSection = useRef<HTMLElement>(null);
-  const [showAmounts, setShowAmounts] = useState(!preferences.maskByDefault);
+  const [showAmounts, toggleAmounts] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [revealedId, setRevealedId] = useState<string | undefined>();
@@ -54,14 +60,20 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   }
 
   const selected = byId(cards, selectedId) ?? cards[0];
-  useTrackAccess("creditCards", selected?.id, tab === "card");
-  const pending = cards
-    .map((card) => getPaymentStatus(card))
-    .filter((status) => status.tone !== "paid")
-    .sort((a, b) => a.daysLeft - b.daysLeft);
-  const overdue = pending.filter((status) => status.tone === "overdue").length;
-  const nextDue = pending.find((status) => status.tone !== "overdue");
-  const paymentsMeta = overdue > 0 ? `${plural(overdue, "payment")} overdue` : nextDue ? `next payment ${nextDue.when}` : "all paid up";
+  const settledId = useSettled(selected?.id);
+  useTrackAccess("creditCards", settledId === selected?.id ? settledId : undefined, tab === "card");
+  const bills = getBills(cards, useToday());
+  const pending = bills.filter(isOpenBill);
+  const overdue = pending.filter((bill) => bill.tone === "overdue").length;
+  const nextDue = pending.find((bill) => bill.dueDate && bill.tone !== "overdue" && (bill.daysLeft ?? 0) >= 0);
+  const paymentsMeta =
+    overdue > 0
+      ? `${plural(overdue, "payment")} overdue`
+      : nextDue?.dueDate
+        ? `next payment ${formatShortDate(nextDue.dueDate)}`
+        : pending.length === 0 && bills.some((bill) => bill.tone === "paid")
+          ? "all paid up"
+          : undefined;
 
   function select(id: string) {
     setSelectedId(id);
@@ -79,16 +91,8 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
     setFormOpen(true);
   }
 
-  function markPaid(card: CreditCard) {
-    actions.save("creditCards", { ...card, outstanding: 0, minimumDue: 0 });
-    toast.success(`${card.nickname} marked as paid`, {
-      description: "Its available limit is restored for this cycle.",
-      action: { label: "Undo", onClick: () => actions.save("creditCards", card) },
-    });
-  }
-
   function handleSave(card: CreditCard) {
-    actions.save("creditCards", card);
+    actions.save("creditCards", editing ? withBillingDays(editing, card) : card);
     select(card.id);
     setFormOpen(false);
     toast.success(editing ? `${card.nickname} saved` : `${card.nickname} added`);
@@ -108,6 +112,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   const overlays = (
     <>
+      {billing.overlay}
       <CreditCardFormSheet open={formOpen} onOpenChange={setFormOpen} card={editing} onSave={handleSave} />
       <ConfirmDeleteDialog
         open={confirmOpen}
@@ -115,7 +120,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
         title={`Delete ${deleting?.nickname ?? "card"}?`}
         description={
           deleting &&
-          `The ${creditCardFace(deleting).bankName} credit card ending ${lastFour(deleting.number)} and its billing details will be removed from your vault. Your actual card isn't affected.`
+          `The ${creditCardFace(deleting).bankName} credit card${endingOf(deleting.number, " ending ")} and its details will be removed from your vault. Your actual card isn't affected.`
         }
         confirmLabel="Delete card"
         onConfirm={handleDelete}
@@ -129,7 +134,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
         <EmptyState
           icon={CardIcon}
           title="No credit cards yet"
-          description="Add a card to keep its limit, statement date and payment due date in one place. Numbers stay masked."
+          description="Add a card with just its name and what you owe. Available credit is worked out for you."
         >
           <Button className="h-11 px-4 md:h-9" onClick={() => openForm()}>
             <Plus aria-hidden />
@@ -148,14 +153,20 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           <div>
             <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your credit cards</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {plural(cards.length, "card")} · <span className={overdue > 0 ? "text-destructive" : undefined}>{paymentsMeta}</span>
+              {plural(cards.length, "card")}
+              {paymentsMeta && (
+                <>
+                  {" · "}
+                  <span className={overdue > 0 ? "text-destructive" : undefined}>{paymentsMeta}</span>
+                </>
+              )}
             </p>
           </div>
           <div className="flex gap-2">
             <Button
               variant="outline"
               aria-pressed={showAmounts}
-              onClick={() => setShowAmounts((value) => !value)}
+              onClick={toggleAmounts}
               className="h-11 px-3 md:h-9"
             >
               {showAmounts ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
@@ -177,7 +188,6 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
               select(id);
               setTab("card");
             }}
-            onAdd={() => openForm()}
           />
         </section>
 
@@ -191,11 +201,20 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview" className="grid gap-3 md:grid-cols-2 md:gap-4">
+          <TabsContent value="overview" className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
             <CreditCardsSummary cards={cards} showAmounts={showAmounts} />
-            <SpendingBreakdown cards={cards} showAmounts={showAmounts} />
-            <div className="md:col-span-2">
-              <UpcomingPayments cards={cards} showAmounts={showAmounts} onOpen={showCard} onMarkPaid={markPaid} />
+            <MoneySection
+              id="outstanding-by-card"
+              label="Outstanding by card"
+              icon={CardIcon}
+              tint="text-cat-card"
+              entries={cards.map(cardEntry)}
+              emptyText=""
+              show={showAmounts}
+              onOpen={(entry) => entry.source.type === "card" && showCard(entry.source.card)}
+            />
+            <div className="order-first min-w-0 md:col-span-2">
+              <BillList cards={cards} show={showAmounts} onOpen={showCard} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />
             </div>
           </TabsContent>
 
@@ -208,7 +227,8 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
               revealed={revealedId === selected.id}
               onRevealedChange={(revealed) => setRevealedId(revealed ? selected.id : undefined)}
               onEdit={() => openForm(selected)}
-              onMarkPaid={() => markPaid(selected)}
+              onMarkPaid={(statement) => billing.markPaid(selected, statement)}
+              onEditBill={(statement) => billing.editBill(selected, statement)}
               onDelete={() => requestDelete(selected)}
             />
           </TabsContent>

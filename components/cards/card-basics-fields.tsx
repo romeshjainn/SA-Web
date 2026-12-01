@@ -14,6 +14,7 @@ type CardBasicsFieldsProps = {
   number: string;
   expiry: string;
   errors?: CardBasicsErrors;
+  required?: boolean;
   onChange: (patch: CardBasicsPatch) => void;
   children?: React.ReactNode;
 };
@@ -28,13 +29,13 @@ export function cardExpiryId(idPrefix: string) {
   return `${idPrefix}-expiry`;
 }
 
-export function CardBasicsFields({ idPrefix, number, expiry, errors = {}, onChange, children }: CardBasicsFieldsProps) {
+export function CardBasicsFields({ idPrefix, number, expiry, errors = {}, required = true, onChange, children }: CardBasicsFieldsProps) {
   const detected = detectCardNetwork(number);
   const numberHint = detected ? `${networkLabels[detected]} card detected` : cardNumberField.hint;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <FormField id={cardNumberId(idPrefix)} label="Card number" required error={errors.number} hint={numberHint} className="sm:col-span-2">
+      <FormField id={cardNumberId(idPrefix)} label="Card number" required={required} optional={!required} error={errors.number} hint={numberHint} className="sm:col-span-2">
         {(control) => (
           <CardNumberInput
             {...control}
@@ -43,7 +44,7 @@ export function CardBasicsFields({ idPrefix, number, expiry, errors = {}, onChan
           />
         )}
       </FormField>
-      <FormField id={cardExpiryId(idPrefix)} label="Expiry" required error={errors.expiry} hint={cardExpiryField.hint}>
+      <FormField id={cardExpiryId(idPrefix)} label="Expiry" required={required} optional={!required} error={errors.expiry} hint={cardExpiryField.hint}>
         {(control) => (
           <FormattedInput
             {...cardExpiryField.input}

@@ -21,7 +21,7 @@
 /build
 
 # copied from node_modules by scripts/copy-ocr-assets.mjs
-/public/ocr
+/public/ocr/*.wasm
 
 # misc
 .DS_Store

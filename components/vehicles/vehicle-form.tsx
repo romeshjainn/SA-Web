@@ -37,11 +37,13 @@ import {
   type VehicleFormSection,
   type VehicleFormValues,
 } from "@/lib/vehicles";
+import { usePersonalDetails } from "@/lib/personal/context";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
 import { MoneyInput } from "@/components/common/money-input";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass, triggerClass } from "@/components/common/form-field";
 import { useChangedSinceMount, useReportUnsaved } from "@/components/common/form-overlay";
 
@@ -67,6 +69,7 @@ type FieldProps = {
   attrs?: InputAttrs;
   max?: string;
   onBlur?: (event: React.FocusEvent<HTMLInputElement>) => void;
+  onDateChange?: () => void;
 };
 
 const textAttrs = (name: VehicleFieldName, extra: InputAttrs = {}): InputAttrs => ({
@@ -75,22 +78,38 @@ const textAttrs = (name: VehicleFieldName, extra: InputAttrs = {}): InputAttrs =
   ...extra,
 });
 
-function Field({ formId, name, label, defaultValue, type = "text", mono, half, optional, required, hint, error, attrs, max, onBlur }: FieldProps) {
+function Field({ formId, name, label, defaultValue, type = "text", mono, half, optional, required, hint, error, attrs, max, onBlur, onDateChange }: FieldProps) {
   const id = `${formId}-${name}`;
+  const [date, setDate] = useState(defaultValue ?? "");
   return (
     <FormField id={id} label={label} optional={optional} required={required} hint={hint} error={error} className={cn(!half && "sm:col-span-2")}>
-      {(control) => (
-        <Input
-          {...(type === "date" ? {} : attrs)}
-          {...control}
-          name={name}
-          type={type}
-          max={max}
-          defaultValue={defaultValue}
-          onBlur={onBlur}
-          className={cn(inputClass, mono && "font-mono tabular-nums uppercase placeholder:normal-case")}
-        />
-      )}
+      {(control) =>
+        type === "date" ? (
+          <>
+            <DatePicker
+              {...control}
+              value={date}
+              max={max}
+              onValueChange={(next) => {
+                setDate(next);
+                onDateChange?.();
+              }}
+            />
+            <input type="hidden" name={name} value={date} />
+          </>
+        ) : (
+          <Input
+            {...attrs}
+            {...control}
+            name={name}
+            type={type}
+            max={max}
+            defaultValue={defaultValue}
+            onBlur={onBlur}
+            className={cn(inputClass, mono && "font-mono tabular-nums uppercase placeholder:normal-case")}
+          />
+        )
+      }
     </FormField>
   );
 }
@@ -160,7 +179,8 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
   const fuelId = useId();
   const ncbId = `${id}-ncb`;
   const formRef = useRef<HTMLFormElement>(null);
-  const [original] = useState(() => vehicleFormValues(v));
+  const { ownerName } = usePersonalDetails();
+  const [original] = useState(() => (v ? vehicleFormValues(v) : { ...vehicleFormValues(v), owner: ownerName }));
   const [type, setType] = useState<VehicleType>(v?.type ?? "car");
   const [fuel, setFuel] = useState<FuelType>(v?.fuel ?? "Petrol");
   const [idv, setIdv] = useState(original.idv);
@@ -311,7 +331,17 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
   }
 
   const field = (name: VehicleFieldName, props: Omit<FieldProps, "formId" | "name" | "error" | "defaultValue">) => (
-    <Field formId={id} name={name} defaultValue={original[name]} error={errors[name]} {...props} />
+    <Field
+      formId={id}
+      name={name}
+      defaultValue={original[name]}
+      error={errors[name]}
+      onDateChange={() => {
+        setEdited(true);
+        clearError(name);
+      }}
+      {...props}
+    />
   );
 
   const ncbOptions = [...NCB_SLABS, ...(original.ncb && !(NCB_SLABS as readonly string[]).includes(original.ncb) ? [original.ncb] : [])];

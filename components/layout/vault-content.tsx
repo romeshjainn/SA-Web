@@ -15,8 +15,8 @@ import CreditCardsLoading from "@/app/(app)/credit-cards/loading";
 import DebitCardsLoading from "@/app/(app)/debit-cards/loading";
 import DocumentsLoading from "@/app/(app)/documents/loading";
 import EmailsMobileLoading from "@/app/(app)/emails-mobile/loading";
-import InvestmentsWalletsLoading from "@/app/(app)/investments-wallets/loading";
 import MoneyLoading from "@/app/(app)/money/loading";
+import ImportantDatesLoading from "@/app/(app)/notes/dates/loading";
 import NotesLoading from "@/app/(app)/notes/loading";
 import PasswordsLoading from "@/app/(app)/passwords/loading";
 import SharedLoading from "@/app/(app)/shared/loading";
@@ -28,8 +28,8 @@ const ROUTE_SKELETONS: [string, React.ComponentType][] = [
   ["/debit-cards", DebitCardsLoading],
   ["/documents", DocumentsLoading],
   ["/emails-mobile", EmailsMobileLoading],
-  ["/investments-wallets", InvestmentsWalletsLoading],
   ["/money", MoneyLoading],
+  ["/notes/dates", ImportantDatesLoading],
   ["/notes", NotesLoading],
   ["/passwords", PasswordsLoading],
   ["/shared", SharedLoading],

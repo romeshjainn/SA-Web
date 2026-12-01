@@ -7,6 +7,7 @@ export function vaultState(partial: Partial<LinkableState> = {}, extra: Partial<
     ...linkableState(partial),
     shares: [],
     holdings: [],
+    reminders: [],
     profile: {
       name: "Asha Rao",
       emailId: "",

@@ -15,29 +15,19 @@ export default function BankAccountsLoading() {
       </div>
 
       <div className="space-y-2">
-        <Skeleton className="h-3 w-24" />
-        <div className="-mx-4 flex gap-4 overflow-hidden px-4 pt-1.5 pb-3 md:mx-0 md:px-1">
-          {[0, 1, 2, 3].map((account) => (
-            <div key={account} className="w-64 shrink-0 overflow-hidden rounded-xl border bg-card sm:w-72">
-              <div className="flex items-center gap-3 p-4 pb-3">
-                <Skeleton className="size-10 rounded-lg" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-3 w-20" />
-                </div>
-              </div>
-              <Skeleton className="mx-4 mb-3 h-4 w-32" />
-              <div className="space-y-1.5 border-t bg-subtle px-4 py-3">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-5 w-28" />
-              </div>
-            </div>
-          ))}
+        <div className="-mx-4 md:mx-0">
+          <div className="flex gap-3 overflow-hidden px-[calc(50%-var(--bank-card)/2)] py-2 md:pr-[calc(100%-var(--bank-card)-0.25rem)] md:pl-1 [--bank-card:min(20rem,78vw)]">
+            <Skeleton className="h-48 w-(--bank-card) shrink-0 rounded-2xl" />
+            <Skeleton className="h-48 w-(--bank-card) shrink-0 scale-95 rounded-2xl opacity-80" />
+          </div>
+        </div>
+        <div className="flex min-h-8 items-center justify-center md:justify-start">
+          <Skeleton className="h-1.5 w-20 rounded-full" />
         </div>
       </div>
 
       <div className="rounded-xl border bg-card">
-        <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5">
+        <div className="space-y-4 p-4 md:p-5">
           <div className="flex items-center gap-3">
             <Skeleton className="size-12 rounded-xl" />
             <div className="space-y-1.5">
@@ -45,15 +35,21 @@ export default function BankAccountsLoading() {
               <Skeleton className="h-3 w-44" />
             </div>
           </div>
-          <div className="flex gap-2">
-            <Skeleton className="h-11 flex-1 sm:h-9 sm:w-32 sm:flex-none" />
-            <Skeleton className="h-11 flex-1 sm:h-9 sm:w-20 sm:flex-none" />
-            <Skeleton className="size-11 sm:size-9" />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-2">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-9 w-40" />
+              <Skeleton className="h-3 w-32" />
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:flex">
+              {[0, 1, 2].map((action) => (
+                <Skeleton key={action} className="h-11 sm:h-9 sm:w-20" />
+              ))}
+            </div>
           </div>
         </div>
         <div className="grid border-t lg:grid-cols-2">
-          <div className="space-y-4 p-4 md:p-5">
-            <Skeleton className="h-20 w-full rounded-lg" />
+          <div className="space-y-4 px-4 py-2 md:px-5 md:py-3">
             {[0, 1, 2].map((row) => (
               <div key={row} className="space-y-1.5 py-1">
                 <Skeleton className="h-3 w-24" />

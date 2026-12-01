@@ -10,6 +10,7 @@ export type VaultCollection =
   | "contacts"
   | "notes"
   | "holdings"
+  | "reminders"
   | "shares"
   | "profile"
   | "preferences";

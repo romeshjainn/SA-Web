@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
-import type { BankAccount } from "@/lib/types";
-import { account } from "../relations/fixtures";
+import type { BankAccount, CreditCard } from "@/lib/types";
+import { account, creditCard } from "../relations/fixtures";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID, type FakeEngine } from "../store/fake-engine";
 
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
@@ -16,7 +16,9 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), toast) }));
 
 const { VaultStoreProvider, useVault } = await import("@/lib/vault-store");
 const { MoneyOverviewView } = await import("@/components/money/money-overview-view");
-const { InvestmentsWalletsView } = await import("@/components/money/investments-wallets-view");
+const { QuickUpdateView } = await import("@/components/money/quick-update-view");
+const { BankAccountsView } = await import("@/components/bank-accounts/bank-accounts-view");
+const { CreditCardsView } = await import("@/components/credit-cards/credit-cards-view");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,6 +44,7 @@ beforeEach(() => {
   })) as typeof window.matchMedia;
   window.HTMLElement.prototype.scrollIntoView ??= () => undefined;
   window.HTMLElement.prototype.hasPointerCapture ??= () => false;
+  window.HTMLElement.prototype.scrollTo = () => undefined;
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -62,11 +65,12 @@ function Probe({ onVault }: { onVault: (value: ReturnType<typeof useVault>) => v
   return null;
 }
 
-async function render(view: React.ReactNode, accounts: BankAccount[] = []) {
+async function render(view: React.ReactNode, accounts: BankAccount[] = [], cards: CreditCard[] = []) {
   const key = await generateVaultKey();
   engine = createFakeEngine([
     await encryptedRow(key, "preferences", { maskByDefault: false }, { id: "preferences" }),
     ...(await Promise.all(accounts.map((item) => encryptedRow(key, "bankAccounts", item as unknown as Record<string, unknown>)))),
+    ...(await Promise.all(cards.map((item) => encryptedRow(key, "creditCards", item as unknown as Record<string, unknown>)))),
   ]);
   const deps = { userId: USER_ID, getVaultKey: () => key, createEngine: () => engine, createServices: () => createFakeServices() };
   await act(async () => {
@@ -80,6 +84,7 @@ async function render(view: React.ReactNode, accounts: BankAccount[] = []) {
   await act(async () => {
     await vi.waitFor(() => {
       expect(vault().bankAccounts).toHaveLength(accounts.length);
+      expect(vault().creditCards).toHaveLength(cards.length);
       expect(vault().preferences.maskByDefault).toBe(false);
     });
   });
@@ -105,6 +110,19 @@ async function type(id: string, value: string) {
 
 const submit = (formId: string) => act(async () => (document.getElementById(formId) as HTMLFormElement).requestSubmit());
 
+async function key(id: string, name: string) {
+  await act(async () => {
+    document.getElementById(id)!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+  });
+}
+
+async function edit(id: string, value: string) {
+  await act(async () => document.getElementById(id)!.focus());
+  await type(id, value);
+}
+
+const row = (section: string) => container.querySelector<HTMLElement>(`#${section} li button`)!;
+
 const press = (el: HTMLElement) =>
   act(async () => {
     el.focus();
@@ -121,24 +139,27 @@ async function choose(triggerId: string, option: string) {
 const total = () => container.querySelector('[aria-label="Total money"]')!.textContent;
 
 describe("total money overview", () => {
-  it("adds, edits, deletes and restores an item, updating the total each time", async () => {
+  it("adds, updates inline, deletes and restores an item, updating the total each time", async () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
     expect(total()).toContain("₹1,000");
 
     await click(button("Add"));
     await click(button("Stock"));
-    await type("holding-name", "Infosys");
-    await type("holding-amount", "2500.50");
-    await submit("holding-form");
+    await type("money-name", "Infosys");
+    await type("money-amount", "2500.50");
+    await submit("money-form");
     expect(vault().holdings).toMatchObject([{ kind: "stock", name: "Infosys", amount: 2500.5 }]);
+    expect(vault().holdings[0].balanceUpdatedOn).toBeTruthy();
     expect(total()).toContain("₹3,500.5");
-    expect(container.querySelector("#investments")!.textContent).toContain("Infosys");
 
-    await click(container.querySelector<HTMLElement>("#investments li button")!);
-    await type("holding-amount", "3,000");
-    await submit("holding-form");
-    expect(vault().holdings).toHaveLength(1);
+    const { id } = vault().holdings[0];
+    await click(row("investments"));
+    expect(document.activeElement?.id).toBe(`balance-${id}`);
+    await type(`balance-${id}`, "3,000");
+    await key(`balance-${id}`, "Enter");
+    expect(vault().holdings).toMatchObject([{ name: "Infosys", amount: 3000, balanceHistory: [{ from: 2500.5, to: 3000 }] }]);
     expect(total()).toContain("₹4,000");
+    expect(document.getElementById(`balance-${id}`)).toBeNull();
 
     await press(button("Actions for Infosys"));
     await click(button("Delete"));
@@ -154,63 +175,201 @@ describe("total money overview", () => {
     expect(JSON.stringify(engine.enqueued)).not.toContain("Infosys");
   });
 
-  it("requires a name and an amount, and nothing else", async () => {
+  it("needs only a name and an amount, with invested amount optional", async () => {
     await render(<MoneyOverviewView />);
     await click(button("Add to Investments"));
-    expect(document.querySelectorAll("#holding-form input")).toHaveLength(2);
-    await submit("holding-form");
-    expect(document.getElementById("holding-name-error")?.textContent).toBe("Enter a name");
-    expect(document.getElementById("holding-amount-error")?.textContent).toBe("Enter an amount");
+    expect(document.querySelectorAll("#money-form input")).toHaveLength(3);
+    await submit("money-form");
+    expect(document.getElementById("money-name-error")?.textContent).toBe("Enter a name");
+    expect(document.getElementById("money-amount-error")?.textContent).toBe("Enter an amount");
+    expect(document.getElementById("money-invested-error")).toBeNull();
     expect(vault().holdings).toEqual([]);
   });
 
-  it("edits a bank balance in place and follows bank account deletion", async () => {
+  it("adds a bank account from just a bank and a balance", async () => {
+    await render(<MoneyOverviewView />);
+    await click(button("Add to Bank accounts"));
+    await choose("money-bank", "SState Bank of India");
+    await type("money-amount", "900");
+    await submit("money-form");
+    expect(vault().bankAccounts).toMatchObject([{ bank: "sbi", balance: 900, accountNumber: "", primary: true }]);
+    expect(total()).toContain("₹900");
+  });
+
+  it("adds a credit card from its name and outstanding, and treats it as owed", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
+    await click(button("Add to Credit card outstanding"));
+    await choose("money-bank", "SState Bank of India");
+    await type("money-name", "Travel");
+    await type("money-amount", "300");
+    await type("money-limit", "5000");
+    await submit("money-form");
+    expect(vault().creditCards).toMatchObject([{ nickname: "Travel", outstanding: 300, creditLimit: 5000 }]);
+    expect(total()).toContain("Total money you own₹1,000.00");
+    expect(total()).toContain("You owe on cards₹300.00");
+    expect(total()).toContain("Left after cards₹700");
+    expect(container.querySelector("#cards")!.textContent).toContain("₹4,700.00 available");
+  });
+
+  it("updates a bank balance inline, undoes it, and follows bank account deletion", async () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000, holder: "Asha Rao" })]);
-    await click(container.querySelector<HTMLElement>("#bank li button")!);
-    await type("bank-balance-amount", "1500");
-    await submit("bank-balance-form");
+    await click(row("bank"));
+    await type("balance-a1", "1500");
+    await act(async () => document.getElementById("balance-a1")!.blur());
     expect(total()).toContain("₹1,500");
     expect(vault().bankAccounts[0]).toMatchObject({ balance: 1500, holder: "Asha Rao" });
+    const undo = toast.success.mock.lastCall![1].action.onClick as () => void;
+    await act(async () => undo());
+    expect(vault().bankAccounts[0]).toEqual(account("a1", { balance: 1000, holder: "Asha Rao" }));
     await act(async () => void vault().actions.remove("bankAccounts", "a1"));
     expect(total()).toContain("₹0");
   });
 
+  it("cancels on Escape, ignores a cleared or unchanged amount, and saves nothing", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
+    for (const [value, name] of [["5000.", "Escape"], ["", "Enter"], ["1,000", "Enter"]]) {
+      await click(row("bank"));
+      await type("balance-a1", value);
+      await key("balance-a1", name);
+      expect(document.getElementById("balance-a1")).toBeNull();
+    }
+    expect(vault().bankAccounts[0].balance).toBe(1000);
+    expect(engine.enqueued).toHaveLength(0);
+  });
+
+  it("keeps the field open when the amount isn't valid", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
+    await click(row("bank"));
+    await type("balance-a1", "10.999");
+    await key("balance-a1", "Enter");
+    expect(document.getElementById("balance-a1-error")?.textContent).toBe("Use at most 2 decimal places");
+    expect(vault().bankAccounts[0].balance).toBe(1000);
+  });
+
+  it("opens the add form from a quick add link and keeps cash as one amount", async () => {
+    await render(<MoneyOverviewView startAdding />);
+    await click(button("Cash"));
+    expect(document.getElementById("money-name")).toBeNull();
+    await type("money-amount", "500");
+    await submit("money-form");
+    expect(vault().holdings).toMatchObject([{ id: "cash", kind: "cash", name: "Cash", amount: 500 }]);
+    expect(container.querySelector('[aria-label="Add to Cash"]')).toBeNull();
+    await click(button("Add"));
+    expect(() => button("Cash", document.querySelector("#money-form")!)).toThrow();
+  });
+});
+
+describe("quick update", () => {
+  const accounts = [account("a1", { balance: 1000, nickname: "Salary" })];
+  const cards = [creditCard("c1", undefined, { outstanding: 400, minimumDue: 200 })];
+
+  it("updates every balance from one screen with Enter moving to the next", async () => {
+    await render(<QuickUpdateView />, accounts, cards);
+    await edit("quick-a1", "1500");
+    await key("quick-a1", "Enter");
+    expect(vault().bankAccounts[0].balance).toBe(1500);
+    expect(document.activeElement?.id).toBe("quick-cash");
+
+    await type("quick-cash", "250");
+    await key("quick-cash", "Enter");
+    expect(vault().holdings).toMatchObject([{ id: "cash", kind: "cash", amount: 250 }]);
+    expect(document.activeElement?.id).toBe("quick-c1");
+
+    await type("quick-c1", "100");
+    await key("quick-c1", "Enter");
+    expect(vault().creditCards[0]).toMatchObject({ outstanding: 100, minimumDue: 100, balanceHistory: [{ from: 400, to: 100 }] });
+    expect(total()).toContain("₹1,750");
+    expect(total()).toContain("₹1,650.00 after cards");
+    expect(engine.enqueued).toHaveLength(3);
+  });
+
+  it("undoes a row back to exactly what it was", async () => {
+    await render(<QuickUpdateView />, accounts);
+    await edit("quick-a1", "5");
+    await act(async () => document.getElementById("quick-a1")!.blur());
+    expect(container.querySelector("s")!.textContent).toContain("₹1,000");
+    await click(container.querySelector<HTMLElement>('[aria-label^="Undo Salary"]')!);
+    expect(vault().bankAccounts[0]).toEqual(accounts[0]);
+  });
+
+  it("saves what was typed if the screen closes before moving on", async () => {
+    await render(<QuickUpdateView />, accounts);
+    await edit("quick-a1", "777");
+    await act(async () => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    });
+    expect(vault().bankAccounts[0].balance).toBe(777);
+    expect(engine.enqueued).toHaveLength(1);
+    await act(async () => document.getElementById("quick-a1")!.blur());
+    expect(engine.enqueued).toHaveLength(1);
+  });
+
+  it("keeps hidden amounts out of the fields until one is focused", async () => {
+    await render(<QuickUpdateView />, accounts);
+    await click(button("Show amounts"));
+    const field = document.getElementById("quick-a1") as HTMLInputElement;
+    expect(field.value).toBe("");
+    expect(container.textContent).not.toContain("1,000");
+    await act(async () => field.focus());
+    expect(field.value).toBe("1,000");
+    await act(async () => field.blur());
+    expect(field.value).toBe("");
+    expect(vault().bankAccounts[0].balance).toBe(1000);
+  });
+
   it("moves bank money to cash without changing the total", async () => {
-    await render(<MoneyOverviewView />, [account("a1", { balance: 1000, nickname: "Salary" })]);
-    const bank = container.querySelector("#bank li .truncate")!.textContent!;
+    await render(<QuickUpdateView />, accounts);
+    const bank = container.querySelector("label")!.textContent!;
     await click(button("Move money"));
     await choose("move-from", bank);
     await choose("move-to", "Cash");
     await type("move-amount", "1000.01");
     await submit("move-money-form");
     expect(document.getElementById("move-amount-error")?.textContent).toContain("doesn't have that much");
-    expect(vault().holdings).toEqual([]);
-
     await type("move-amount", "250.25");
     await submit("move-money-form");
     expect(vault().bankAccounts[0].balance).toBe(749.75);
-    expect(vault().holdings).toEqual([{ id: "cash", kind: "cash", name: "Cash", amount: 250.25 }]);
+    expect(vault().holdings).toMatchObject([{ id: "cash", kind: "cash", name: "Cash", amount: 250.25 }]);
     expect(total()).toContain("₹1,000");
   });
 });
 
-describe("investments and wallets", () => {
-  it("keeps cash as one amount", async () => {
-    await render(<InvestmentsWalletsView />);
-    await click(button("Add money"));
-    await click(button("Cash"));
-    expect(document.getElementById("holding-name")).toBeNull();
-    await type("holding-amount", "500");
-    await submit("holding-form");
-    expect(vault().holdings).toEqual([{ id: "cash", kind: "cash", name: "Cash", amount: 500 }]);
-
-    expect(container.querySelector('[aria-label="Add cash"]')).toBeNull();
-    await click(button("Add"));
-    expect(() => button("Cash", document.querySelector("#holding-form")!)).toThrow();
+describe("updating from the account and card screens", () => {
+  const bare = creditCard("c1", undefined, {
+    number: "",
+    expiry: "",
+    network: undefined,
+    statementDay: undefined,
+    dueDay: undefined,
+    creditLimit: 1000,
+    outstanding: 400,
   });
 
-  it("opens the add form from a quick add link", async () => {
-    await render(<InvestmentsWalletsView startAdding />);
-    expect(document.getElementById("holding-form")).not.toBeNull();
+  it("updates a bank balance on its own screen and keeps the history", async () => {
+    await render(<BankAccountsView />, [account("a1", { balance: 1000, accountNumber: "", ifsc: "" })]);
+    await click([...container.querySelectorAll<HTMLElement>("#strip-panel button")].find((el) => el.textContent?.startsWith("Update"))!);
+    await type("balance-a1", "1200");
+    await key("balance-a1", "Enter");
+    expect(vault().bankAccounts[0].balance).toBe(1200);
+    expect(container.textContent).toContain("Previous updates");
+  });
+
+  it("works for a card without a number or billing dates", async () => {
+    await render(<CreditCardsView />, [], [bare]);
+    expect(container.textContent).toContain("₹600.00 available");
+    await click(row("outstanding-by-card"));
+    await type("balance-c1", "900");
+    await key("balance-c1", "Enter");
+    expect(container.textContent).toContain("₹100.00 available");
+    expect(vault().creditCards[0].outstanding).toBe(900);
+  });
+
+  it("opens a bare card's details", async () => {
+    await render(<CreditCardsView initialId="c1" />, [], [bare]);
+    expect(container.querySelector("#strip-panel")!.textContent).toContain("₹600.00 available of ₹1,000.00");
+    await click(button("Mark paid"));
+    expect(vault().creditCards[0].outstanding).toBe(0);
   });
 });

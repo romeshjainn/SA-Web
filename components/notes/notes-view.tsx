@@ -26,6 +26,7 @@ import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { NotesList } from "@/components/notes/notes-list";
+import { NotesTabs } from "@/components/notes/notes-tabs";
 import { NotesOverlays, type DeleteState, type FormState } from "@/components/notes/notes-overlays";
 import { NotesToolbar } from "@/components/notes/notes-toolbar";
 import { NotesViewEmpty } from "@/components/notes/notes-view-empty";
@@ -207,6 +208,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
   return (
     <div className="space-y-6 md:space-y-8">
       <div className="space-y-4">
+        <NotesTabs />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight md:text-xl">Notes & links</h2>

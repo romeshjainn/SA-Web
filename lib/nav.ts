@@ -10,7 +10,6 @@ import {
   NotebookPen,
   Settings,
   Share2,
-  Wallet,
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
@@ -45,17 +44,10 @@ export const navGroups: NavGroup[] = [
   {
     label: "Finance",
     items: [
-      { label: "Total Money", href: "/money", icon: IndianRupee, tint: "text-cat-bank" },
+      { label: "Money", href: "/money", icon: IndianRupee, tint: "text-cat-bank", addLabel: "Add wallet, cash or investment" },
       { label: "Bank Accounts", href: "/bank-accounts", icon: Landmark, tint: "text-cat-bank", addLabel: "Add bank account" },
       { label: "Debit Cards", href: "/debit-cards", icon: WalletCards, tint: "text-cat-card", addLabel: "Add debit card" },
       { label: "Credit Cards", href: "/credit-cards", icon: CreditCard, tint: "text-cat-card", addLabel: "Add credit card" },
-      {
-        label: "Investments / Wallets",
-        href: "/investments-wallets",
-        icon: Wallet,
-        tint: "text-cat-contact",
-        addLabel: "Add wallet, cash or investment",
-      },
     ],
   },
   {

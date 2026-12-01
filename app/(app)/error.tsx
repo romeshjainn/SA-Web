@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { markBootFailed } from "@/lib/ota/updater";
 import { Button } from "@/components/ui/button";
 
 type ErrorProps = {
@@ -19,6 +21,10 @@ function errorDigest(error: unknown) {
 
 export default function AppError({ error, retry }: ErrorProps) {
   const digest = errorDigest(error);
+
+  useEffect(() => {
+    markBootFailed();
+  }, []);
 
   return (
     <section

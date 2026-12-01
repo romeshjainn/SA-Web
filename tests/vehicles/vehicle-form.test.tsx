@@ -11,6 +11,12 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -22,7 +28,7 @@ afterEach(async () => {
 });
 
 const FORM = "vf";
-const input = (name: string) => container.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+const input = (name: string) => container.querySelector<HTMLInputElement>(`[name="${name}"]:not([type="hidden"])`) ?? (document.getElementById(`${FORM}-${name}`) as HTMLInputElement);
 
 function type(name: string, value: string) {
   const element = input(name);
@@ -92,8 +98,8 @@ describe("VehicleForm", () => {
     type("make", "Tata");
     type("model", "Nexon");
     type("registrationNumber", "MH12AB1234");
-    type("lastServiceOn", "2025-06-01");
-    type("nextServiceOn", "2025-05-01");
+    type("lastServiceOn", "01-06-2025");
+    type("nextServiceOn", "01-05-2025");
     submit();
     expect(onSave).not.toHaveBeenCalled();
     const next = input("nextServiceOn");
@@ -111,7 +117,7 @@ describe("VehicleForm", () => {
     expect(input("odometerKm").inputMode).toBe("numeric");
     expect(input("year").maxLength).toBe(4);
     expect(input("idv").inputMode).toBe("decimal");
-    expect(input("registeredOn").type).toBe("date");
+    expect(input("registeredOn").placeholder).toBe("dd-mm-yyyy");
     const hint = document.getElementById(`${FORM}-registrationNumber-hint`);
     expect(hint?.textContent).toMatch(/BH series/);
     expect(input("registrationNumber").getAttribute("aria-describedby")).toBe(`${FORM}-registrationNumber-hint`);

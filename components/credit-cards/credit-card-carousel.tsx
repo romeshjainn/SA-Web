@@ -3,9 +3,10 @@
 import { Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CreditCard } from "@/lib/types";
-import { formatShortDate, lastFour } from "@/lib/format";
+import { endingOf, formatShortDate } from "@/lib/format";
 import { creditCardFace } from "@/lib/cards";
-import { getPaymentStatus, paymentToneClass } from "@/lib/credit-cards";
+import { billToneClass, getCardBills } from "@/lib/card-bills";
+import { useToday } from "@/lib/use-today";
 import { PaymentCard } from "@/components/cards/payment-card";
 import { SelectableStrip } from "@/components/common/selectable-strip";
 
@@ -14,40 +15,39 @@ type CreditCardCarouselProps = {
   selectedId: string;
   revealedId?: string;
   onSelect: (id: string) => void;
-  onAdd: () => void;
 };
 
-function captionFor(card: CreditCard) {
-  const status = getPaymentStatus(card);
-  if (status.tone === "paid") return { status, text: "Paid" };
-  if (status.tone === "overdue") return { status, text: "Overdue" };
-  return { status, text: `Due ${formatShortDate(status.dueDate)}` };
+function captionFor(card: CreditCard, today: string) {
+  const [bill] = getCardBills(card, today);
+  if (bill.tone === "idle") return undefined;
+  if (bill.tone === "paid") return { bill, text: bill.label };
+  if (bill.tone === "overdue") return { bill, text: "Overdue" };
+  return { bill, text: bill.dueDate ? `Due ${formatShortDate(bill.dueDate)}` : "Bill generated" };
 }
 
-export function CreditCardCarousel({ cards, selectedId, revealedId, onSelect, onAdd }: CreditCardCarouselProps) {
+export function CreditCardCarousel({ cards, selectedId, revealedId, onSelect }: CreditCardCarouselProps) {
+  const today = useToday();
   return (
     <SelectableStrip
       items={cards}
       selectedId={selectedId}
       onSelect={onSelect}
       getId={(card) => card.id}
-      getLabel={(card) => `${card.nickname}, ${creditCardFace(card).bankName} card ending ${lastFour(card.number)}`}
+      getLabel={(card) => `${card.nickname}, ${creditCardFace(card).bankName} card${endingOf(card.number, " ending ")}`}
       label="Your credit cards"
       noun="Card"
-      addLabel="Add card"
-      onAdd={onAdd}
-      itemClassName="w-72 rounded-2xl sm:w-80"
-      addClassName="aspect-[1.586/1] self-start"
       renderItem={(card) => <PaymentCard card={creditCardFace(card)} kind="Credit" revealed={card.id === revealedId} />}
       renderCaption={(card, selected) => {
-        const { status, text } = captionFor(card);
+        const caption = captionFor(card, today);
         return (
           <span className="mt-2.5 flex items-center justify-between gap-2 px-1 text-xs">
             <span className={cn("truncate font-medium", !selected && "text-muted-foreground")}>{card.nickname}</span>
-            <span className={cn("flex shrink-0 items-center gap-1", paymentToneClass[status.tone])}>
-              {status.tone === "autopay" && <Repeat className="size-3.5" aria-hidden />}
-              {text}
-            </span>
+            {caption && (
+              <span className={cn("flex shrink-0 items-center gap-1", billToneClass[caption.bill.tone])}>
+                {caption.bill.tone === "autopay" && <Repeat className="size-3.5" aria-hidden />}
+                {caption.text}
+              </span>
+            )}
           </span>
         );
       }}

@@ -92,9 +92,9 @@ describe("bank account validation", () => {
     expect(validateBankAccountDraft(draft({ accountNumber: "000123" }), "hdfc", TODAY)).toEqual({});
   });
 
-  it("requires holder, account number and IFSC, and a bank name for other banks", () => {
+  it("requires only a bank name, for other banks", () => {
     const errors = validateBankAccountDraft(draft({ holder: " ", accountNumber: "", ifsc: "" }), "other", TODAY);
-    expect(Object.keys(errors)).toEqual(["bankName", "holder", "accountNumber", "ifsc"]);
+    expect(Object.keys(errors)).toEqual(["bankName"]);
   });
 
   it("validates account number, IFSC, MICR, SWIFT and UPI formats", () => {

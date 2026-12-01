@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScanLine } from "lucide-react";
 import { toast } from "sonner";
+import { CardScanEngine } from "@/lib/card-scan/engine";
 import type { CardScan } from "@/lib/card-scan/parse";
 import { Button } from "@/components/ui/button";
 import { CardScannerPanel } from "@/components/cards/card-scanner-panel";
@@ -12,12 +13,31 @@ type CardScannerProps = {
 };
 
 export function CardScanner({ onScan }: CardScannerProps) {
-  const [scanning, setScanning] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const engineRef = useRef<CardScanEngine | null>(null);
+  const [engine, setEngine] = useState<CardScanEngine | null>(null);
 
-  if (!scanning) {
+  useEffect(() => {
+    if (typeof Worker !== "undefined") engineRef.current = new CardScanEngine();
+    return () => {
+      engineRef.current?.close();
+      engineRef.current = null;
+    };
+  }, []);
+
+  function start() {
+    engineRef.current ??= new CardScanEngine();
+    setEngine(engineRef.current);
+  }
+
+  function retry() {
+    engineRef.current?.close();
+    engineRef.current = new CardScanEngine();
+    setEngine(engineRef.current);
+  }
+
+  if (!engine) {
     return (
-      <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setScanning(true)}>
+      <Button type="button" variant="outline" className="h-11 w-full" onClick={start}>
         <ScanLine className="size-4 text-muted-foreground" aria-hidden />
         Scan card
       </Button>
@@ -26,16 +46,17 @@ export function CardScanner({ onScan }: CardScannerProps) {
 
   return (
     <CardScannerPanel
-      key={attempt}
+      key={engine.id}
+      engine={engine}
       onScan={(scan) => {
-        setScanning(false);
+        setEngine(null);
         onScan(scan);
         toast(scan.expiry ? "Card scanned" : "Card number scanned", {
           description: scan.expiry ? "Check the details before saving." : "Add the expiry, and check the number before saving.",
         });
       }}
-      onCancel={() => setScanning(false)}
-      onRetry={() => setAttempt((current) => current + 1)}
+      onCancel={() => setEngine(null)}
+      onRetry={retry}
     />
   );
 }

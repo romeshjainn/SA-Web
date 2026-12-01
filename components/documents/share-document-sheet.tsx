@@ -35,6 +35,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DetailOverlay } from "@/components/common/detail-overlay";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
+import { DatePicker } from "@/components/common/date-picker";
 import { FormField, inputClass } from "@/components/common/form-field";
 import { SecretInput } from "@/components/common/secret-input";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
@@ -505,14 +506,12 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
                   className="pt-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
                 >
                   {(control) => (
-                    <Input
+                    <DatePicker
                       {...control}
-                      type="date"
                       value={customDate}
                       min={dateInputValue(now)}
                       max={dateInputValue(now + 89 * DAY_MS)}
-                      onChange={(event) => setCustomDate(event.target.value)}
-                      className={cn(inputClass, "font-mono tabular-nums")}
+                      onValueChange={setCustomDate}
                     />
                   )}
                 </FormField>

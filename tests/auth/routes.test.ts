@@ -21,6 +21,8 @@ describe("classifyPath", () => {
     ["/s/abc123", "bypass"],
     ["/api/health", "bypass"],
     ["/api/shares/access", "bypass"],
+    ["/ota/manifest.json", "bypass"],
+    ["/ota/other", "protected"],
     ["/api/cron/cleanup", "bypass"],
     ["/sw.js", "bypass"],
     ["/manifest.webmanifest", "bypass"],

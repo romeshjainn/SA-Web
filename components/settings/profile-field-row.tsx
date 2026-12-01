@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/common/date-picker";
 import { fieldControlProps } from "@/components/common/form-field";
 
 type ProfileFieldRowProps = {
@@ -83,24 +84,42 @@ export function ProfileFieldRow({
           {label}
           {optional && <span className="font-normal text-muted-foreground/70"> · optional</span>}
         </label>
-        <Input
-          {...fieldControlProps(inputId, { error, hint, required: !optional })}
-          ref={inputRef}
-          type={type}
-          value={draft}
-          autoFocus
-          autoComplete={autoComplete}
-          inputMode={inputMode}
-          maxLength={maxLength}
-          min={min}
-          max={max}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setError(null);
-          }}
-          onKeyDown={(event) => event.key === "Escape" && finishEditing()}
-          className={cn("h-11 bg-card text-base md:h-9 md:text-sm dark:bg-card", mono && "font-mono tabular-nums")}
-        />
+        {type === "date" ? (
+          <DatePicker
+            {...fieldControlProps(inputId, { error, hint, required: !optional })}
+            ref={inputRef}
+            value={draft}
+            autoFocus
+            autoComplete={autoComplete}
+            min={min}
+            max={max}
+            onValueChange={(next) => {
+              setDraft(next);
+              setError(null);
+            }}
+            onKeyDown={(event) => event.key === "Escape" && finishEditing()}
+            className="bg-card dark:bg-card"
+          />
+        ) : (
+          <Input
+            {...fieldControlProps(inputId, { error, hint, required: !optional })}
+            ref={inputRef}
+            type={type}
+            value={draft}
+            autoFocus
+            autoComplete={autoComplete}
+            inputMode={inputMode}
+            maxLength={maxLength}
+            min={min}
+            max={max}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setError(null);
+            }}
+            onKeyDown={(event) => event.key === "Escape" && finishEditing()}
+            className={cn("h-11 bg-card text-base md:h-9 md:text-sm dark:bg-card", mono && "font-mono tabular-nums")}
+          />
+        )}
         {error ? (
           <p id={`${inputId}-error`} className="text-xs text-destructive">
             {error}

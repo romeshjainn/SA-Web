@@ -2,6 +2,7 @@ import { decryptJson, encryptJson } from "@/lib/crypto/aead";
 import { itemAad } from "@/lib/crypto/aad";
 import type { SyncEngine } from "@/lib/sync/engine";
 import type { RemoteChangeBatch, RemoteRow, SyncConflict, SyncStatus, VaultCollection } from "@/lib/sync/types";
+import { formatDate, localDateIso } from "@/lib/format";
 import { addLinks, hasLink, LINKABLE_COLLECTIONS, readLinks, refKey, removeLink, stripLinksFromState } from "@/lib/relations";
 import type {
   BankAccount,
@@ -15,11 +16,13 @@ import type {
   NoteItem,
   Preferences,
   Profile,
+  Reminder,
   Share,
   ShareLink,
   Vehicle,
   VaultDocument,
 } from "@/lib/types";
+import { OWNER_NAME } from "@/lib/personal/owner";
 
 export type Collections = {
   contacts: Contact[];
@@ -32,6 +35,7 @@ export type Collections = {
   credentials: Credential[];
   notes: NoteItem[];
   holdings: Holding[];
+  reminders: Reminder[];
 };
 
 export type CollectionKey = keyof Collections;
@@ -133,6 +137,7 @@ export const COLLECTION_KEYS = [
   "credentials",
   "notes",
   "holdings",
+  "reminders",
 ] as const satisfies readonly CollectionKey[];
 
 export const PROFILE_ID = "profile";
@@ -149,8 +154,6 @@ const MAX_RECENT_CONFLICTS = 20;
 type Payload = { v: typeof PAYLOAD_VERSION; data: Record<string, unknown>; createdAt: string; accessedAt?: string };
 
 type StoredRecord = { collection: VaultCollection; data: Record<string, unknown>; meta: ItemMeta };
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function isCollectionKey(value: string): value is CollectionKey {
   return (COLLECTION_KEYS as readonly string[]).includes(value);
@@ -178,7 +181,7 @@ export function vaultIdFor(userId: string) {
 function memberSince(createdAt?: string | null) {
   if (!createdAt) return "";
   const date = new Date(createdAt);
-  return Number.isNaN(date.getTime()) ? "" : `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  return Number.isNaN(date.getTime()) ? "" : formatDate(localDateIso(date));
 }
 
 export function attachmentIdsOf(files: DocumentFile[]): string[] {
@@ -195,6 +198,7 @@ function attachmentsOfRecord(record: StoredRecord): string[] {
   if (record.collection === "documents") return attachmentIdsOf((record.data as unknown as VaultDocument).files ?? []);
   if (record.collection === "vehicles")
     return attachmentIdsOf(((record.data as unknown as Vehicle).documents ?? []).map((doc) => doc.file).filter(Boolean));
+  if (record.collection === "reminders") return attachmentIdsOf((record.data as unknown as Reminder).files ?? []);
   return [];
 }
 
@@ -254,6 +258,7 @@ function emptyCollections(): Collections {
     credentials: [],
     notes: [],
     holdings: [],
+    reminders: [],
   };
 }
 
@@ -275,6 +280,7 @@ function buildProfile(userId: string, account: Omit<VaultAccount, "userId"> | un
   return {
     ...base,
     ...(stored as Partial<Profile> | undefined),
+    name: typeof stored?.name === "string" && stored.name.trim() ? stored.name : OWNER_NAME,
     vaultId: vaultIdFor(userId),
     memberSince: memberSince(account?.createdAt),
   };

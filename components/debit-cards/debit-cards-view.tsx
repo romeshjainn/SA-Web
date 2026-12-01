@@ -8,6 +8,7 @@ import type { BankAccount, DebitCard } from "@/lib/types";
 import { debitCardFace, getCardExpiry } from "@/lib/cards";
 import { lastFour, plural } from "@/lib/format";
 import { byId } from "@/lib/selectors";
+import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
@@ -53,7 +54,8 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
   }
 
   const selected = byId(cards, selectedId) ?? cards[0];
-  useTrackAccess("debitCards", selected?.id);
+  const settledId = useSettled(selected?.id);
+  useTrackAccess("debitCards", settledId === selected?.id ? settledId : undefined);
   const expiries = cards.map((card) => getCardExpiry(card.expiry)?.tone);
   const soon = expiries.filter((tone) => tone === "soon").length;
   const expired = expiries.filter((tone) => tone === "expired").length;
@@ -170,10 +172,6 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
         getLabel={(card) => `${nameOf(card, accounts)}, ${faceOf(card, accounts).bankName} card ending ${lastFour(card.number)}`}
         label="Your debit cards"
         noun="Card"
-        addLabel="Add card"
-        onAdd={() => openForm()}
-        itemClassName="w-72 rounded-2xl sm:w-80"
-        addClassName="aspect-[1.586/1] self-start"
         renderItem={(card) => <PaymentCard card={faceOf(card, accounts)} />}
         renderCaption={(card, isSelected) => {
           const account = byId(accounts, card.accountId);

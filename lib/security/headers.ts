@@ -45,9 +45,19 @@ export function baseSecurityHeaders({ supabaseUrl, isDev = false }: CspOptions =
   return headers;
 }
 
-export function securityHeaderRules(options: CspOptions = {}): HeaderRule[] {
+type BuildStamp = { VAULT_BUILD_ID: string; VAULT_MIN_NATIVE_API: string };
+
+export function buildHeaders(build?: BuildStamp): HeaderEntry[] {
+  if (!build) return [];
   return [
-    { source: "/:path*", headers: baseSecurityHeaders(options) },
+    { key: "X-Vault-Build", value: build.VAULT_BUILD_ID },
+    { key: "X-Vault-Min-Native", value: build.VAULT_MIN_NATIVE_API },
+  ];
+}
+
+export function securityHeaderRules({ build, ...options }: CspOptions & { build?: BuildStamp } = {}): HeaderRule[] {
+  return [
+    { source: "/:path*", headers: [...baseSecurityHeaders(options), ...buildHeaders(build)] },
     {
       source: "/s/:path*",
       headers: [
@@ -56,6 +66,7 @@ export function securityHeaderRules(options: CspOptions = {}): HeaderRule[] {
         { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
       ],
     },
+    { source: "/ocr/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     {
       source: "/api/:path*",
       headers: [

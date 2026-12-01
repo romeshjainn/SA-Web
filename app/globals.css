@@ -91,6 +91,10 @@
   --color-face-axis: var(--face-axis);
   --color-face-kotak: var(--face-kotak);
   --color-face-other: var(--face-other);
+  --color-face-moss: var(--face-moss);
+  --color-face-teal: var(--face-teal);
+  --color-face-plum: var(--face-plum);
+  --color-face-olive: var(--face-olive);
   --color-face-foreground: var(--face-foreground);
   --color-face-chip: var(--face-chip);
   --shadow-card: var(--card-shadow);
@@ -161,6 +165,10 @@
   --face-axis: oklch(0.31 0.08 2);
   --face-kotak: oklch(0.34 0.08 24);
   --face-other: oklch(0.27 0.015 260);
+  --face-moss: oklch(0.33 0.055 155);
+  --face-teal: oklch(0.33 0.055 198);
+  --face-plum: oklch(0.33 0.055 312);
+  --face-olive: oklch(0.33 0.055 100);
   --face-foreground: oklch(0.975 0.004 250);
   --face-chip: oklch(0.82 0.06 85);
 
@@ -236,6 +244,10 @@
   --face-axis: oklch(0.33 0.075 2);
   --face-kotak: oklch(0.35 0.075 24);
   --face-other: oklch(0.3 0.015 260);
+  --face-moss: oklch(0.35 0.05 155);
+  --face-teal: oklch(0.35 0.05 198);
+  --face-plum: oklch(0.35 0.05 312);
+  --face-olive: oklch(0.35 0.05 100);
   --face-foreground: oklch(0.975 0.004 250);
   --face-chip: oklch(0.8 0.055 85);
 

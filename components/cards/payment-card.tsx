@@ -1,9 +1,12 @@
+"use client";
+
 import { Nfc } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CardNetwork } from "@/lib/types";
-import { banks } from "@/lib/banks";
+import { bankFace } from "@/lib/banks";
 import { formatCardNumber, type CardFace } from "@/lib/cards";
 import { lastFour } from "@/lib/format";
+import { usePersonalDetails } from "@/lib/personal/context";
 import { CardNetworkMark } from "@/components/cards/card-network-mark";
 
 type PaymentCardProps = {
@@ -13,6 +16,7 @@ type PaymentCardProps = {
 } & React.ComponentProps<"div">;
 
 export function PaymentCard({ card, revealed = false, kind = "Debit", className, ...props }: PaymentCardProps) {
+  const { ownerName } = usePersonalDetails();
   const digits = card.number.replace(/\D/g, "");
   const number = revealed && digits ? formatCardNumber(digits) : `•••• •••• •••• ${lastFour(card.number) || "••••"}`;
 
@@ -20,7 +24,7 @@ export function PaymentCard({ card, revealed = false, kind = "Debit", className,
     <div
       className={cn(
         "@container relative isolate flex aspect-[1.586/1] w-full flex-col justify-between overflow-hidden rounded-2xl p-5 text-face-foreground shadow-card ring-1 ring-face-foreground/10 select-none ring-inset",
-        banks[card.bank].face,
+        bankFace(card.bank, card.bankName),
         className
       )}
       {...props}
@@ -39,10 +43,10 @@ export function PaymentCard({ card, revealed = false, kind = "Debit", className,
       </div>
 
       <div>
-        <span aria-hidden className="block h-7 w-10 rounded-md bg-face-chip ring-1 ring-face-foreground/10 ring-inset" />
+        <span aria-hidden className="block h-5 w-7 rounded-sm bg-face-chip ring-1 ring-face-foreground/10 ring-inset @[17rem]:h-7 @[17rem]:w-10 @[17rem]:rounded-md" />
         <p
           key={String(revealed)}
-          className="mt-3 font-mono text-base tracking-wider whitespace-nowrap tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150 @[20rem]:text-lg"
+          className="mt-2 font-mono text-base tracking-wider whitespace-nowrap tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150 @[17rem]:mt-3 @[20rem]:text-lg"
         >
           {number}
         </p>
@@ -52,7 +56,7 @@ export function PaymentCard({ card, revealed = false, kind = "Debit", className,
         <div className="flex min-w-0 gap-5">
           <div className="min-w-0">
             <p className="text-[0.625rem] text-face-foreground/65">Cardholder</p>
-            <p className="truncate text-xs font-medium tracking-wide uppercase">{card.holder || "Your name"}</p>
+            <p className="truncate text-xs font-medium tracking-wide uppercase">{card.holder || ownerName || "Your name"}</p>
           </div>
           <div className="shrink-0">
             <p className="text-[0.625rem] text-face-foreground/65">Valid thru</p>

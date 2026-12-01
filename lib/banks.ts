@@ -91,6 +91,28 @@ export function bankNameOf(bank: BankId, fallback?: string) {
   return bank === "other" && fallback ? fallback : banks[bank].name;
 }
 
+const OTHER_FACES = ["bg-face-moss", "bg-face-teal", "bg-face-plum", "bg-face-olive"];
+
+export function bankFace(bank: BankId, bankName = "") {
+  const key = bankName.trim().toLowerCase();
+  if (bank !== "other" || !key) return banks[bank].face;
+  let hash = 0;
+  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return OTHER_FACES[hash % OTHER_FACES.length];
+}
+
+export function bankInitials(bank: BankId, bankName = "") {
+  if (bank !== "other") return banks[bank].monogram;
+  const words = bankName.trim().split(/\s+/).filter(Boolean);
+  const distinct = words.filter((word) => !/^(the|of|and|bank)$/i.test(word));
+  return (
+    (distinct.length > 0 ? distinct : words)
+      .slice(0, 2)
+      .map((word) => Array.from(word)[0].toUpperCase())
+      .join("") || banks.other.monogram
+  );
+}
+
 export const BANK_TEXT_LIMITS = {
   bankName: 80,
   nickname: 40,
@@ -126,6 +148,7 @@ export type BankAccountErrors = Partial<Record<BankAccountDraftKey, string>>;
 export const BANK_DRAFT_ORDER: BankAccountDraftKey[] = [
   "bankName",
   "nickname",
+  "balance",
   "holder",
   "accountNumber",
   "ifsc",
@@ -138,7 +161,6 @@ export const BANK_DRAFT_ORDER: BankAccountDraftKey[] = [
   "upiId",
   "nominee",
   "openedOn",
-  "balance",
 ];
 
 export function ifscMismatch(bank: BankId, ifsc: string) {
@@ -151,9 +173,9 @@ export function validateBankAccountDraft(draft: BankAccountDraft, bank: BankId, 
   const checks: Record<BankAccountDraftKey, string | null> = {
     bankName: bank === "other" ? validateLength(draft.bankName, BANK_TEXT_LIMITS.bankName, { required: true, label: "the bank's name" }) : null,
     nickname: validateLength(draft.nickname, BANK_TEXT_LIMITS.nickname),
-    holder: validateLength(draft.holder, BANK_TEXT_LIMITS.holder, { required: true, label: "the name as per bank records" }),
-    accountNumber: validateAccountNumber(draft.accountNumber, { required: true }),
-    ifsc: validateIfsc(draft.ifsc, { required: true }),
+    holder: validateLength(draft.holder, BANK_TEXT_LIMITS.holder),
+    accountNumber: validateAccountNumber(draft.accountNumber),
+    ifsc: validateIfsc(draft.ifsc),
     jointHolder: validateLength(draft.jointHolder, BANK_TEXT_LIMITS.jointHolder),
     customerId: validateLength(draft.customerId, BANK_TEXT_LIMITS.customerId),
     branch: validateLength(draft.branch, BANK_TEXT_LIMITS.branch),

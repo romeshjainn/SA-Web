@@ -126,7 +126,7 @@ export function loadServiceWorker(fetchImpl: FetchHandler) {
     calls.push(keyOf(input));
     return fetchImpl(input, init);
   };
-  const context = vm.createContext({ self, caches, fetch: trackedFetch, Response, Headers, URL, Promise, Array, Set, console });
+  const context = vm.createContext({ self, caches, fetch: trackedFetch, Response, Headers, URL, Promise, Array, Set, console, crypto, setTimeout });
   vm.runInContext(readFileSync(SW_FILE, "utf8"), context, { filename: "sw.js" });
 
   function dispatch(type: string, extra: Record<string, unknown>) {
@@ -165,10 +165,10 @@ export function loadServiceWorker(fetchImpl: FetchHandler) {
     activate() {
       return dispatch("activate", {}).settled();
     },
-    message(data: unknown) {
+    message(data: unknown, source?: { id: string }) {
       const replies: unknown[] = [];
       const port = { postMessage: (message: unknown) => replies.push(message) };
-      const result = dispatch("message", { data, ports: [port] });
+      const result = dispatch("message", { data, ports: [port], source });
       return result.settled().then(() => replies);
     },
   };

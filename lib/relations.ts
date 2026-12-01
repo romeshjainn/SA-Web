@@ -15,7 +15,7 @@ import { navItemByHref } from "@/lib/nav";
 import { bankNameOf } from "@/lib/banks";
 import { debitCardFace } from "@/lib/cards";
 import { getDocumentType } from "@/lib/document-types";
-import { lastFour } from "@/lib/format";
+import { endingOf, lastFour } from "@/lib/format";
 import { hostOf } from "@/lib/credentials";
 
 export type { ItemRef, LinkableCollection } from "@/lib/types";
@@ -286,7 +286,7 @@ export function describeItem(state: LinkableState, collection: LinkableCollectio
       const account = item as BankAccount;
       const bank = bankNameOf(account.bank, account.bankName);
       return {
-        title: `${text(account.nickname) || bank} ·· ${lastFour(text(account.accountNumber))}`,
+        title: `${text(account.nickname) || bank}${endingOf(text(account.accountNumber))}`,
         subtitle: account.type ? `${account.type} account` : "Bank account",
       };
     }
@@ -300,7 +300,7 @@ export function describeItem(state: LinkableState, collection: LinkableCollectio
       const card = item as CreditCard;
       return {
         title: text(card.nickname) || bankNameOf(card.bank, card.bankName),
-        subtitle: `Credit card ·· ${lastFour(text(card.number))}`,
+        subtitle: `Credit card${endingOf(text(card.number))}`,
       };
     }
     case "credentials": {

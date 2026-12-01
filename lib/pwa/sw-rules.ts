@@ -28,7 +28,7 @@ export type SwResponseLike = {
 
 const NEVER_CACHE_PREFIXES = ["/api", "/s", "/login"];
 const OFFLINE_FALLBACK_PREFIXES = ["/login"];
-const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest"];
+const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest", "/ota/manifest.json"];
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 const STATIC_EXACT = ["/favicon.ico"];
 
@@ -61,6 +61,26 @@ function isRscRequest(url: URL, headers: SwHeaders): boolean {
     headers.get("next-router-prefetch") !== null ||
     headers.get("next-action") !== null
   );
+}
+
+export function isPageTransition(request: SwRequestLike, origin: string): boolean {
+  if (request.method !== "GET" || request.headers.get("rsc") !== "1") return false;
+  if (request.headers.get("next-router-prefetch") !== null || request.headers.get("next-router-segment-prefetch") !== null) return false;
+  if (request.headers.get("next-action") !== null) return false;
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return false;
+  }
+  if (url.origin !== origin || Array.from(url.searchParams.keys()).some((key) => key !== "_rsc")) return false;
+  return !isNeverCachedPath(url.pathname) && !url.pathname.startsWith("/_next/");
+}
+
+export function isPagePayload(response: SwResponseLike): boolean {
+  if (response.status !== 200 || response.type !== "basic" || response.redirected) return false;
+  if (carriesAuthNoStore(response.headers)) return false;
+  return (response.headers.get("content-type") || "").toLowerCase().startsWith("text/x-component");
 }
 
 export function classifyRequest(request: SwRequestLike, origin: string): SwStrategy {
@@ -120,6 +140,10 @@ export function shellCacheKey(requestUrl: string): string {
   return url.origin + url.pathname;
 }
 
+export function pagePayloadKey(requestUrl: string): string {
+  return shellCacheKey(requestUrl) + "?_rsc";
+}
+
 export function isWarmableUrl(candidate: unknown, origin: string): boolean {
   if (typeof candidate !== "string" || candidate.length === 0 || candidate.length > 512) return false;
   let url: URL;
@@ -134,7 +158,81 @@ export function isWarmableUrl(candidate: unknown, origin: string): boolean {
 }
 
 export function isObsoleteCache(name: string): boolean {
-  return name.startsWith(CACHE_PREFIX) && CURRENT_CACHES.indexOf(name) === -1;
+  return name.startsWith(CACHE_PREFIX) && !name.startsWith(OTA_CACHE_PREFIX) && CURRENT_CACHES.indexOf(name) === -1;
+}
+
+export const OTA_CACHE_PREFIX = CACHE_PREFIX + "ota-";
+export const OTA_STATE_CACHE = OTA_CACHE_PREFIX + "state";
+export const OTA_MANIFEST_PATH = "/ota/manifest.json";
+export const OTA_MAX_FAILED_BOOTS = 2;
+export const OTA_BLOCK_MS = 24 * 60 * 60 * 1000;
+const OTA_MAX_ASSETS = 1000;
+
+export type OtaBuild = { id: string; version: string; commit: string; builtAt: string };
+
+export type OtaManifest = OtaBuild & { channel: string; minNativeApi: number; assets: Record<string, string> };
+
+export type OtaState = {
+  channel: string;
+  nativeApi: number;
+  confirmed: OtaBuild | null;
+  staged: OtaBuild | null;
+  blocked: Record<string, number>;
+  attempt: { id: string; count: number } | null;
+};
+
+export type OtaStatus = "current" | "available" | "ready" | "installing" | "rolled-back" | "incompatible";
+
+export type OtaBoot = { serve: "network" | "confirmed"; state: OtaState };
+
+export function emptyOtaState(channel: string, nativeApi: number): OtaState {
+  return { channel, nativeApi, confirmed: null, staged: null, blocked: {}, attempt: null };
+}
+
+export function otaBundleCache(id: string): string {
+  return OTA_CACHE_PREFIX + "bundle-" + id;
+}
+
+export function parseOtaManifest(value: unknown): OtaManifest | null {
+  if (!value || typeof value !== "object") return null;
+  const data = value as Record<string, unknown>;
+  if (data.schema !== 1) return null;
+  const { id, version, commit, builtAt, channel, minNativeApi, assets } = data;
+  if (typeof id !== "string" || !/^[a-z0-9-]{3,64}$/.test(id)) return null;
+  if (typeof version !== "string" || typeof commit !== "string" || typeof channel !== "string") return null;
+  if (typeof builtAt !== "string" || !(Date.parse(builtAt) > 0)) return null;
+  if (typeof minNativeApi !== "number" || !Number.isInteger(minNativeApi) || minNativeApi < 1) return null;
+  if (!assets || typeof assets !== "object") return null;
+  const entries = Object.entries(assets);
+  if (entries.length === 0 || entries.length > OTA_MAX_ASSETS) return null;
+  for (const [path, hash] of entries) {
+    if (!/^\/_next\/static\/[\w./~-]+$/.test(path) || path.indexOf("..") !== -1) return null;
+    if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash)) return null;
+  }
+  return { id, version, commit, builtAt, channel, minNativeApi, assets: Object.fromEntries(entries) as Record<string, string> };
+}
+
+export function isOtaBlocked(state: OtaState, id: string, now: number): boolean {
+  const since = Object.hasOwn(state.blocked, id) ? state.blocked[id] : undefined;
+  return since !== undefined && now - since < OTA_BLOCK_MS;
+}
+
+export function decideOtaBoot(state: OtaState, id: string, minNativeApi: number, now: number): OtaBoot {
+  if (!state.confirmed || state.confirmed.id === id) return { serve: "network", state };
+  if (minNativeApi > state.nativeApi || isOtaBlocked(state, id, now)) return { serve: "confirmed", state };
+  const count = state.attempt && state.attempt.id === id ? state.attempt.count : 0;
+  if (count >= OTA_MAX_FAILED_BOOTS) {
+    return { serve: "confirmed", state: { ...state, attempt: null, staged: null, blocked: { [id]: now } } };
+  }
+  return { serve: "network", state: { ...state, attempt: { id, count: count + 1 } } };
+}
+
+export function otaStatus(state: OtaState, latest: OtaManifest, runningId: string, now: number): OtaStatus {
+  if (state.confirmed && state.confirmed.id === latest.id) return latest.id === runningId ? "current" : "ready";
+  if (latest.minNativeApi > state.nativeApi) return "incompatible";
+  if (isOtaBlocked(state, latest.id, now)) return "rolled-back";
+  if (latest.id === runningId) return "installing";
+  return state.staged && state.staged.id === latest.id ? "ready" : "available";
 }
 
 export function escapeHtml(value: string): string {

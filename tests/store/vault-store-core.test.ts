@@ -155,7 +155,7 @@ describe("vault store hydration", () => {
     expect(state.documents).toEqual([]);
     expect(state.contacts).toEqual([]);
     expect(state.preferences).toEqual({ maskByDefault: true });
-    expect(state.profile.name).toBe("");
+    expect(state.profile.name).toBe("Romesh Jain");
     expect(state.profile.vaultId).toBe(vaultIdFor(USER_ID));
   });
 
@@ -447,7 +447,7 @@ describe("vault store singletons, access and sharing", () => {
 
     const { state, account } = store.getSnapshot();
     expect(account.createdAt).toBe("2024-03-10T00:00:00.000Z");
-    expect(state.profile).toMatchObject({ name: "Asha Rao", vaultId: vaultIdFor(USER_ID), memberSince: "March 2024" });
+    expect(state.profile).toMatchObject({ name: "Asha Rao", vaultId: vaultIdFor(USER_ID), memberSince: "10-03-2024" });
     expect(state.preferences.maskByDefault).toBe(false);
     expect(engine.enqueued.map((c) => [c.id, c.collection])).toEqual([
       ["profile", "profile"],

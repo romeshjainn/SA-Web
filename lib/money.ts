@@ -1,35 +1,56 @@
 import type { LucideIcon } from "lucide-react";
-import { Banknote, ChartPie, Landmark, TrendingUp, Wallet } from "lucide-react";
-import type { BankAccount, Holding, HoldingKind } from "@/lib/types";
+import { Banknote, ChartPie, CreditCard as CreditCardIcon, Landmark, TrendingUp, Wallet } from "lucide-react";
+import type { BalanceChange, BankAccount, CreditCard, Holding, HoldingKind } from "@/lib/types";
 import type { VaultState } from "@/lib/vault-store";
+import { toPaise } from "@/lib/balances";
 import { bankNameOf } from "@/lib/banks";
+import { availableOf } from "@/lib/credit-cards";
 import { accountLabel } from "@/lib/selectors";
 
-export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings">;
+export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings" | "creditCards">;
+
+export type MoneySource =
+  | { type: "bank"; account: BankAccount }
+  | { type: "holding"; holding: Holding }
+  | { type: "card"; card: CreditCard };
 
 export type MoneyEntry = {
   id: string;
   title: string;
   subtitle: string;
   amount?: number;
-  source: { type: "bank"; account: BankAccount } | { type: "holding"; holding: Holding };
+  note?: { label: string; amount: number };
+  updatedOn?: string;
+  history: BalanceChange[];
+  source: MoneySource;
 };
 
-export type MoneyCategoryId = "bank" | "wallets" | "cash" | "investments";
+export type AddKind = HoldingKind | "bank" | "credit-card";
+
+export type MoneyCategoryId = "bank" | "wallets" | "cash" | "investments" | "cards";
 
 export type MoneyCategory = {
   id: MoneyCategoryId;
   label: string;
   icon: LucideIcon;
   tint: string;
-  kinds: HoldingKind[];
+  kinds: AddKind[];
   entries: MoneyEntry[];
   total: number;
 };
 
-type HoldingKindMeta = {
+export type MoneySummary = {
+  categories: MoneyCategory[];
+  total: number;
+  outstanding: number;
+  net: number;
+  updatedOn?: string;
+  count: number;
+  hasCards: boolean;
+};
+
+type AddKindMeta = {
   label: string;
-  plural: string;
   amountLabel: string;
   placeholder: string;
   icon: LucideIcon;
@@ -39,23 +60,16 @@ type HoldingKindMeta = {
 export const CASH_ID = "cash";
 export const HOLDING_NAME_MAX = 60;
 
-export const HOLDING_KINDS: HoldingKind[] = ["wallet", "cash", "mutual-fund", "stock"];
+export const ADD_KINDS: AddKind[] = ["bank", "wallet", "cash", "mutual-fund", "stock", "credit-card"];
 
-export const holdingKinds: Record<HoldingKind, HoldingKindMeta> = {
-  wallet: { label: "Wallet", plural: "Wallets", amountLabel: "Balance", placeholder: "Wallet name", icon: Wallet, tint: "text-cat-contact" },
-  cash: { label: "Cash", plural: "Cash", amountLabel: "Current amount", placeholder: "", icon: Banknote, tint: "text-cat-vehicle" },
-  "mutual-fund": {
-    label: "Mutual fund",
-    plural: "Mutual Funds",
-    amountLabel: "Current value",
-    placeholder: "Fund name",
-    icon: ChartPie,
-    tint: "text-cat-card",
-  },
-  stock: { label: "Stock", plural: "Stocks", amountLabel: "Current value", placeholder: "Company name", icon: TrendingUp, tint: "text-cat-identity" },
+export const addKinds: Record<AddKind, AddKindMeta> = {
+  bank: { label: "Bank account", amountLabel: "Current balance", placeholder: "Salary account", icon: Landmark, tint: "text-cat-bank" },
+  wallet: { label: "Wallet", amountLabel: "Current balance", placeholder: "Wallet name", icon: Wallet, tint: "text-cat-contact" },
+  cash: { label: "Cash", amountLabel: "Current amount", placeholder: "", icon: Banknote, tint: "text-cat-vehicle" },
+  "mutual-fund": { label: "Mutual fund", amountLabel: "Current value", placeholder: "Fund name", icon: ChartPie, tint: "text-cat-card" },
+  stock: { label: "Stock", amountLabel: "Current value", placeholder: "Company name", icon: TrendingUp, tint: "text-cat-identity" },
+  "credit-card": { label: "Credit card", amountLabel: "Current outstanding", placeholder: "Travel card", icon: CreditCardIcon, tint: "text-cat-card" },
 };
-
-const toPaise = (amount: number) => Math.round(amount * 100);
 
 export function sumMoney(amounts: (number | undefined)[]) {
   return amounts.reduce<number>((sum, amount) => sum + toPaise(amount ?? 0), 0) / 100;
@@ -69,48 +83,83 @@ export function holdingEntry(holding: Holding): MoneyEntry {
   return {
     id: holding.id,
     title: holding.name,
-    subtitle: holding.kind === "cash" ? "In hand" : holdingKinds[holding.kind].label,
+    subtitle: holding.kind === "cash" ? "In hand" : addKinds[holding.kind].label,
     amount: holding.amount,
+    note: holding.invested === undefined ? undefined : { label: "invested", amount: holding.invested },
+    updatedOn: holding.balanceUpdatedOn,
+    history: holding.balanceHistory ?? [],
     source: { type: "holding", holding },
   };
 }
 
-function bankEntry(account: BankAccount): MoneyEntry {
+export function bankEntry(account: BankAccount): MoneyEntry {
   return {
     id: account.id,
     title: accountLabel(account),
     subtitle: account.nickname ? bankNameOf(account.bank, account.bankName) : `${account.type} account`,
     amount: account.balance,
+    updatedOn: account.balanceUpdatedOn,
+    history: account.balanceHistory ?? [],
     source: { type: "bank", account },
   };
 }
 
-export function holdingEntries({ holdings }: Pick<MoneyState, "holdings">, kinds: HoldingKind[]) {
-  return kinds.flatMap((kind) => holdings.filter((holding) => holding.kind === kind)).map(holdingEntry);
+export function cardEntry(card: CreditCard): MoneyEntry {
+  return {
+    id: card.id,
+    title: card.nickname,
+    subtitle: bankNameOf(card.bank, card.bankName),
+    amount: card.outstanding,
+    note: card.creditLimit > 0 ? { label: "available", amount: availableOf(card) } : undefined,
+    updatedOn: card.balanceUpdatedOn,
+    history: card.balanceHistory ?? [],
+    source: { type: "card", card },
+  };
 }
 
-export function getMoneyCategories(state: MoneyState): MoneyCategory[] {
-  const category = (id: MoneyCategoryId, label: string, icon: LucideIcon, tint: string, kinds: HoldingKind[]): MoneyCategory => {
-    const entries = id === "bank" ? state.bankAccounts.map(bankEntry) : holdingEntries(state, kinds);
+export function newCashEntry(): MoneyEntry {
+  return { ...holdingEntry({ id: CASH_ID, kind: "cash", name: "Cash", amount: 0 }), amount: undefined };
+}
+
+export function getMoneySummary(state: MoneyState): MoneySummary {
+  const category = (id: MoneyCategoryId, label: string, kinds: AddKind[], entries: MoneyEntry[]): MoneyCategory => {
+    const { icon, tint } = addKinds[kinds[0]];
     return { id, label, icon, tint, kinds, entries, total: entriesTotal(entries) };
   };
+  const held = (...kinds: HoldingKind[]) =>
+    kinds.flatMap((kind) => state.holdings.filter((holding) => holding.kind === kind)).map(holdingEntry);
 
-  return [
-    category("bank", "Bank", Landmark, "text-cat-bank", []),
-    category("wallets", "Wallets", holdingKinds.wallet.icon, holdingKinds.wallet.tint, ["wallet"]),
-    category("cash", "Cash", holdingKinds.cash.icon, holdingKinds.cash.tint, ["cash"]),
-    category("investments", "Investments", TrendingUp, "text-cat-card", ["mutual-fund", "stock"]),
+  const assets = [
+    category("bank", "Bank accounts", ["bank"], state.bankAccounts.map(bankEntry)),
+    category("wallets", "Wallets", ["wallet"], held("wallet")),
+    category("cash", "Cash", ["cash"], held("cash")),
+    category("investments", "Investments", ["mutual-fund", "stock"], held("mutual-fund", "stock")),
   ];
-}
+  const cards = category("cards", "Credit card outstanding", ["credit-card"], state.creditCards.map(cardEntry));
+  const categories = [...assets, cards];
+  const entries = categories.flatMap((item) => item.entries);
+  const total = sumMoney(assets.map((item) => item.total));
 
-export function getTotalMoney(categories: MoneyCategory[]) {
-  return sumMoney(categories.map((category) => category.total));
+  return {
+    categories,
+    total,
+    outstanding: cards.total,
+    net: sumMoney([total, -cards.total]),
+    updatedOn: entries
+      .flatMap((entry) => entry.updatedOn ?? [])
+      .sort()
+      .at(-1),
+    count: entries.length,
+    hasCards: cards.entries.length > 0,
+  };
 }
 
 export function getMoveTargets(state: MoneyState): MoneyEntry[] {
-  const entries = getMoneyCategories(state).flatMap((category) => category.entries);
-  if (entries.some((entry) => entry.id === CASH_ID)) return entries;
-  return [...entries, holdingEntry({ id: CASH_ID, kind: "cash", name: "Cash", amount: 0 })];
+  const entries = getMoneySummary(state)
+    .categories.filter((category) => category.id !== "cards")
+    .flatMap((category) => category.entries);
+  const hasCash = state.holdings.some((holding) => holding.kind === "cash");
+  return hasCash ? entries : [...entries, newCashEntry()];
 }
 
 export function getMoveSources(state: MoneyState): MoneyEntry[] {

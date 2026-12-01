@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { daysUntil, formatDate, formatDateTime, formatRelative, newId, nowIso, todayIso } from "@/lib/format";
+import { daysUntil, formatDate, formatDateTime, formatShortDate, formatTime, formatRelative, newId, nowIso, todayIso } from "@/lib/format";
 import { generatePassword } from "@/components/passwords/password-generator";
 
 afterEach(() => vi.useRealTimers());
@@ -15,10 +15,13 @@ describe("format time helpers", () => {
 
   it("formats full ISO timestamps in local time and date-only values as dates", () => {
     const local = new Date(2026, 10, 28, 21, 5);
-    expect(formatDateTime(local.toISOString())).toBe("28 Nov, 9:05 pm");
-    expect(formatDateTime("2026-11-28T09:00:00")).toBe("28 Nov, 9:00 am");
-    expect(formatDate(local.toISOString())).toBe("28 Nov 2026");
-    expect(formatDate("2027-03-01")).toBe("1 Mar 2027");
+    expect(formatDateTime(local.toISOString())).toBe("28-11-2026, 9:05 pm");
+    expect(formatDateTime("2026-11-28T09:00:00")).toBe("28-11-2026, 9:00 am");
+    expect(formatDate(local.toISOString())).toBe("28-11-2026");
+    expect(formatDate("2027-03-01")).toBe("01-03-2027");
+    expect(formatDate("--03-01")).toBe("01-03");
+    expect(formatShortDate("2027-03-01")).toBe("01-03-2027");
+    expect(formatTime("00:05")).toBe("12:05 am");
   });
 
   it("creates crypto-random ids within the server id limit", () => {

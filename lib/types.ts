@@ -222,11 +222,18 @@ export type Share = {
   activity: ShareActivity[];
 };
 
+export type BalanceChange = { from: number; to: number; at: string };
+
+export type BalanceTracking = {
+  balanceUpdatedOn?: string;
+  balanceHistory?: BalanceChange[];
+};
+
 export type BankId = "hdfc" | "sbi" | "icici" | "axis" | "kotak" | "other";
 
 export type BankAccountType = "Savings" | "Salary" | "Current" | "NRE" | "NRO";
 
-export type BankAccount = {
+export type BankAccount = BalanceTracking & {
   id: string;
   bank: BankId;
   bankName: string;
@@ -245,7 +252,6 @@ export type BankAccount = {
   nominee?: string;
   openedOn?: string;
   balance?: number;
-  balanceUpdatedOn?: string;
   primary?: boolean;
   mobileId?: string;
   emailId?: string;
@@ -292,7 +298,15 @@ export type Credential = {
   links?: ItemRef[];
 };
 
-export type CreditCard = {
+export type CardStatement = {
+  id: string;
+  statementDate: string;
+  dueDate: string;
+  amount: number;
+  paidOn?: string;
+};
+
+export type CreditCard = BalanceTracking & {
   id: string;
   nickname: string;
   bank: BankId;
@@ -301,14 +315,16 @@ export type CreditCard = {
   number: string;
   expiry: string;
   cvv: string;
-  network: CardNetwork;
+  network?: CardNetwork;
   tier: string;
   contactless: boolean;
   creditLimit: number;
   outstanding: number;
+  availableCredit?: number;
   minimumDue: number;
-  statementDay: number;
-  dueDay: number;
+  statementDay?: number;
+  dueDay?: number;
+  statements?: CardStatement[];
   autopay: boolean;
   autopayAccountId?: string;
   rewards?: string;
@@ -320,11 +336,12 @@ export type CreditCard = {
 
 export type HoldingKind = "wallet" | "cash" | "mutual-fund" | "stock";
 
-export type Holding = {
+export type Holding = BalanceTracking & {
   id: string;
   kind: HoldingKind;
   name: string;
   amount: number;
+  invested?: number;
 };
 
 export type NoteType = "note" | "link";
@@ -349,6 +366,21 @@ export type NoteItem = {
   links?: ItemRef[];
 };
 
+export type Reminder = {
+  id: string;
+  title: string;
+  date: string;
+  birthday?: string;
+  time?: string;
+  note?: string;
+  files: DocumentFile[];
+  urls: string[];
+  notify: boolean;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ContactKind = "email" | "phone";
 
 export type Contact = {
@@ -362,6 +394,13 @@ export type Contact = {
   links?: ItemRef[];
 };
 
+export type CardReminderSettings = {
+  enabled: boolean;
+  days: number[];
+  hour: number;
+};
+
 export type Preferences = {
   maskByDefault: boolean;
+  cardReminders?: CardReminderSettings;
 };

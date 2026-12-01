@@ -17,7 +17,7 @@ export function UtilizationMeter({ value, label, className, ...props }: Utilizat
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(percent)}
-      aria-valuetext={`${Math.round(percent)}% used`}
+      aria-valuetext={`${Math.round(value)}% used`}
       className={cn("flex gap-0.5", className)}
       {...props}
     >

@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingsSectionMeta } from "@/lib/types";
-import { appVersion } from "@/lib/security/version";
 import { Button } from "@/components/ui/button";
+import { AppUpdate } from "@/components/settings/app-update";
 import { DataSettings } from "@/components/settings/data-settings";
 import { OfflineSettings } from "@/components/settings/offline-settings";
 import { ProfileDetails } from "@/components/settings/profile-details";
+import { ReminderSettings } from "@/components/settings/reminder-settings";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SecuritySettings } from "@/components/settings/security-settings";
 import { SettingsGroup } from "@/components/settings/settings-group";
@@ -24,11 +25,6 @@ const credits = [
   { name: "hash-wasm", role: "Argon2id" },
 ];
 
-function buildCommit() {
-  const sha = process.env.VERCEL_GIT_COMMIT_SHA;
-  return sha && /^[0-9a-f]{7,40}$/i.test(sha) ? sha.slice(0, 7) : null;
-}
-
 function renderContent(id: string) {
   switch (id) {
     case "profile":
@@ -37,6 +33,8 @@ function renderContent(id: string) {
       return <SecuritySettings />;
     case "vault":
       return <VaultPreferences />;
+    case "reminders":
+      return <ReminderSettings />;
     case "appearance":
       return (
         <SettingsGroup title="Theme" description="Choose a look, or follow your device setting.">
@@ -47,17 +45,11 @@ function renderContent(id: string) {
       return <DataSettings />;
     case "offline":
       return <OfflineSettings />;
-    case "about": {
-      const commit = buildCommit();
+    case "about":
       return (
         <>
+          <AppUpdate />
           <SettingsGroup title="Vault" description="Your personal digital vault, encrypted on your devices.">
-            <SettingRow label="Version">
-              <span className={mono}>{appVersion()}</span>
-            </SettingRow>
-            <SettingRow label="Build" description={commit ? undefined : "Not built from a tracked commit."}>
-              <span className={mono}>{commit ?? "Local build"}</span>
-            </SettingRow>
             <SettingRow label="Encryption" description="Argon2id key derivation, AES-256-GCM for every item and file.">
               <span className={mono}>v1</span>
             </SettingRow>
@@ -74,7 +66,6 @@ function renderContent(id: string) {
           </SettingsGroup>
         </>
       );
-    }
     default:
       return null;
   }

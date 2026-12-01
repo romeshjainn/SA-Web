@@ -174,9 +174,9 @@ describe("VehicleDocuments slots", () => {
     click(buttonByLabel(document.body, "Edit details of Policy 2026"));
     await waitUntil(() => document.getElementById("vehicle-document-form-expires") !== null);
     const date = document.getElementById("vehicle-document-form-expires") as HTMLInputElement;
-    expect(date.value).toBe(insuranceTill);
+    expect(date.value).toBe(insuranceTill.split("-").reverse().join("-"));
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(date, "2030-02-01");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(date, "01-02-2030");
       date.dispatchEvent(new Event("input", { bubbles: true }));
     });
     act(() => (document.getElementById("vehicle-document-form") as HTMLFormElement).requestSubmit());

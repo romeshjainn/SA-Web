@@ -16,6 +16,10 @@ export function keyringAad(userId: string, kind: "master" | "recovery"): string 
   return `${PREFIX}:${userId}:keyring:${kind}`;
 }
 
+export function smsStateAad(userId: string): string {
+  return `${PREFIX}:${userId}:sms-state`;
+}
+
 export function queryAad(userId: string, key: string): string {
   return `${PREFIX}:${userId}:query:${key}`;
 }
