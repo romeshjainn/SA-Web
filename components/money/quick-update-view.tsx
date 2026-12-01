@@ -33,7 +33,7 @@ export function QuickUpdateView() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-start gap-1">
         <Button variant="ghost" size="icon" className="-ml-2 size-11 shrink-0 md:size-9" asChild>
-          <Link href="/money" aria-label="Back to money">
+          <Link href="/money" replace aria-label="Back to money">
             <ArrowLeft aria-hidden />
           </Link>
         </Button>

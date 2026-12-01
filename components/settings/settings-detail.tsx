@@ -88,7 +88,7 @@ export function SettingsDetail({ section, className }: SettingsDetailProps) {
           size="icon"
           className="-mt-2 -ml-2.5 size-11 shrink-0 text-muted-foreground hover:text-foreground lg:hidden"
         >
-          <Link href="/settings" aria-label="Back to settings">
+          <Link href="/settings" replace aria-label="Back to settings">
             <ArrowLeft className="size-5" aria-hidden />
           </Link>
         </Button>

@@ -17,6 +17,7 @@ import {
   type DocumentSort,
 } from "@/lib/document-types";
 import { formatDateTime, plural } from "@/lib/format";
+import { useBackHandler } from "@/lib/native/back-navigation";
 import { byId, isShareLive } from "@/lib/selectors";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Accordion } from "@/components/ui/accordion";
@@ -167,6 +168,11 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     setSelecting(value);
     setPicked([]);
   }
+
+  useBackHandler(selecting, () => {
+    setSelectMode(false);
+    return "handled";
+  });
 
   function open(id: string) {
     if (selecting) {

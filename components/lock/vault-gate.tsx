@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBackHandler } from "@/lib/native/back-navigation";
 import { useVaultSession, VaultSessionProvider } from "@/lib/vault/session-provider";
 import { LockScreen } from "@/components/lock/lock-screen";
 import { LockShell } from "@/components/lock/lock-shell";
@@ -70,6 +71,14 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
     if (pending?.password) void complete(pending.password);
     setPending(null);
   }
+
+  const gated = session.status !== "unlocked" || pending !== null || holding;
+
+  useBackHandler(gated, () => {
+    if (session.status !== "locked" || waiting || mode !== "recovery") return "exit";
+    setMode("password");
+    return "handled";
+  });
 
   if (session.status === "unlocked" && !pending && !holding) {
     return <RecoveryKeyHoldContext value={holdKey}>{children}</RecoveryKeyHoldContext>;

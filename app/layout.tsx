@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AndroidBackHandler } from "@/components/layout/android-back-handler";
 import { ThemeColorSync } from "@/components/layout/theme-color-sync";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <ThemeColorSync />
+          <AndroidBackHandler />
           {children}
           <Toaster position="bottom-right" mobileOffset={{ bottom: "var(--toast-mobile-bottom, 16px)" }} />
         </ThemeProvider>
