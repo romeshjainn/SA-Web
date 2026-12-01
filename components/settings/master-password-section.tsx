@@ -24,11 +24,12 @@ export function MasterPasswordSection() {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const close = (open: boolean) => !open && setOverlay(null);
   const unlocked = session.status === "unlocked";
+  const canStayUnlocked = session.autoLockMinutes === 0 && !session.lockOnHide;
   const offlineKeys = session.keyringSource === "cache";
 
   return (
     <>
-      <SettingsGroup title="Master password" description="Unlocks your vault. It never leaves this device and Vault can't reset it.">
+      <SettingsGroup title="Master password" description="Signs you in and unlocks your vault. It never leaves this device and Vault can't reset it.">
         <div className="flex items-center gap-3 px-4 py-4 md:px-5">
           <span
             className={cn(
@@ -58,7 +59,7 @@ export function MasterPasswordSection() {
         </div>
         <SettingRow
           label="Change master password"
-          description="You'll need your current master password. Every device then locks and asks for the new one."
+          description="You'll need your current master password. This device then locks and every other one is signed out."
         >
           <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!unlocked} onClick={() => setOverlay("master")}>
             <KeyRound aria-hidden />
@@ -114,6 +115,21 @@ export function MasterPasswordSection() {
             </Select>
           </SettingRow>
         )}
+        <SettingRow
+          label="Stay unlocked on this device"
+          description={
+            canStayUnlocked
+              ? "Skips your master password after a reload or restart. Anyone using this browser can open your vault."
+              : "To use this, set inactivity to Never and turn off Lock when hidden."
+          }
+        >
+          <Switch
+            aria-label="Stay unlocked on this device"
+            checked={session.stayUnlocked}
+            disabled={!unlocked || !canStayUnlocked}
+            onCheckedChange={session.setStayUnlocked}
+          />
+        </SettingRow>
         <SettingRow label="Lock now" description="Clears decrypted data from memory in every open tab.">
           <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!unlocked} onClick={session.lock}>
             <LockKeyhole aria-hidden />

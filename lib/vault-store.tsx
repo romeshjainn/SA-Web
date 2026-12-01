@@ -6,6 +6,10 @@ import type { ItemRef, Preferences, Profile, Share } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { createSyncEngine, type SyncEngine } from "@/lib/sync/engine";
 import { getOfflineEnabled, subscribeOfflineEnabled } from "@/lib/sync/offline-flag";
+import { createEncryptedPersister } from "@/lib/query/persist";
+import { createQueryCache, type QueryCache } from "@/lib/query/query-cache";
+import { QueryCacheProvider } from "@/lib/query/use-query";
+import { recentKeyringLoad } from "@/lib/vault/keyring-signal";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 import { notifySessionEnded } from "@/lib/auth/session-signal";
 import { useVaultSession } from "@/lib/vault/session-provider";
@@ -68,7 +72,7 @@ export type VaultProviderDeps = {
   loadAccount?: (apply: (account: Omit<VaultAccount, "userId">) => void) => () => void;
 };
 
-type Mounted = { store: VaultStore; engine: StoreEngine };
+type Mounted = { store: VaultStore; engine: StoreEngine; queries: QueryCache };
 
 function createSlot() {
   let current: Mounted | null = null;
@@ -124,7 +128,14 @@ function useDefaultDeps(): VaultProviderDeps {
     return {
       userId,
       getVaultKey,
-      createEngine: () => createSyncEngine({ userId, supabase, offlineEnabled: getOfflineEnabled() }),
+      createEngine: () =>
+        createSyncEngine({
+          userId,
+          supabase,
+          offlineEnabled: getOfflineEnabled(),
+          persistMirror: true,
+          recentKeyring: (since) => recentKeyringLoad(userId, since),
+        }),
       createServices: (engine) => ({
         createShareLink: ({ documents, expiresAt, allowDownload, maxViews, password }) =>
           createShareLink({
@@ -213,10 +224,17 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
       services: deps.createServices(engine),
       onError: (message) => toast.error(message),
     });
+    const queries = createQueryCache({
+      persister: isSyncEngine(engine) ? createEncryptedPersister({ storage: engine, userId: deps.userId, vaultKey }) : null,
+    });
     const stopAccount = deps.loadAccount?.((account) => created.setAccount(account));
-    const stopLock = onLock?.(() => void created.dispose());
+    const stopLock = onLock?.(() => {
+      queries.dispose();
+      void created.dispose();
+    });
     const stopReset = isSyncEngine(engine)
       ? engine.onSecurityReset((reason) => {
+          void queries.clear();
           if (reason !== "session_revoked") return;
           created.endSession();
           notifySessionEnded("ended");
@@ -229,7 +247,7 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
           if (!enabled) void clearCachedKeyring(deps.userId).catch(() => undefined);
         })
       : undefined;
-    slot.set({ store: created, engine });
+    slot.set({ store: created, engine, queries });
     void created.hydrate();
     return () => {
       stopAccount?.();
@@ -237,6 +255,7 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
       stopOffline?.();
       stopReset?.();
       slot.set(null);
+      queries.dispose();
       void created.dispose();
     };
   }, [deps, onLock, slot]);
@@ -270,7 +289,9 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
 
   return (
     <VaultSnapshotContext value={internal}>
-      <VaultContext value={value}>{children}</VaultContext>
+      <VaultContext value={value}>
+        <QueryCacheProvider cache={mounted?.queries ?? null}>{children}</QueryCacheProvider>
+      </VaultContext>
     </VaultSnapshotContext>
   );
 }

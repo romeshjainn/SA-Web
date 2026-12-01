@@ -11,15 +11,17 @@ does not, and the trade-offs we made deliberately. The binding technical contrac
    profile and preferences.
 2. Attachment file contents and file names.
 3. The Vault Key (VK), Master Password, Recovery Key, per-file keys and share keys.
-4. Account credentials (Supabase Auth email + account password) and session cookies.
+4. Account credentials (Supabase Auth login verifier) and session cookies.
 5. Share links (token + fragment key) and share passwords.
 
 ## 2. Key hierarchy (summary)
 - **Master Password → Argon2id** (64 MiB, t=3, p=1, random salt) → non-extractable AES-GCM key `MK`.
 - **Recovery Key** (32 random bytes, shown once) → HKDF-SHA256 → `RK`.
 - A random **Vault Key** `VK` (AES-256-GCM) is wrapped by `MK` and by `RK`. Only the wrapped forms are
-  stored (`vault_keyring`). A correct master password is proven by a successful GCM unwrap; no
-  password verifier or hash is stored.
+  stored (`vault_keyring`). A correct master password is proven by a successful GCM unwrap. Supabase
+  Auth also stores a bcrypt hash of a login verifier, derived from the same password with Argon2id under
+  a separate salt and HKDF (`vault-login-v1`). Whoever steals that hash can test password guesses
+  against it, as they can against `vault_keyring`.
 - Each item is AES-GCM encrypted under `VK` with a fresh 96-bit IV and AAD binding it to
   `userId + collection + itemId`, so ciphertext cannot be swapped between users, collections or rows
   without detection.
@@ -29,9 +31,10 @@ does not, and the trade-offs we made deliberately. The binding technical contrac
 - Primitives: Argon2id via `hash-wasm`; AES-GCM, HKDF, SHA-256 and HMAC via WebCrypto only. No custom
   cryptography.
 
-Account authentication (Supabase Auth) and Vault unlock are separate. Logging in grants access to
-ciphertext rows through Row Level Security; it never decrypts anything. A compromised account
-password alone does not reveal Vault content.
+One password signs in and unlocks. Only the login verifier reaches the server; it grants access to
+ciphertext rows through Row Level Security and cannot decrypt anything. A stolen verifier alone does
+not reveal Vault content. An account created before this scheme sends its separate sign-in password once more, then
+is upgraded to a verifier of its master password. The initial password is sent as typed and is replaced at setup.
 
 ## 3. What is encrypted (server sees ciphertext only)
 - Every field of every item in every collection, including titles, numbers, notes, tags, expiry dates
@@ -104,8 +107,8 @@ These are required for sync, quotas, sharing and abuse prevention. Anyone with d
   master password or decrypted data. Zero-knowledge holds only against a server that stores data
   honestly-but-curiously, not against one that serves malicious code. Mitigations: protected main
   branch, 2FA on GitHub/Vercel/Supabase, lockfile + review of dependency updates, no third-party
-  scripts, a strict `script-src 'self'` origin allow list. The PWA service worker (when offline mode
-  is on) reduces but does not remove this exposure: it updates from the same origin.
+  scripts, a strict `script-src 'self'` origin allow list. The PWA service worker (static assets
+  always, page shells only when offline mode is on) reduces but does not remove this exposure: it updates from the same origin.
 - **XSS.** Any script running in the Vault origin while it is unlocked can read decrypted state and
   call WebCrypto with the in-memory key (non-extractable keys can still be *used*). Defences: React's
   escaping, no `dangerouslySetInnerHTML` on user content, CSP, no third-party scripts. See the CSP
@@ -115,7 +118,7 @@ These are required for sync, quotas, sharing and abuse prevention. Anyone with d
   the page. Use a trusted device and a minimal set of extensions.
 - **Browser memory.** While unlocked, decrypted data and key handles live in JS memory. JavaScript
   cannot reliably zero memory; strings may persist until garbage collection, and may reach swap or
-  crash dumps. Locking (manual, auto-lock timer, lock-on-hide) drops references, but cannot guarantee
+  crash dumps. With Stay unlocked on (§8), the keys are also saved to disk. Locking (manual, auto-lock timer, lock-on-hide) drops references, but cannot guarantee
   erasure. Close the tab on shared machines.
 - **Weak master password.** Argon2id slows guessing; it cannot rescue a guessable password.
 - **Lost master password *and* Recovery Key.** Data is unrecoverable by design.
@@ -215,13 +218,16 @@ gives the key. Revoking a session removes the first gate only. It does not chang
   others, or all including this one (`revoke_my_session`, `revoke_my_other_sessions`,
   `revoke_all_my_sessions`). Revoking deletes the `auth.sessions` row, so its refresh token stops
   working, clears trust on devices bound to it and records a security event.
-- Changing or resetting the account password revokes **every** session, including the current one. If
-  that revocation fails, the action reports it and offers a retry rather than claiming success.
+- Changing the master password also replaces the login verifier, and the database deletes **every** session
+  in that transaction. The changing device signs in again; if it can't, it is signed out. If the verifier
+  update fails, sign-in keeps the old password until the next sign-in and unlock bring them back in line.
 - Normal sign-out ends this device's session only.
 - A revoked session's access JWT is still cryptographically valid until it expires, so enforcement does
   not rely on the JWT: every authenticated RLS policy (tables and both storage buckets),
   `vault_upsert_item` and `record_security_event` require `vault_session_active()`, which looks the
-  JWT's `session_id` up in `auth.sessions`. The proxy uses `getUser()` (server round trip) and sends a
+  JWT's `session_id` up in `auth.sessions`. The proxy uses `getUser()` (server round trip) for
+  documents, APIs and server actions; page transitions only verify the token, so a revoked session can move between
+  empty page shells until its next check. It sends a
   revoked session to `/login?session=ended`; owner API routes also call `vault_session_active`.
 - Not covered by that check: signed storage URLs already issued (share downloads 60 s, uploads up to
   2 h) and share links themselves, which are served by the service role and stay valid until revoked
@@ -243,11 +249,26 @@ does not extend sessions, skip the master password, skip auto-lock or relax any 
 Removing a device from the list does not sign it out; revoke its session for that. A signed-out device
 row is final; signing in again registers a new row.
 
+**Stay unlocked.** Off by default, per browser, separate from trust, and available only with auto-lock set
+to Never and lock-on-hide off. The vault key is saved in IndexedDB as non-extractable `CryptoKey`s and
+restored on load without the master password, if the keyring is unchanged. Anyone with access to the
+browser profile can therefore open the vault; malware that reads the profile's files may recover the raw
+key. Locking, sign-out, session revocation, master password or recovery key changes, and turning the
+option off delete it. A device that stays offline cannot receive a revocation, and with offline mode on
+it can be opened without the master password until it reconnects.
+
 **Security events.** Sign-in, sign-out, account password change and reset, and session revocations are
 recorded by the server. Master password change, recovery use, recovery key regeneration, offline on/off,
 backup export/restore and device removal are recorded by the client through `record_security_event`
 (allow-listed kinds, 20 per 10 minutes). The client-recorded entries are best effort: a modified client
 or a failed request can omit them, so treat the timeline as an aid, not an audit log.
+
+**Device cache.** An encrypted copy of vault items, up to 64 MiB of opened files and encrypted request-cache
+entries stay in IndexedDB on every signed-in device, so reloads don't download the vault again. Item ids,
+collection names, sizes and timestamps in it are readable to someone with access to the browser profile;
+contents are not. The wrapped keyring is not stored with it unless offline mode (or staying unlocked, which
+stores usable keys) is on. It is deleted on sign-out and when revocation is detected while Vault is open. If a
+session ends while Vault is closed, the ciphertext remains until Vault next runs signed in or local data is cleared.
 
 **Offline risk model.** Offline mode keeps the keyring (ciphertext) and an encrypted mirror in IndexedDB
 so the vault can unlock without a network.
@@ -258,8 +279,8 @@ so the vault can unlock without a network.
 - When it reconnects, the first server check locks it and wipes the mirror and cached keyring. Edits
   queued while offline stay in the encrypted outbox and are pushed if the same account signs in again on
   that device.
-- Signing out on a device turns offline mode off there, deletes the mirror and cached keyring and
-  unregisters the service worker; unsent changes are kept in the outbox.
+- Signing out on a device turns offline mode off there, deletes the mirror, the cached keyring and
+  every service worker cache; unsent changes are kept in the outbox.
 
 ## 9. Key rotation
 - **Master password change**: re-wraps `VK` under a new `MK` with a fresh salt. No item is

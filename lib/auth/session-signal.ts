@@ -33,11 +33,11 @@ export function notifySessionEnded(reason: SessionEndReason = "ended", { broadca
   bc?.close();
 }
 
-export function subscribeSessionEnded(listener: (reason: SessionEndReason) => void): () => void {
+export function subscribeSessionEnded(listener: (reason: SessionEndReason, remote: boolean) => void): () => void {
   if (typeof window === "undefined") return () => undefined;
   const onLocal = (event: Event) => {
     const reason = (event as CustomEvent<unknown>).detail;
-    listener(REASONS.has(reason as SessionEndReason) ? (reason as SessionEndReason) : "ended");
+    listener(REASONS.has(reason as SessionEndReason) ? (reason as SessionEndReason) : "ended", false);
   };
   window.addEventListener(EVENT, onLocal);
   const bc = channel();
@@ -45,7 +45,7 @@ export function subscribeSessionEnded(listener: (reason: SessionEndReason) => vo
     bc.onmessage = (event: MessageEvent<unknown>) => {
       const data = event.data as { type?: unknown; reason?: unknown } | null;
       if (data?.type !== "session-ended") return;
-      listener(REASONS.has(data.reason as SessionEndReason) ? (data.reason as SessionEndReason) : "ended");
+      listener(REASONS.has(data.reason as SessionEndReason) ? (data.reason as SessionEndReason) : "ended", true);
     };
   }
   return () => {

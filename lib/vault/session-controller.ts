@@ -28,6 +28,8 @@ export type VaultSessionController = {
   unlockWithRecovery: VaultSessionCore["unlockWithRecovery"];
   changeMasterPassword: VaultSessionCore["changeMasterPassword"];
   regenerateRecoveryKey: VaultSessionCore["regenerateRecoveryKey"];
+  saveDeviceKey(): Promise<void>;
+  forgetDeviceKey(): Promise<void>;
   lock(reason?: LockReason): void;
 };
 
@@ -162,6 +164,12 @@ export function createVaultSessionController(options: {
     unlockWithRecovery: (recoveryKey, newPassword) => requireCore().unlockWithRecovery(recoveryKey, newPassword),
     changeMasterPassword: (current, next, changeOptions) => requireCore().changeMasterPassword(current, next, changeOptions),
     regenerateRecoveryKey: (password) => requireCore().regenerateRecoveryKey(password),
+    async saveDeviceKey() {
+      await core?.saveDeviceKey();
+    },
+    async forgetDeviceKey() {
+      await core?.forgetDeviceKey();
+    },
     lock(reason = "manual") {
       core?.lock(reason);
     },

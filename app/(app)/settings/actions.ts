@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getPublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/security/logger";
+import { LOGIN_KDF_KEY } from "@/lib/auth/owner";
 import { classifyPasswordError } from "@/lib/auth/messages";
 import { clearLocalSession, getLiveUser, recordSecurityEvent } from "@/lib/auth/server-session";
 import { createSupabaseAccountAdmin } from "./_lib/account-admin";
@@ -26,7 +27,11 @@ async function verifyPassword(email: string, password: string): Promise<Password
   });
   try {
     const { data, error } = await probe.auth.signInWithPassword({ email, password });
-    if (error) return classifyPasswordError(error);
+    if (error) {
+      const outcome = classifyPasswordError(error);
+      if (outcome !== "wrong") log.error("Password check failed", { code: error.code ?? "unknown", status: error.status ?? 0 });
+      return outcome === "misconfigured" ? "unavailable" : outcome;
+    }
     if (data.session) await probe.auth.signOut({ scope: "local" }).catch(() => undefined);
     return "ok";
   } catch {
@@ -40,7 +45,8 @@ async function deps(): Promise<AccountDeps> {
 
   return {
     async currentUser() {
-      const { live } = await getLiveUser(supabase);
+      const { check, live } = await getLiveUser(supabase);
+      if (check === "unavailable") throw new Error("Session could not be checked.");
       if (!live?.user.email) return null;
       return { id: live.user.id, email: live.user.email, sessionId: live.sessionId };
     },
@@ -49,12 +55,17 @@ async function deps(): Promise<AccountDeps> {
       admin ??= createSupabaseAccountAdmin(createAdminClient());
       return admin;
     },
-    async updatePassword(userId, password) {
-      const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password });
+    async updatePassword(userId, password, kdf) {
+      const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password, app_metadata: { [LOGIN_KDF_KEY]: kdf } });
       if (!error) return "ok";
       if (error.code === "weak_password" || error.status === 422) return "weak";
       log.warn("Account password update failed", { code: error.code ?? "unknown" });
       return "unavailable";
+    },
+    async signInAgain(email, password) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) log.warn("Sign-in after password update failed", { code: error.code ?? "unknown" });
+      return !error;
     },
     async recordEvent(kind, user) {
       await recordSecurityEvent({ userId: user.id, kind, sessionId: user.sessionId });

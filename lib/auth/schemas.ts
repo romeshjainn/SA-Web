@@ -1,40 +1,37 @@
 import { z } from "zod";
-
-export const PASSWORD_MIN_LENGTH = 12;
-export const PASSWORD_MAX_BYTES = 72;
-export const PASSWORD_HINT = `At least ${PASSWORD_MIN_LENGTH} characters, with upper and lowercase letters and a number.`;
-
-const encoder = new TextEncoder();
+import { assertKdfParams } from "@/lib/crypto/kdf";
+import type { KdfParams } from "@/lib/crypto/types";
+import { LOGIN_VERIFIER_RE } from "@/lib/auth/login-verifier";
 
 export const currentPassword = z
   .string({ error: "Enter your password." })
   .min(1, { error: "Enter your password." })
   .max(1024, { error: "That password is incorrect." });
 
-export const newPassword = z
+export const loginVerifier = z
   .string({ error: "Choose a password." })
-  .min(PASSWORD_MIN_LENGTH, { error: `Use at least ${PASSWORD_MIN_LENGTH} characters.` })
-  .refine((value) => encoder.encode(value).length <= PASSWORD_MAX_BYTES, {
-    error: `Use at most ${PASSWORD_MAX_BYTES} characters.`,
-  })
-  .refine((value) => /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value), {
-    error: "Use upper- and lowercase letters and at least one number.",
+  .regex(LOGIN_VERIFIER_RE, { error: "Reload the page and try again." });
+
+export const loginKdf = z
+  .string({ error: "Reload the page and try again." })
+  .max(512, { error: "Reload the page and try again." })
+  .transform((value, ctx): KdfParams => {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      assertKdfParams(parsed);
+      const { alg, v, memoryKiB, iterations, parallelism, salt } = parsed;
+      return { alg, v, memoryKiB, iterations, parallelism, salt };
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Reload the page and try again." });
+      return z.NEVER;
+    }
   });
 
 const next = z.string().max(2048).optional().catch(undefined);
 
 export const loginSchema = z.object({ password: currentPassword, next });
 
-export const setupPasswordSchema = z
-  .object({ initialPassword: currentPassword, password: newPassword, confirmPassword: z.string({ error: "Confirm your password." }), next })
-  .refine((data) => data.password === data.confirmPassword, {
-    error: "Passwords don't match.",
-    path: ["confirmPassword"],
-  })
-  .refine((data) => data.password !== data.initialPassword, {
-    error: "Choose a password that's different from the initial one.",
-    path: ["password"],
-  });
+export const setupPasswordSchema = z.object({ initialPassword: currentPassword, password: loginVerifier, loginKdf, next });
 
 export function formDataToObject(formData: FormData, keys: readonly string[]) {
   const result: Record<string, string | undefined> = {};

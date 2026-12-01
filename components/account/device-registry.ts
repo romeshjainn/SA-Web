@@ -112,8 +112,8 @@ export async function setDeviceOfflineFlag(supabase: DevicesClient, id: string, 
 }
 
 export async function setDeviceTrusted(supabase: DevicesClient, id: string, trusted: boolean): Promise<void> {
-  const { error } = await supabase.from("devices").update({ trusted }).eq("id", id);
-  if (error) throw new DevicesError();
+  const { data, error } = await supabase.from("devices").update({ trusted }).eq("id", id).select("trusted");
+  if (error || data?.[0]?.trusted !== trusted) throw new DevicesError();
 }
 
 export async function removeDevice(supabase: DevicesClient, id: string): Promise<void> {

@@ -15,7 +15,7 @@ import {
 
 type SetupMasterPasswordProps = {
   onStart: () => void;
-  onCreated: (recoveryKey: string) => void;
+  onCreated: (recoveryKey: string, password: string) => void;
   onFailed: () => void;
 };
 
@@ -43,7 +43,7 @@ export function SetupMasterPassword({ onStart, onCreated, onFailed }: SetupMaste
     try {
       const { recoveryKey } = await setup(values.password);
       setValues({ password: "", confirm: "" });
-      onCreated(recoveryKey);
+      onCreated(recoveryKey, values.password);
     } catch (error) {
       onFailed();
       setMessage(vaultSessionMessage(error));
@@ -68,8 +68,7 @@ export function SetupMasterPassword({ onStart, onCreated, onFailed }: SetupMaste
           onChange={update}
         />
         <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
-          Use a different password from the one you sign in with. Next, you&apos;ll save a recovery key in case you
-          forget it.
+          It&apos;s also the password you sign in with. Next, you&apos;ll save a recovery key in case you forget it.
         </p>
         <SubmitButton pending={pending} pendingLabel="Securing your vault…">
           Create vault

@@ -3,12 +3,8 @@
 import { useFormStatus } from "react-dom";
 import { Loader2, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { signOut } from "@/app/(auth)/actions";
-import { markSigningOut } from "@/lib/auth/session-signal";
-import { createClient } from "@/lib/supabase/client";
-import { clearLocalDataOnSignOut } from "@/lib/sync/sign-out-cleanup";
 import type { SyncEngine } from "@/lib/sync/engine";
-import { useVaultSession } from "@/lib/vault/session-provider";
+import { useSignOut } from "@/components/auth/use-sign-out";
 import { Button } from "@/components/ui/button";
 
 function SignOutSubmit({ className }: { className?: string }) {
@@ -22,22 +18,10 @@ function SignOutSubmit({ className }: { className?: string }) {
 }
 
 export function SignOutButton({ className, engine = null }: { className?: string; engine?: Pick<SyncEngine, "stop"> | null }) {
-  const { userId, lockAndWipe } = useVaultSession();
-
-  async function signOutAndClear() {
-    markSigningOut();
-    try {
-      if (userId) await clearLocalDataOnSignOut({ userId, supabase: createClient(), engine }).catch(() => undefined);
-      await lockAndWipe().catch(() => undefined);
-      await signOut();
-    } catch (error) {
-      markSigningOut(false);
-      throw error;
-    }
-  }
+  const signOut = useSignOut(engine);
 
   return (
-    <form action={signOutAndClear}>
+    <form action={signOut}>
       <SignOutSubmit className={className} />
     </form>
   );

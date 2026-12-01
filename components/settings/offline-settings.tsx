@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { plural } from "@/lib/format";
 import { allNavItems } from "@/lib/nav";
 import { disableOfflineShell, isServiceWorkerSupported, registerServiceWorker, warmAppShell } from "@/lib/pwa/register";
+import { useInstallState } from "@/lib/pwa/install";
 import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { createClient } from "@/lib/supabase/client";
 import { isSessionEndedCode, syncErrorMessage } from "@/lib/sync/errors";
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { deviceIdFor, setDeviceOfflineFlag } from "@/components/account/device-registry";
+import { InstallAppButton } from "@/components/offline/install-app-button";
 import { OfflineFilesRow } from "@/components/offline/offline-files-row";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
@@ -37,6 +39,7 @@ export function OfflineSettings() {
   const engine = useSyncEngine();
   const status = useSyncStatus();
   const online = useOnlineStatus();
+  const installState = useInstallState();
   const enabled = useSyncExternalStore(subscribeOfflineEnabled, getOfflineEnabled, () => false);
   const [estimate, setEstimate] = useState<StorageEstimateResult | null | undefined>(undefined);
   const [busy, setBusy] = useState<Busy>(null);
@@ -82,7 +85,7 @@ export function OfflineSettings() {
         else setOfflineEnabled(false);
         if (userId) await clearCachedKeyring(userId).catch(() => undefined);
         await disableOfflineShell();
-        toast.success("Offline access off", { description: "The offline copy on this device was removed. Pending changes are kept until they sync." });
+        toast.success("Offline access off", { description: "Offline keys and downloaded files were removed. An encrypted cache stays on this device until you sign out." });
       }
       await updateDeviceFlag(next);
       if (online) void recordSecurityEvent(createClient(), next ? "offline_enabled" : "offline_disabled");
@@ -158,6 +161,27 @@ export function OfflineSettings() {
 
   return (
     <>
+      <SettingsGroup title="App">
+        <SettingRow
+          label="Install Vault"
+          description={
+            installState === "installed"
+              ? "Vault is installed on this device."
+              : installState === "available"
+                ? "Add Vault to your home screen and open it like any other app."
+                : "Open your browser's menu and choose Install app or Add to Home screen."
+          }
+        >
+          {installState === "installed" ? (
+            <Badge variant="outline" className={TONES.ready}>
+              Installed
+            </Badge>
+          ) : (
+            <InstallAppButton className="md:h-8" />
+          )}
+        </SettingRow>
+      </SettingsGroup>
+
       <SettingsGroup title="Offline access" description="Applies only to this browser.">
         <div className="flex items-center gap-3 px-4 py-4 md:px-5">
           <span
@@ -178,7 +202,7 @@ export function OfflineSettings() {
         </div>
         <SettingRow
           label="Use Vault offline"
-          description="Keep an encrypted copy of your vault and keys on this device. Nothing is stored unencrypted."
+          description="Keep your encrypted vault and keys on this device so it opens without a connection. Nothing is stored unencrypted."
         >
           <Switch
             aria-label="Use Vault offline"

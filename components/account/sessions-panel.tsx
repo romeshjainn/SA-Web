@@ -5,6 +5,8 @@ import { Loader2, LogOut, MonitorSmartphone, RotateCw, ShieldOff } from "lucide-
 import { toast } from "sonner";
 import type { SyncEngine } from "@/lib/sync/engine";
 import { createClient } from "@/lib/supabase/client";
+import { QUERY_KEYS } from "@/lib/query/keys";
+import { useQueryCache } from "@/lib/query/use-query";
 import type { SessionView } from "@/lib/auth/sessions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +14,7 @@ import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { endClientSession } from "@/components/auth/end-client-session";
 import { revokeAllSessions, revokeOtherSessions, revokeSession, SessionsError } from "@/components/account/sessions-api";
 import { SessionRow } from "@/components/account/session-row";
-import type { SecurityOverview } from "@/components/account/use-security-overview";
+import type { SecurityOverview, SecurityOverviewData } from "@/components/account/use-security-overview";
 
 type Busy = { type: "one"; id: string } | { type: "others" } | { type: "all" } | null;
 type Confirm = { type: "one"; session: SessionView } | { type: "others" } | { type: "all" } | null;
@@ -44,12 +46,13 @@ function confirmCopy(confirm: Exclude<Confirm, null>, otherCount: number) {
   }
   return {
     title: "Sign out everywhere?",
-    description: "Every session is signed out right away, including this one. You'll need your account password to sign in again.",
+    description: "Every session is signed out right away, including this one. You'll need your master password to sign in again.",
     label: "Sign out everywhere",
   };
 }
 
 export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId, engine, lock }: SessionsPanelProps) {
+  const cache = useQueryCache();
   const [busy, setBusy] = useState<Busy>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [lastConfirm, setLastConfirm] = useState<Exclude<Confirm, null>>({ type: "all" });
@@ -73,13 +76,19 @@ export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId
     toast.error(title, { description: "Check your connection and try again.", action: { label: "Try again", onClick: retry } });
   }
 
+  function dropSessions(keep: (session: SecurityOverviewData["rows"][number]) => boolean) {
+    cache.setData<SecurityOverviewData>(QUERY_KEYS.securityOverview, (current) => ({ ...current, rows: current.rows.filter(keep) }));
+    cache.invalidate(QUERY_KEYS.devices);
+    onRefresh();
+  }
+
   async function revokeOne(session: SessionView) {
     setBusy({ type: "one", id: session.id });
     try {
       const revoked = await revokeSession(createClient(), session.id);
       if (revoked) toast.success(`Signed out ${session.device}`, { description: "That session can't be used again." });
       else toast.info("That session had already ended");
-      onRefresh();
+      dropSessions((row) => row.id !== session.id);
     } catch (error) {
       handleFailure(error, `Couldn't sign out ${session.device}`, () => void revokeOne(session));
     } finally {
@@ -94,7 +103,7 @@ export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId
       toast.success(count === 1 ? "Signed out 1 other session" : `Signed out ${count} other sessions`, {
         description: "This device stays signed in.",
       });
-      onRefresh();
+      dropSessions((row) => row.is_current);
     } catch (error) {
       handleFailure(error, "Couldn't sign out other devices", () => void revokeOthers());
     } finally {
@@ -214,7 +223,7 @@ export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId
       {overview.status === "ready" && (
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3.5 md:px-5">
           <p className="min-w-0 flex-1 basis-48 text-xs/5 text-muted-foreground">
-            Signed-out sessions stop working immediately. Their Vault locks and they need your account password again.
+            Signed-out sessions stop working immediately. Their Vault locks and they need your master password again.
           </p>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Button

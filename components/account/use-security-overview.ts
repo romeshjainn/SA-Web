@@ -1,9 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toSessionViews, type SecurityEventRow, type SessionView } from "@/lib/auth/sessions";
+import type { MySession } from "@/lib/supabase/database.types";
+import { QUERY_KEYS, STALE_MS } from "@/lib/query/keys";
+import { useQuery, useQueryCache } from "@/lib/query/use-query";
 import { listSecurityEvents, listSessions, SessionsError } from "@/components/account/sessions-api";
+
+export type SecurityOverviewData = { rows: MySession[]; events: SecurityEventRow[]; eventsFailed: boolean };
 
 export type SecurityOverview =
   | { status: "loading" }
@@ -11,41 +16,46 @@ export type SecurityOverview =
   | { status: "ended" }
   | { status: "ready"; sessions: SessionView[]; events: SecurityEventRow[]; eventsFailed: boolean; refreshedAt: number };
 
+const isRevoked = (error: unknown) => error instanceof SessionsError && error.code === "revoked";
+
 export function useSecurityOverview() {
-  const [state, setState] = useState<SecurityOverview>({ status: "loading" });
-  const [refreshing, setRefreshing] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const cache = useQueryCache();
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async (): Promise<SecurityOverviewData> => {
     const client = createClient();
-    Promise.all([listSessions(client), listSecurityEvents(client).then((events) => ({ events, failed: false }), (error: unknown) => {
-      if (error instanceof SessionsError && error.code === "revoked") throw error;
-      return { events: [] as SecurityEventRow[], failed: true };
-    })])
-      .then(([rows, { events, failed }]) => {
-        if (!active) return;
-        setState({ status: "ready", sessions: toSessionViews(rows, events), events, eventsFailed: failed, refreshedAt: Date.now() });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setState(error instanceof SessionsError && error.code === "revoked" ? { status: "ended" } : { status: "error" });
-      })
-      .finally(() => active && setRefreshing(false));
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
+    const [rows, events] = await Promise.all([
+      listSessions(client),
+      listSecurityEvents(client).catch((error: unknown) => {
+        if (isRevoked(error)) throw error;
+        return null;
+      }),
+    ]);
+    if (events) return { rows, events, eventsFailed: false };
+    const held = cache.getSnapshot<SecurityOverviewData>(QUERY_KEYS.securityOverview).data;
+    return { rows, events: held?.events ?? [], eventsFailed: !held || held.eventsFailed };
+  }, [cache]);
 
-  const refresh = useCallback(() => {
-    setRefreshing(true);
-    setAttempt((value) => value + 1);
-  }, []);
+  const { data, updatedAt, error, fetching, refresh } = useQuery({
+    key: QUERY_KEYS.securityOverview,
+    load,
+    staleMs: STALE_MS.securityOverview,
+  });
 
-  const retry = useCallback(() => {
-    setState({ status: "loading" });
-    setAttempt((value) => value + 1);
-  }, []);
+  const state = useMemo<SecurityOverview>(() => {
+    if (isRevoked(error)) return { status: "ended" };
+    if (data) {
+      return {
+        status: "ready",
+        sessions: toSessionViews(data.rows, data.events),
+        events: data.events,
+        eventsFailed: data.eventsFailed,
+        refreshedAt: updatedAt,
+      };
+    }
+    return { status: error && !fetching ? "error" : "loading" };
+  }, [data, updatedAt, error, fetching]);
 
-  return { state, refresh, retry, refreshing };
+  const request = useCallback(() => void refresh(), [refresh]);
+
+  return { state, refresh: request, retry: request, refreshing: fetching && data !== undefined };
 }

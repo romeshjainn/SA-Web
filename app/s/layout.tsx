@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function SharedLinkLayout({ children }: LayoutProps<"/s">) {
   return (
-    <div className="flex min-h-dvh flex-1 flex-col items-center px-4 py-8 md:py-12">
+    <div className="flex min-h-dvh flex-1 flex-col items-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] md:py-12">
       <div className="flex w-full max-w-2xl flex-1 flex-col">
         <header className="mb-6 flex min-h-11 items-center gap-2.5 md:mb-8">
           <BrandMark />

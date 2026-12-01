@@ -11,7 +11,7 @@ const CONTENT: Record<LockNoticeKind, { title: string; description: string; tone
   password_changed_elsewhere: {
     title: "Your Master Password was changed on another device",
     description:
-      "Unlock with the new master password. If this wasn't you, sign in again, change your account password and sign out other sessions.",
+      "Unlock with the new master password. If this wasn't you, change your master password and sign out other sessions.",
     tone: "warning",
   },
   keys_changed_elsewhere: {

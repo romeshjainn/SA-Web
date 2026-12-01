@@ -11,6 +11,7 @@ import {
 } from "@/lib/crypto/keys";
 import type { Envelope, KdfParams } from "@/lib/crypto/types";
 import type { AttemptLimiter } from "./backoff";
+import type { DeviceKey, DeviceKeyStore } from "./device-key-store";
 import { VaultSessionError, isVaultSessionError } from "./errors";
 import { parseKeyringRecord, type KeyringPatch, type KeyringRecord, type KeyringRepo } from "./keyring";
 import type { KeyringCache } from "./keyring-cache";
@@ -59,6 +60,8 @@ export type VaultSessionCore = {
   unlockWithRecovery(recoveryKey: string, newPassword: string): Promise<{ recoveryKey: string }>;
   changeMasterPassword(current: string, next: string, options?: ChangeMasterPasswordOptions): Promise<void>;
   regenerateRecoveryKey(password: string): Promise<{ recoveryKey: string }>;
+  saveDeviceKey(): Promise<void>;
+  forgetDeviceKey(): Promise<void>;
   lock(reason?: LockReason): void;
   lockAndWipe(options?: { fromPeer?: boolean }): Promise<void>;
   handlePeerLock(reason: LockReason | null): void;
@@ -70,6 +73,9 @@ export type VaultSessionCoreOptions = {
   repo: KeyringRepo;
   limiter: AttemptLimiter;
   cache?: KeyringCache | null;
+  deviceKeys?: DeviceKeyStore | null;
+  isStayUnlocked?: () => boolean;
+  canRestoreDeviceKey?: () => boolean;
   isOfflineEnabled?: () => boolean;
   isOffline?: () => boolean;
   kdfParams?: () => KdfParams;
@@ -106,6 +112,9 @@ function matchesPatch(record: KeyringRecord, patch: KeyringPatch) {
 export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultSessionCore {
   const { userId, repo, limiter } = options;
   const cache = options.cache ?? null;
+  const deviceKeys = options.deviceKeys ?? null;
+  const isStayUnlocked = options.isStayUnlocked ?? (() => false);
+  const canRestoreDeviceKey = options.canRestoreDeviceKey ?? (() => true);
   const isOfflineEnabled = options.isOfflineEnabled ?? (() => false);
   const isOffline = options.isOffline ?? defaultIsOffline;
   const kdfParams = options.kdfParams ?? defaultKdfParams;
@@ -182,6 +191,10 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     } catch {
       return null;
     }
+  }
+
+  function assertSecureContext() {
+    if (!globalThis.crypto?.subtle) throw new VaultSessionError("insecure_context");
   }
 
   function assertPassword(password: string) {
@@ -335,15 +348,56 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     return keyring ?? next;
   }
 
+  async function saveDeviceKey() {
+    if (!deviceKeys || !material || !keyring || !isStayUnlocked()) return;
+    try {
+      await deviceKeys.put(userId, { keyring, material });
+    } catch {}
+  }
+
+  async function forgetDeviceKey() {
+    try {
+      await deviceKeys?.delete(userId);
+    } catch {}
+  }
+
+  async function restore(record: KeyringRecord, token: number): Promise<boolean> {
+    if (!deviceKeys) return false;
+    if (!isStayUnlocked()) {
+      void forgetDeviceKey();
+      return false;
+    }
+    if (!canRestoreDeviceKey()) return false;
+    const startEpoch = epoch;
+    let saved: DeviceKey | null;
+    try {
+      saved = await deviceKeys.get(userId);
+    } catch {
+      return false;
+    }
+    if (!saved || stale(token) || startEpoch !== epoch || !isStayUnlocked()) return false;
+    const change = keyringChange(saved.keyring, record);
+    if (change) {
+      void forgetDeviceKey();
+      setState({ lockNotice: noticeFor(change) });
+      return false;
+    }
+    material = saved.material;
+    setState({ status: "unlocked", loadError: null, lockNotice: null });
+    return true;
+  }
+
   async function open(extractableVaultKey: CryptoKey, startEpoch: number) {
     const next = await splitVaultKey(extractableVaultKey);
     if (disposed || startEpoch !== epoch) return;
     material = next;
+    void saveDeviceKey();
     setState({ status: "unlocked", loadError: null, lockNotice: null });
   }
 
   function lock(reason: LockReason = "manual") {
     epoch++;
+    if (reason !== "disposed") void forgetDeviceKey();
     const wasUnlocked = material !== null || state.status === "unlocked";
     material = null;
     if (!wasUnlocked) return;
@@ -369,6 +423,8 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       if (record) {
         await adopt(record);
         if (stale(token)) return;
+        if (await restore(record, token)) return;
+        if (stale(token)) return;
         setState({ status: "locked" });
         return;
       }
@@ -380,6 +436,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       if (stale(token)) return;
       keyring = null;
       keyringRevision++;
+      void forgetDeviceKey();
       setState({ status: "needs-setup", keyringSource: "server", hasRecoveryKey: false });
       await syncCache(null);
     } catch (error) {
@@ -392,6 +449,8 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       if (stale(token)) return;
       if (cached) {
         setKeyring(cached, "cache");
+        if (await restore(cached, token)) return;
+        if (stale(token)) return;
         setState({ status: "locked" });
         return;
       }
@@ -459,6 +518,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     },
 
     async setup(password) {
+      assertSecureContext();
       if (state.status !== "needs-setup") throw new VaultSessionError(state.status === "loading" ? "not_ready" : "already_setup");
       if (isOffline()) throw new VaultSessionError("offline");
       assertPassword(password);
@@ -482,6 +542,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     },
 
     async unlock(password) {
+      assertSecureContext();
       if (state.status === "unlocked") return;
       const held = requireKeyring();
       if (typeof password !== "string" || password.length === 0) throw new VaultSessionError("wrong_password");
@@ -494,6 +555,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     },
 
     async unlockWithRecovery(recoveryKey, newPassword) {
+      assertSecureContext();
       const held = requireKeyring();
       assertPassword(newPassword);
       if (state.keyringSource === "cache" && isOffline()) throw new VaultSessionError("offline");
@@ -562,10 +624,13 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       const recovery = await wrapUnderNewRecovery(vaultKey);
       requireUnlocked();
       await persist({ wrappedKeyRecovery: recovery.wrapped });
+      await forgetDeviceKey();
       logEvent("recovery_key_regenerated");
       return { recoveryKey: recovery.display };
     },
 
+    saveDeviceKey,
+    forgetDeviceKey,
     lock,
 
     lockAndWipe(wipeOptions) {

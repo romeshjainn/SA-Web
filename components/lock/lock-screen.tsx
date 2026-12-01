@@ -14,10 +14,14 @@ import { LockNotice } from "@/components/lock/lock-notice";
 import { useRetryCountdown } from "@/components/lock/use-retry-countdown";
 
 type LockScreenProps = {
+  mismatch?: boolean;
+  onStart?: () => Promise<void>;
+  onUnlocked?: (password: string) => Promise<void>;
+  onFailed?: () => void;
   onForgot: () => void;
 };
 
-export function LockScreen({ onForgot }: LockScreenProps) {
+export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, onForgot }: LockScreenProps) {
   const { unlock, unlockRetryAt, keyringSource, lockNotice } = useVaultSession();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +41,11 @@ export function LockScreen({ onForgot }: LockScreenProps) {
     setPending(true);
     setError(null);
     try {
+      await onStart?.();
       await unlock(password);
+      await onUnlocked?.(password);
     } catch (caught) {
+      onFailed?.();
       setPassword("");
       setError(vaultSessionMessage(caught));
       inputRef.current?.focus();
@@ -60,6 +67,12 @@ export function LockScreen({ onForgot }: LockScreenProps) {
               ? "Enter your new master password to continue."
               : "Enter your master password to continue."}
           </p>
+          {mismatch && (
+            <p role="status" className="mt-4 w-full rounded-lg border bg-subtle px-3 py-2.5 text-left text-xs/5 text-pretty text-muted-foreground">
+              The password you signed in with doesn&apos;t open your vault. Enter your master password once. It then becomes the only
+              password you need.
+            </p>
+          )}
           {lockNotice && <LockNotice notice={lockNotice} className="mt-4 w-full" />}
           {keyringSource === "cache" && (
             <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border bg-subtle px-2 py-1 text-xs text-muted-foreground">
@@ -81,7 +94,7 @@ export function LockScreen({ onForgot }: LockScreenProps) {
               autoFocus
               required
               value={password}
-              disabled={pending}
+              readOnly={pending}
               onChange={(event) => {
                 setPassword(event.target.value);
                 if (error) setError(null);

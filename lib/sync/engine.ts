@@ -8,6 +8,7 @@ import { openLocalDb, type LocalDb } from "@/lib/sync/local-db";
 import { setOfflineEnabled as writeOfflineFlag } from "@/lib/sync/offline-flag";
 import { itemIdSchema, localChangeSchema, remoteRowSchema, upsertResultSchema } from "@/lib/sync/schema";
 import { createIdbKeyringCache, type KeyringCache } from "@/lib/vault/keyring-cache";
+import { notifyKeyringChange, type SharedKeyringCheck } from "@/lib/vault/keyring-signal";
 import type {
   CachedKeyring,
   ClearLocalResult,
@@ -26,8 +27,12 @@ export type SyncEngineOptions = {
   userId: string;
   supabase: SyncSupabaseClient;
   offlineEnabled: boolean;
+  persistMirror?: boolean;
+  attachmentCacheBytes?: number;
+  recentKeyring?: (since: number) => Promise<SharedKeyringCheck | null | undefined> | null;
   pageSize?: number;
   intervalMs?: number;
+  liveIntervalMs?: number;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
   debounceMs?: number;
@@ -64,6 +69,9 @@ export type SyncEngine = {
   getCachedKeyring(): Promise<CachedKeyring | null>;
   pendingAttachmentDeletes(): Promise<string[]>;
   setPendingAttachmentDeletes(ids: string[]): Promise<void>;
+  readQuery(key: string): Promise<unknown>;
+  writeQuery(key: string, value: unknown): Promise<void>;
+  clearQueries(prefix?: string): Promise<void>;
 };
 
 export const SYNC_ROW_COLUMNS = "id,collection,envelope,revision,deleted,key_version,client_updated_at,updated_at,seq";
@@ -76,9 +84,13 @@ const DEFAULTS = {
   debounceMs: 250,
   securityCheckMs: 5 * 60_000,
   wakeThrottleMs: 5_000,
+  liveIntervalMs: 10 * 60_000,
+  attachmentCacheBytes: 64 * 1024 * 1024,
 };
 const MAX_PUSH_PASSES = 5;
 const REFETCH_CHUNK = 100;
+const LIVE_WAKE_THROTTLE_MS = 60_000;
+const SHARED_KEYRING_MS = 5_000;
 
 const log = createLogger("sync");
 
@@ -114,6 +126,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const { userId, supabase } = options;
   const pageSize = options.pageSize ?? DEFAULTS.pageSize;
   const intervalMs = options.intervalMs ?? DEFAULTS.intervalMs;
+  const liveIntervalMs = options.liveIntervalMs ?? DEFAULTS.liveIntervalMs;
+  const attachmentCacheBytes = options.attachmentCacheBytes ?? DEFAULTS.attachmentCacheBytes;
   const backoffBaseMs = options.backoffBaseMs ?? DEFAULTS.backoffBaseMs;
   const backoffMaxMs = options.backoffMaxMs ?? DEFAULTS.backoffMaxMs;
   const debounceMs = options.debounceMs ?? DEFAULTS.debounceMs;
@@ -127,6 +141,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const localDb: LocalDb = openLocalDb(userId);
 
   let offline = options.offlineEnabled;
+  let persistMirror = options.persistMirror === true;
+  const mirroring = () => offline || persistMirror;
+  let cursorVerified = false;
+  let live = false;
+  let securityDueAt = 0;
   let known = new Map<string, RemoteRow>();
   let cursor = 0;
   let hasPulled = false;
@@ -178,7 +197,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       prev.lastSyncAt === next.lastSyncAt &&
       prev.error === next.error &&
       prev.errorCode === next.errorCode &&
-      prev.offlineReady === next.offlineReady
+      prev.offlineReady === next.offlineReady &&
+      prev.localReady === next.localReady
     ) {
       return;
     }
@@ -193,7 +213,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   function patchStatus(patch: Partial<SyncStatus>) {
-    const next: SyncStatus = { ...status, ...patch, offlineReady: offline && mirrorReady };
+    const next: SyncStatus = { ...status, ...patch, offlineReady: offline && mirrorReady, localReady: mirroring() && mirrorReady };
     if (next.error === undefined) delete next.error;
     if (next.errorCode === undefined) delete next.errorCode;
     if (next.lastSyncAt === undefined) delete next.lastSyncAt;
@@ -227,7 +247,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   async function persistRepairIds() {
-    if (offline && mirrorReady) await localDb.setRepairIds([...repairIds]);
+    if (mirroring() && mirrorReady) await localDb.setRepairIds([...repairIds]);
   }
 
   async function loadMirror() {
@@ -262,8 +282,24 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (loaded) return;
     const { corruptIds } = await localDb.readOutbox();
     if (corruptIds.length) log.warn("Dropped unreadable pending changes", { count: corruptIds.length });
-    if (offline) await loadMirror();
+    if (mirroring()) {
+      try {
+        await loadMirror();
+      } catch (error) {
+        if (!(await dropPersistence(error))) throw error;
+      }
+    }
     loaded = true;
+  }
+
+  async function dropPersistence(error: unknown): Promise<boolean> {
+    const { code } = classifySyncError(error);
+    if (offline || !persistMirror || (code !== "local_quota" && code !== "local_storage")) return false;
+    log.warn("Encrypted device cache unavailable; continuing in memory", { code });
+    persistMirror = false;
+    mirrorReady = false;
+    await localDb.clearMirror().catch(() => undefined);
+    return true;
   }
 
   async function upsert(entry: OutboxEntry): Promise<VaultUpsertResult> {
@@ -306,7 +342,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       seq: result.seq,
     });
     if (!row || (prev && prev.seq > row.seq)) return;
-    if (offline && mirrorReady) await localDb.putMirrorRows([row]);
+    if (mirroring() && mirrorReady) await localDb.putMirrorRows([row]);
     known.set(row.id, row);
   }
 
@@ -444,7 +480,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       const prev = known.get(row.id);
       if (!prev || prev.seq <= row.seq) applied.push(row);
     }
-    if (offline && mirrorReady) await localDb.putMirrorRows(applied);
+    if (mirroring() && mirrorReady) await localDb.putMirrorRows(applied);
     for (const row of applied) known.set(row.id, row);
     repairIds = new Set();
     await persistRepairIds();
@@ -481,6 +517,13 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (!securityChecks) return;
     const at = Date.now();
     if (!force && !securityDue && at - lastSecurityCheck < securityCheckMs) return;
+    const shared = await options.recentKeyring?.(Math.max(securityDueAt, at - SHARED_KEYRING_MS));
+    if (shared) {
+      securityDue = false;
+      lastSecurityCheck = at;
+      await applySecurityEpoch(shared.unlockEpoch);
+      return;
+    }
     let response;
     try {
       response = await supabase.from("vault_keyring").select("unlock_epoch").eq("user_id", userId).maybeSingle();
@@ -505,7 +548,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       if (!active.error && active.data === false) throw new SyncError("session_revoked");
       return;
     }
-    const epoch = row.unlock_epoch;
+    await applySecurityEpoch(row.unlock_epoch);
+  }
+
+  async function applySecurityEpoch(epoch: unknown) {
     if (typeof epoch !== "number" || !Number.isSafeInteger(epoch) || epoch < 1) return;
     const stored = await localDb.getSecurityEpoch();
     if (stored === epoch) return;
@@ -582,10 +628,40 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     emit({ source: "pull", rows: changed.filter((row) => !pendingIds.has(row.id)), conflicts: [] });
   }
 
+  async function rebuildIfRewound() {
+    let active;
+    try {
+      active = await supabase.rpc("vault_session_active");
+    } catch (error) {
+      throw classifySyncError(error);
+    }
+    if (active.error) return;
+    if (active.data !== true) throw new SyncError("session_revoked");
+    log.warn("The server is older than the local copy; rebuilding");
+    const previous = known;
+    await localDb.resetMirror();
+    known = new Map();
+    cursor = 0;
+    mirrorReady = false;
+    repairIds = new Set();
+    await initializeMirror();
+    const at = now().toISOString();
+    const pendingIds = await localDb.outboxIds();
+    const gone = [...previous.values()]
+      .filter((row) => !known.has(row.id) && !pendingIds.has(row.id))
+      .map((row): RemoteRow => ({ ...row, envelope: null, deleted: true, updated_at: at, seq: 0 }));
+    emit({ source: "repair", rows: gone, conflicts: [] });
+  }
+
   async function pullPhase() {
     for (;;) {
-      const page = await fetchPage(cursor);
-      if (page.rawCount === 0) break;
+      const verifying = !cursorVerified && !hasPulled && cursor > 0 && mirroring() && mirrorReady;
+      const page = await fetchPage(verifying ? cursor - 1 : cursor);
+      cursorVerified = true;
+      if (page.rawCount === 0) {
+        if (verifying) await rebuildIfRewound();
+        break;
+      }
       const applied: RemoteRow[] = [];
       const changed: RemoteRow[] = [];
       for (const row of page.rows) {
@@ -594,7 +670,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         applied.push(row);
         if (!prev || !sameRow(prev, row)) changed.push(row);
       }
-      if (offline && mirrorReady) await localDb.writePage("items", applied, page.next);
+      if (mirroring() && mirrorReady) await localDb.writePage("items", applied, page.next);
       for (const row of applied) known.set(row.id, row);
       cursor = page.next;
       hasPulled = true;
@@ -647,14 +723,22 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         if (manual) await localDb.resetFailedOutbox();
         await pushPhase();
         await repairPhase();
-        if (offline && !mirrorReady) await initializeMirror();
-        await pullPhase();
+        const pull = async () => {
+          if (mirroring() && !mirrorReady) await initializeMirror();
+          await pullPhase();
+        };
+        try {
+          await pull();
+        } catch (error) {
+          if (!(await dropPersistence(error))) throw error;
+          await pull();
+        }
       });
       failureStreak = 0;
       halted = null;
       clearRetry();
       const at = now().toISOString();
-      if (offline && mirrorReady) await localDb.setLastSyncAt(at);
+      if (mirroring() && mirrorReady) await localDb.setLastSyncAt(at);
       const counts = await localDb.countOutbox();
       const failedCode = counts.failed ? (counts.failedCode ?? "invalid_item") : undefined;
       patchStatus({
@@ -716,18 +800,26 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "vault_items", filter: `user_id=eq.${userId}` },
-          () => scheduleSoon(),
+          (payload?: { new?: unknown }) => {
+            const row = payload?.new as { id?: unknown; seq?: unknown } | undefined;
+            const held = typeof row?.id === "string" ? known.get(row.id) : undefined;
+            if (held && typeof row?.seq === "number" && held.seq >= row.seq) return;
+            scheduleSoon();
+          },
         )
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "vault_keyring", filter: `user_id=eq.${userId}` },
           () => {
             securityDue = true;
+            securityDueAt = Date.now();
+            notifyKeyringChange(userId);
             scheduleSoon();
           },
         )
         .subscribe((state) => {
-          if (state === "SUBSCRIBED") scheduleSoon();
+          live = state === "SUBSCRIBED";
+          if (live) scheduleSoon();
         });
     } catch {
       channel = null;
@@ -738,12 +830,22 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   function unsubscribeRealtime() {
     const current = channel;
     channel = null;
+    live = false;
     if (!current) return;
     try {
       void supabase.removeChannel(current).catch(() => undefined);
     } catch {
       log.warn("Realtime channel cleanup failed");
     }
+  }
+
+  function wakeGapMs() {
+    return live ? Math.max(wakeThrottleMs, LIVE_WAKE_THROTTLE_MS) : wakeThrottleMs;
+  }
+
+  function onInterval() {
+    if (live && status.state === "idle" && status.pending === 0 && Date.now() - lastCycleAt < liveIntervalMs) return;
+    void requestSync(false);
   }
 
   function attachWindow() {
@@ -754,7 +856,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     };
     const onOffline = () => patchStatus({ state: "offline", error: syncErrorMessage("network"), errorCode: "network" });
     const onVisibility = () => {
-      if (document.visibilityState === "visible" && Date.now() - lastCycleAt >= wakeThrottleMs) void requestSync(false, true);
+      if (document.visibilityState === "visible" && Date.now() - lastCycleAt >= wakeGapMs()) void requestSync(false, true);
     };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -770,6 +872,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     known = new Map();
     cursor = 0;
     hasPulled = false;
+    cursorVerified = false;
     loaded = false;
     mirrorReady = false;
     repairIds = new Set();
@@ -790,7 +893,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       started = true;
       stopped = false;
       attachWindow();
-      intervalTimer = setInterval(() => void requestSync(false), intervalMs);
+      intervalTimer = setInterval(onInterval, intervalMs);
       subscribeRealtime();
       void requestSync(false);
     },
@@ -909,15 +1012,14 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       if (enabled) {
         await exclusive(async () => {
           offline = true;
-          mirrorReady = false;
-          if (loaded) await loadMirror();
+          if (loaded && !mirrorReady) await loadMirror();
           patchStatus({});
         });
         if (isOnline()) await requestSync(false);
         return;
       }
       offline = false;
-      mirrorReady = false;
+      if (!persistMirror) mirrorReady = false;
       await exclusive(() =>
         withCrossTabLock(async () => {
           if (isOnline()) {
@@ -930,8 +1032,12 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
               });
             }
           }
-          await localDb.clearMirror();
-          mirrorReady = false;
+          if (persistMirror) {
+            await localDb.clearOfflineExtras();
+          } else {
+            await localDb.clearMirror();
+            mirrorReady = false;
+          }
           await refreshCounts();
           patchStatus({});
         }),
@@ -967,10 +1073,12 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     },
 
     async cacheAttachment(id, data) {
-      if (!offline || stopped) return false;
+      const allowed = () => !stopped && (offline || (persistMirror && data.byteLength <= attachmentCacheBytes));
+      if (!allowed()) return false;
       const sha256 = await sha256Hex(data);
-      if (!offline || stopped) return false;
+      if (!allowed()) return false;
       await localDb.putAttachment({ id, data, sha256, size: data.byteLength, cachedAt: now().toISOString() });
+      if (!offline) await localDb.trimAttachments(attachmentCacheBytes);
       return true;
     },
 
@@ -1010,6 +1118,21 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     async setPendingAttachmentDeletes(ids) {
       if (stopped) return;
       await localDb.setPendingAttachmentDeletes(ids);
+    },
+
+    async readQuery(key) {
+      if (stopped || !mirroring()) return null;
+      return localDb.getQuery(key);
+    },
+
+    async writeQuery(key, value) {
+      if (stopped || !mirroring()) return;
+      await localDb.putQuery(key, value);
+    },
+
+    async clearQueries(prefix = "") {
+      if (stopped) return;
+      await localDb.clearQueries(prefix);
     },
   };
 }

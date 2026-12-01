@@ -1,3 +1,4 @@
+import type { KdfParams } from "@/lib/crypto/types";
 import { fieldErrorsOf, formDataToObject } from "@/lib/auth/schemas";
 import { AccountAdminError, deleteAccountCompletely, type AccountAdmin } from "./account-admin";
 import {
@@ -17,7 +18,8 @@ export type AccountDeps = {
   currentUser(): Promise<SessionUser | null>;
   verifyPassword(email: string, password: string): Promise<PasswordCheck>;
   admin(): AccountAdmin;
-  updatePassword(userId: string, password: string): Promise<"ok" | "weak" | "unavailable">;
+  updatePassword(userId: string, password: string, kdf: KdfParams): Promise<"ok" | "weak" | "unavailable">;
+  signInAgain(email: string, password: string): Promise<boolean>;
   recordEvent(kind: AccountEventKind, user: SessionUser): Promise<void>;
   signOutLocal(): Promise<void>;
 };
@@ -50,16 +52,21 @@ function onlyField(state: SettingsActionState, field: string): SettingsActionSta
 }
 
 export async function runChangeAccountPassword(deps: AccountDeps, formData: FormData): Promise<SettingsActionState> {
-  const parsed = changeAccountPasswordSchema.safeParse(formDataToObject(formData, ["currentPassword", "password", "confirmPassword"]));
+  const parsed = changeAccountPasswordSchema.safeParse(formDataToObject(formData, ["currentPassword", "password", "loginKdf"]));
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error) };
 
-  const user = await deps.currentUser();
+  let user: SessionUser | null;
+  try {
+    user = await deps.currentUser();
+  } catch {
+    return error(ACCOUNT_MESSAGES.unavailable);
+  }
   if (!user) return error(ACCOUNT_MESSAGES.signedOut);
 
   const denied = await reauthenticate(deps, user, parsed.data.currentPassword);
   if (denied) return onlyField(denied, "currentPassword");
 
-  const updated = await deps.updatePassword(user.id, parsed.data.password);
+  const updated = await deps.updatePassword(user.id, parsed.data.password, parsed.data.loginKdf);
   if (updated === "weak") {
     const message = "Choose a stronger password with a mix of letters, numbers and symbols.";
     return error(message, { password: message });
@@ -67,15 +74,23 @@ export async function runChangeAccountPassword(deps: AccountDeps, formData: Form
   if (updated === "unavailable") return error(ACCOUNT_MESSAGES.unavailable);
 
   await deps.recordEvent("account_password_changed", user).catch(() => undefined);
+  if (await deps.signInAgain(user.email, parsed.data.password).catch(() => false)) {
+    return { status: "success", message: ACCOUNT_MESSAGES.passwordUpdated };
+  }
   await deps.signOutLocal().catch(() => undefined);
-  return { status: "success", message: ACCOUNT_MESSAGES.passwordUpdated };
+  return { status: "success", message: ACCOUNT_MESSAGES.passwordUpdated, signedOut: true };
 }
 
 export async function runDeleteAccount(deps: AccountDeps, formData: FormData): Promise<SettingsActionState> {
   const parsed = deleteAccountSchema.safeParse(formDataToObject(formData, ["password", "confirmation"]));
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error) };
 
-  const user = await deps.currentUser();
+  let user: SessionUser | null;
+  try {
+    user = await deps.currentUser();
+  } catch {
+    return error(ACCOUNT_MESSAGES.unavailable);
+  }
   if (!user) return error(ACCOUNT_MESSAGES.signedOut);
 
   const denied = await reauthenticate(deps, user, parsed.data.password);

@@ -1,4 +1,5 @@
 export function minutesLabel(minutes: number) {
+  if (minutes === 0) return "Never";
   return minutes === 60 ? "1 hour" : `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }
 

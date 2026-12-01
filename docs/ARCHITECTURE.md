@@ -7,9 +7,11 @@ minimal and update this file in the same change.
 - **Zero-knowledge-oriented.** All Vault content (every collection item, profile, preferences, file
   contents, file names, share contents) is encrypted in the browser before it leaves the device. The
   server stores ciphertext + minimal metadata only.
-- **Account auth ≠ Vault unlock.** Supabase Auth (email + password) proves identity and gates access to
-  ciphertext rows via RLS. The **Master Password** unlocks the Vault key client-side. Logging in never
-  decrypts anything.
+- **One password, two derived values.** The browser derives a login verifier (Argon2id with its own salt, then
+  HKDF `vault-login-v1`, `lib/auth/login-verifier.ts`) and only that is sent to Supabase Auth. The same password unwraps the
+  Vault key client-side. Its KDF parameters live in the auth user's `app_metadata.vault_login_kdf`; an account without
+  them still has a separate sign-in password and is upgraded after the next sign-in and unlock. The typed password passes from
+  `/login` to `VaultGate` in memory only (`lib/auth/password-handoff.ts`).
 - **No homemade crypto.** Argon2id (`hash-wasm`), AES-256-GCM / HKDF / SHA-256 / HMAC (WebCrypto only).
 - **No plaintext persistence.** Decrypted data lives only in React state / memory. Never in
   localStorage, sessionStorage, IndexedDB, Cache Storage, URLs, logs or error reports.
@@ -56,7 +58,7 @@ set a new master password. Key rotation of VK = re-encrypt all items (documented
 ## Database (`supabase/migrations/*.sql`) — RLS on every table
 - `vault_keyring(user_id uuid pk → auth.users on delete cascade, kdf jsonb, wrapped_key jsonb, wrapped_key_recovery jsonb null, key_version int default 1, created_at, updated_at)`
 - `vault_items(user_id uuid → auth.users cascade, id text (1..64 chars), collection text (check in list below), envelope jsonb null (null when deleted), revision int not null default 1, deleted bool default false, key_version int default 1, client_updated_at timestamptz, updated_at timestamptz server-set, seq bigint server-set from a global sequence on every insert/update; pk(user_id,id); index (user_id, seq))`
-  - collections: `documents, vehicles, bankAccounts, debitCards, creditCards, credentials, contacts, notes, shares, profile, preferences`
+  - collections: `documents, vehicles, bankAccounts, debitCards, creditCards, credentials, contacts, notes, holdings, shares, profile, preferences`
   - Writes go through RPC `vault_upsert_item(p_id, p_collection, p_envelope, p_base_revision, p_deleted, p_client_updated_at)` (SECURITY INVOKER, uses auth.uid()) returning `{ status: 'ok' | 'conflict', revision, seq, server_envelope, server_deleted, server_client_updated_at }`. base_revision 0 = create (idempotent if row already exists with same envelope). Conflict when stored revision ≠ base.
   - Trigger copies the previous envelope into `vault_item_revisions(user_id, item_id, revision, envelope, deleted, created_at)` (keep last 20 per item) — protects against accidental overwrite/delete; RLS owner-select only.
 - `attachments(user_id, id uuid, item_id text null, size_bytes bigint check (>0 and <= 26214400), sha256 text, wrapped_key jsonb, deleted bool default false, created_at, updated_at, seq bigint)`; per-user quota 1 GiB enforced by trigger (raises `VAULT_QUOTA_EXCEEDED`).
@@ -97,11 +99,13 @@ from the proxy when unauthenticated (route handlers must still verify the user).
 (`redirect.ts` `sanitizeNext`, `routes.ts` `decideProxy`, `schemas.ts`, `messages.ts`). Sign-out: `signOut` server action in
 `app/(auth)/actions.ts` (UI: `components/auth/sign-out-button.tsx`) → `/login?signedOut=1`.
 Sessions (`lib/auth/server-session.ts`, `session-check.ts`, `session-signal.ts`, `components/auth/session-watchdog.tsx`):
-- `proxy.ts` uses `getUser()` (a deleted session is noticed; `getClaims()` verifies locally and would not) and sends revoked
+- `proxy.ts` uses `getUser()` for documents, APIs and server actions (a deleted session is noticed; `getClaims()` verifies locally
+  and would not). Same-origin page transitions and prefetches (`isClientTransition`) carry no vault data and only verify the token
+  with `getClaims()`, falling back to `getUser()` when that fails. Both send revoked
   sessions to `/login?session=ended&next=…`; if the auth server is unreachable it falls back to `getClaims()` (RLS still enforces
   `vault_session_active`).
-- Normal sign-out is **this device only** (`scope: "local"`). Account password change and password reset revoke every session,
-  including the current one; if revocation fails the action returns `code: "revocation_failed"` and offers a retry.
+- Normal sign-out is **this device only** (`scope: "local"`). A master password change also replaces the login verifier,
+  which deletes every session; the changing device signs in again in the same action.
 - Login notices: `reset=1`, `session=ended`, `signedOut=all`. Sign-in, sign-out, password change and reset are recorded in
   `security_events` with the service role (coarse device, location only from hosting geo headers).
 - `SessionWatchdog` (in the account button while unlocked, in `VaultGate` while locked) re-checks on focus/visibility (≥ 30 s
@@ -130,8 +134,12 @@ Implementation notes (`lib/vault/`, `components/lock/`):
   (restore side: `splitVaultKey(extractableVK)` + `deriveVaultSubkey` from `lib/vault/subkeys.ts` give the same key).
 - Errors are `VaultSessionError` (`lib/vault/errors.ts`, generic messages, `code`, `retryAfterMs`).
 - Master password policy (`lib/vault/policy.ts`): ≥ 12 chars, ≤ 1024, and < 16 chars needs 3 character classes.
-- localStorage keys: `vault:auto-lock-minutes` (1/5/15/30/60, default 5), `vault:lock-on-hide` ("1"/"0", default off),
-  `vault:lock-on-hide-grace-seconds` (0/15/30/60/300, default 30), `vault:unlock-backoff` (failure count + timestamp only).
+- localStorage keys: `vault:auto-lock-minutes` (1/5/15/30/60, 0 = never, default 5), `vault:lock-on-hide` ("1"/"0", default off),
+  `vault:lock-on-hide-grace-seconds` (0/15/30/60/300, default 30), `vault:unlock-backoff` (failure count + timestamp only),
+  `vault:stay-unlocked` ("1"/"0", default off; effective only with auto-lock `0` and lock-on-hide off) and
+  `vault:device-key:<userId>` (random id; the saved key is ignored unless it matches).
+- Stay unlocked (`lib/vault/device-key-store.ts`): idb database `vault-device-key` holds the non-extractable session keys and the
+  keyring they were opened with. `load()` restores them only if that keyring still matches; any lock except dispose deletes them.
 - Offline keyring cache uses its own idb database `vault-keyring` (store `keyring`, key = userId) instead of the sync `meta`
   store, to avoid schema-version coupling. It is written only while `vault:offline-enabled` is `"1"`/`"true"` and deleted on the
   next load otherwise; `clearCachedKeyring(userId)` (`lib/vault/keyring-cache.ts`) clears it immediately.
@@ -164,16 +172,32 @@ Implementation notes (`lib/vault/`, `components/lock/`):
 - `local-db.ts`: idb database `vault-<userId>` stores: `items` (encrypted rows mirror), `outbox`, `attachments` (encrypted blobs), `meta` (cursor, lastSyncAt, keyring).
 - `engine.ts`: `createSyncEngine({ userId, supabase, offlineEnabled })` →
   `{ start(), stop(), loadLocal(): Promise<RemoteRow[]>, enqueue(change), syncNow(), status, subscribe(fn), onRemoteChanges(fn), setOfflineEnabled(bool), clearLocal() }`.
-  Outbox is always persisted (ciphertext only) so edits survive reloads/network loss; item mirror and blobs only when offline enabled.
+  Outbox is always persisted (ciphertext only) so edits survive reloads/network loss; the encrypted item mirror is always kept
+  (`persistMirror`) so a reload or unlock pulls only `seq > cursor`; the cached keyring and unlimited blobs only when offline enabled
+  (otherwise blobs are capped at 64 MiB, oldest evicted). If the mirror can't be written (quota/storage) sync continues in memory.
+  The first pull of an engine re-reads from `cursor - 1`; an empty answer with a live session means the server was restored to an
+  older state and the mirror is rebuilt. `status.localReady` = mirror usable; `status.offlineReady` = offline mode and mirror usable.
   Pull: `seq > cursor` paginated. Push: outbox FIFO via `vault_upsert_item`, exponential backoff retry.
   Conflict policy: newer `client_updated_at` wins (ties → server); loser preserved server-side in `vault_item_revisions`.
-  Triggers: start, `online`, `visibilitychange` visible, Realtime postgres_changes on `vault_items`, 60s interval, manual `syncNow()`.
+  Triggers: start, `online`, `visibilitychange` visible, Realtime postgres_changes on `vault_items` (echoes of already-known `seq` ignored), manual
+  `syncNow()`, and an interval: 60 s while Realtime is down or changes are pending, 10 min while it is connected.
   Status: `{ state: "idle" | "syncing" | "offline" | "error"; pending: number; lastSyncAt?: string; error?: string }`.
   Server-wins conflicts write the losing local edit first and then the winner on top, so the loser lands in `vault_item_revisions`
   (other devices see one extra revision). Outbox entries carry an optional `touch` flag (access-only updates: no notice, no revision).
   Error codes include `session_revoked` (stop without retry, wipe the offline copy and cached keyrings, keep the ciphertext outbox,
   emit `onSecurityReset("session_revoked")` → store `endSession()` + `notifySessionEnded()`) and `local_quota`. A 401 pauses sync
   until a manual sync, reconnect or wake-up. Each cycle checks `unlock_epoch` (≤ every 5 min) and clears cached keyrings when it rises.
+- Keyring reads are shared (`lib/vault/keyring-signal.ts`): the engine's epoch check and the watchdog's focus check reuse a keyring
+  load from the last few seconds, and the engine's Realtime channel is the only one; it notifies the 60 s keyring watcher.
+
+### Request cache (`lib/query/`)
+Server data that isn't a vault item (sessions and events, devices, owner shares) goes through one `QueryCache` per unlocked vault,
+created in `VaultStoreProvider` and used with `useQuery`. Keys and expiry are in `keys.ts` (sessions and devices 5 min, shares 2 min).
+Simultaneous loads are deduplicated, fresh data is never refetched, errors keep the previous data, `setData` updates optimistically
+and a response that started before a mutation is dropped. `invalidateQueries(prefix)` refetches only mounted matches.
+Entries persist in the `meta` store as `query:<key>` AES-GCM envelopes under the Vault key (AAD `vault:v1:<userId>:query:<key>`).
+Lock disposes the memory copy; sign-out, revocation and `clearMirror` delete the persisted copy; key changes clear both.
+
 - `lib/vault-store.tsx` keeps its public API (collections + `actions`) so existing UI keeps working; it decrypts rows after unlock and encrypts + enqueues on save/remove. Mock data is no longer imported anywhere in the app.
   Implementation notes (`lib/vault-store-core.ts` React-free core, `lib/vault-store.tsx` provider):
   - Item envelope plaintext = `{ v: 1, data, createdAt, accessedAt? }`; `vault_items.id` = the item id (`newId()` = `<prefix>-<uuid>`).
@@ -264,13 +288,13 @@ Infra: `docs/OPERATIONS.md` (PITR, scheduled
 encrypted `pg_dump`, storage backup, restore drills, migration safety check `scripts/check-migrations.mjs`).
 
 ## Offline / PWA
-`public/sw.js` caches the app shell + static assets only (never `/api/*`, Supabase origin, `/s/*`, or any
-response with `Cache-Control: no-store`). Registered only when offline mode is enabled on this device;
-disabling unregisters it, deletes caches and the item/attachment mirror after flushing the outbox.
+`public/sw.js` caches static assets, plus app-shell HTML while offline mode is on (never `/api/*`, Supabase origin, `/s/*`, or any
+response with `Cache-Control: no-store`). Registered in production on the login and app layouts (not `/s`) so the installed app always
+has an offline page; disabling offline mode keeps the worker but deletes its caches and the item/attachment mirror after flushing the outbox.
 Implementation notes (`lib/pwa/`, `public/sw.js`, `components/offline/`):
 - Request rules live in `lib/pwa/sw-rules.ts`; `public/sw.js` holds a generated copy between `<sw-rules>` markers that
   `tests/pwa/sw-sync.test.ts` keeps identical (`UPDATE_SW_RULES=1 npx vitest run tests/pwa/sw-sync.test.ts` regenerates it).
-- Caches `vault-shell-v1` (navigations to app routes, network-first, keyed by path without query, ≤ 40) and `vault-static-v1`
+- Caches `vault-shell-v1` (exists only while offline mode is on; navigations to app routes, network-first, keyed by path without query, ≤ 40) and `vault-static-v1`
   (`/_next/static/*`, `/icons/*`, `/favicon.ico`, stale-while-revalidate, ≤ 300). Bypassed: non-GET, cross-origin, `/api`, `/s`,
   `/auth`, auth pages, RSC/prefetch/server-action requests, `/_next/image`, ranged or `Authorization` requests.
   Only 200 + same-origin (`basic`) + non-redirected responses are stored, so proxy redirects to `/login` are never cached.
@@ -280,9 +304,12 @@ Implementation notes (`lib/pwa/`, `public/sw.js`, `components/offline/`):
   session). Responses carrying the auth refresh markers (`Pragma: no-cache` / `Expires: 0` from `@supabase/ssr`) or any
   other `no-store`/`private` are never cached; static assets keep the strict rule.
 - Uncached navigations while offline get a self-contained offline page (503, `no-store`, `default-src 'none'` CSP).
-- `<PwaController />` registers only in production while `vault:offline-enabled` is on (`updateViaCache: "none"`), warms nav
-  routes once per browser session, shows an "Update available" toast (SKIP_WAITING → reload on `controllerchange`), and
-  unregisters + deletes `vault-*` caches when the flag is turned off.
+- `/login` navigations are network-only: never cached, but they fall back to the offline page.
+- `<PwaController />` registers only in production (`updateViaCache: "none"`), shows an "Update available" toast (SKIP_WAITING →
+  reload on `controllerchange`), warms nav routes once per browser session while `vault:offline-enabled` is on (`WARM_URLS` creates
+  the shell cache, which is the worker's opt-in signal), and deletes shell caches while the flag is off. Sign-out deletes every `vault-*` cache.
+- `instrumentation-client.ts` captures `beforeinstallprompt` before hydration; `lib/pwa/install.ts` holds install state for
+  `<InstallAppButton />`, which renders only when Chrome offers an install.
 
 ## File ownership
 Each implementer edits only the files in its scope. Shared files (`lib/types.ts`, `app/(app)/layout.tsx`,

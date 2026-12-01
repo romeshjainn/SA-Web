@@ -2,6 +2,7 @@ import { disableOfflineShell } from "@/lib/pwa/register";
 import type { SyncEngine } from "@/lib/sync/engine";
 import { localDbName } from "@/lib/sync/local-db";
 import { setOfflineEnabled } from "@/lib/sync/offline-flag";
+import { clearDeviceKey } from "@/lib/vault/device-key-store";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 import { DEVICE_ID_KEY_PREFIX } from "@/components/account/device-registry";
 
@@ -20,6 +21,7 @@ function deleteDatabase(name: string): Promise<void> {
 }
 
 export async function wipeDeviceData({ userId, engine }: { userId: string; engine: SyncEngine | null }): Promise<void> {
+  await clearDeviceKey(userId).catch(() => undefined);
   if (engine) {
     await engine.clearLocal({ force: true }).catch(() => undefined);
     await engine.stop().catch(() => undefined);

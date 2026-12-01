@@ -1,4 +1,4 @@
-import { CACHE_PREFIX } from "@/lib/pwa/sw-rules";
+import { CACHE_PREFIX, SHELL_CACHE_PREFIX } from "@/lib/pwa/sw-rules";
 
 export const SW_URL = "/sw.js";
 export const SW_SCOPE = "/";
@@ -100,19 +100,25 @@ export async function unregisterServiceWorkers(): Promise<number> {
   return results.filter(Boolean).length;
 }
 
-export async function clearPwaCaches(): Promise<number> {
+async function deleteCaches(prefix: string): Promise<number> {
   if (typeof caches === "undefined") return 0;
   try {
     const names = await caches.keys();
-    const results = await Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX)).map((name) => caches.delete(name)));
+    const results = await Promise.all(names.filter((name) => name.startsWith(prefix)).map((name) => caches.delete(name)));
     return results.filter(Boolean).length;
   } catch {
     return 0;
   }
 }
 
-export async function disableOfflineShell(): Promise<{ unregistered: number; cleared: number }> {
-  const unregistered = await unregisterServiceWorkers();
-  const cleared = await clearPwaCaches();
-  return { unregistered, cleared };
+export function clearPwaCaches(): Promise<number> {
+  return deleteCaches(CACHE_PREFIX);
+}
+
+export function clearShellCaches(): Promise<number> {
+  return deleteCaches(SHELL_CACHE_PREFIX);
+}
+
+export async function disableOfflineShell(): Promise<{ cleared: number }> {
+  return { cleared: await clearPwaCaches() };
 }

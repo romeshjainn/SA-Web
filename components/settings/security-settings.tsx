@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2, UserRoundKey } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { Button } from "@/components/ui/button";
 import { SignOutButton } from "@/components/auth/sign-out-button";
-import { ChangeAccountPasswordDialog } from "@/components/account/change-account-password-dialog";
 import { DeleteAccountDialog } from "@/components/account/delete-account-dialog";
 import { DevicesList } from "@/components/account/devices-list";
 import { SecurityActivity } from "@/components/account/security-activity";
@@ -16,7 +15,7 @@ import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { useSyncEngine } from "@/components/settings/use-sync-engine";
 
-type Overlay = "account" | "delete";
+type Overlay = "delete";
 
 function SessionsAndActivity({ userId, engine, lock }: { userId: string; engine: ReturnType<typeof useSyncEngine>; lock: () => void }) {
   const { state, refresh, retry, refreshing } = useSecurityOverview();
@@ -46,13 +45,7 @@ export function SecuritySettings() {
     <>
       <MasterPasswordSection />
 
-      <SettingsGroup title="Account" description="Your account password signs you in. It's separate from your master password.">
-        <SettingRow label="Account password" description="Changing it signs you out everywhere, including this device.">
-          <Button variant="outline" className="h-10 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("account")}>
-            <UserRoundKey aria-hidden />
-            Change
-          </Button>
-        </SettingRow>
+      <SettingsGroup title="Account">
         <SettingRow label="Sign out" description="Locks Vault and signs you out on this device only.">
           <SignOutButton engine={engine} />
         </SettingRow>
@@ -69,13 +62,6 @@ export function SecuritySettings() {
         </SettingRow>
       </SettingsGroup>
 
-      <ChangeAccountPasswordDialog
-        open={overlay === "account"}
-        onOpenChange={close}
-        userId={session.userId ?? null}
-        engine={engine}
-        lock={lockAndWipe}
-      />
       {session.userId && (
         <DeleteAccountDialog open={overlay === "delete"} onOpenChange={close} userId={session.userId} engine={engine} lock={lockAndWipe} />
       )}

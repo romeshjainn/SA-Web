@@ -5,6 +5,7 @@ import type { SyncEngine } from "@/lib/sync/engine";
 import { createClient } from "@/lib/supabase/client";
 import { classifyUserCheck } from "@/lib/auth/session-check";
 import { isSigningOut, subscribeSessionEnded, type SessionEndReason } from "@/lib/auth/session-signal";
+import { recentKeyringLoad } from "@/lib/vault/keyring-signal";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { endClientSession } from "@/components/auth/end-client-session";
 
@@ -47,6 +48,11 @@ export function SessionWatchdog({ engine = null }: SessionWatchdogProps) {
       checking = true;
       lastCheck = Date.now();
       try {
+        const { userId: currentUser, engine: currentEngine } = latest.current;
+        if (!force && currentEngine && currentUser) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (await recentKeyringLoad(currentUser, Date.now() - SESSION_CHECK_MIN_GAP_MS)) return;
+        }
         const { data, error } = await supabase.auth.getUser();
         const result = classifyUserCheck(data.user, error);
         if (!disposed && !isSigningOut() && (result === "revoked" || result === "missing")) end("ended");
@@ -59,8 +65,17 @@ export function SessionWatchdog({ engine = null }: SessionWatchdogProps) {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT" && !isSigningOut()) end("ended");
     });
-    const unsubscribe = subscribeSessionEnded((reason) => {
-      if (!isSigningOut()) end(reason);
+    const endUnlessValid = async (reason: SessionEndReason) => {
+      const stillValid = await supabase.auth
+        .getUser()
+        .then(({ data, error }) => classifyUserCheck(data.user, error) === "valid")
+        .catch(() => false);
+      if (!stillValid && !isSigningOut()) end(reason);
+    };
+    const unsubscribe = subscribeSessionEnded((reason, remote) => {
+      if (isSigningOut()) return;
+      if (remote) void endUnlessValid(reason);
+      else end(reason);
     });
     const onVisibility = () => {
       if (document.visibilityState === "visible") void check();

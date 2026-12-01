@@ -57,7 +57,7 @@ const FORM_ID = "bank-account-form";
 const NONE = "none";
 const CUSTOM_ID = "bank-customFields";
 const accountTypes: BankAccountType[] = ["Savings", "Salary", "Current", "NRE", "NRO"];
-const MORE_KEYS: TextKey[] = ["jointHolder", "customerId", "branch", "micr", "branchAddress", "swift", "upiId", "nominee", "openedOn", "balance"];
+const MORE_KEYS: TextKey[] = ["customerId", "branch", "micr", "branchAddress", "swift", "upiId", "nominee", "openedOn", "balance"];
 
 function initialDraft(account: BankAccount | undefined, holder: string): Draft {
   return {
@@ -66,7 +66,7 @@ function initialDraft(account: BankAccount | undefined, holder: string): Draft {
     holder: account?.holder ?? holder,
     accountNumber: account?.accountNumber ?? "",
     ifsc: account?.ifsc ?? "",
-    jointHolder: account?.jointHolder ?? "",
+    jointHolder: "",
     customerId: account?.customerId ?? "",
     branch: account?.branch ?? "",
     micr: account?.micr ?? "",
@@ -137,7 +137,6 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
       nickname: draft.nickname.trim(),
       type,
       holder: draft.holder.trim(),
-      jointHolder: optional("jointHolder"),
       accountNumber: normalizeAccountNumber(draft.accountNumber),
       ifsc: normalizeIfsc(draft.ifsc),
       micr: normalizeMicr(draft.micr) || undefined,
@@ -265,12 +264,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
           </AccordionTrigger>
           <AccordionContent className="pb-4">
             <div className="grid gap-4 pt-1 sm:grid-cols-2">
-              <FormField id="bank-jointHolder" label="Joint holder" optional error={errors.jointHolder}>
-                {(control) => (
-                  <Input {...text("jointHolder", control, { max: BANK_TEXT_LIMITS.jointHolder + 20 })} placeholder="Second holder" autoComplete="off" />
-                )}
-              </FormField>
-              <FormField id="bank-customerId" label={meta.customerIdLabel} optional error={errors.customerId}>
+              <FormField id="bank-customerId" label={meta.customerIdLabel} optional error={errors.customerId} className="sm:col-span-2">
                 {(control) => (
                   <Input
                     {...text("customerId", control, { mono: true, max: BANK_TEXT_LIMITS.customerId })}

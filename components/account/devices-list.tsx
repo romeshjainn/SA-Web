@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Laptop, Monitor, RotateCw, Smartphone, Tablet, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatRelative } from "@/lib/format";
@@ -8,6 +8,8 @@ import { deviceKind, type DeviceKind } from "@/lib/sharing/device";
 import { sessionIdFromAccessToken } from "@/lib/auth/session-check";
 import { createClient } from "@/lib/supabase/client";
 import { getOfflineEnabled } from "@/lib/sync/offline-flag";
+import { QUERY_KEYS, STALE_MS } from "@/lib/query/keys";
+import { useQuery, useQueryCache } from "@/lib/query/use-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,7 +26,14 @@ import {
 } from "@/components/account/device-registry";
 import { recordDeviceRemoved } from "@/components/account/sessions-api";
 
-type DevicesState = { status: "loading" } | { status: "error" } | { status: "ready"; devices: DeviceRow[] };
+async function currentSessionId(supabase: ReturnType<typeof createClient>) {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return sessionIdFromAccessToken(data.session?.access_token);
+  } catch {
+    return null;
+  }
+}
 
 const ICONS: Record<DeviceKind, typeof Laptop> = { phone: Smartphone, tablet: Tablet, desktop: Laptop, unknown: Monitor };
 
@@ -32,42 +41,38 @@ type DevicesListProps = { userId: string };
 
 export function DevicesList({ userId }: DevicesListProps) {
   const [deviceId, setDeviceId] = useState(() => deviceIdFor(userId));
-  const [state, setState] = useState<DevicesState>({ status: "loading" });
   const [removing, setRemoving] = useState<DeviceRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  const cache = useQueryCache();
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async () => {
     const supabase = createClient();
-    supabase.auth
-      .getSession()
-      .then(({ data }) => sessionIdFromAccessToken(data.session?.access_token))
-      .catch(() => null)
-      .then((sessionId) =>
-        registerDevice(supabase, { id: deviceId, userId, label: deviceLabel(), offlineEnabled: getOfflineEnabled(), sessionId }).then(
-          (id) => active && id !== deviceId && setDeviceId(id),
-          () => undefined,
-        ),
-      )
-      .then(() => listDevices(supabase))
-      .then(
-        (devices) => active && setState({ status: "ready", devices }),
-        () => active && setState({ status: "error" }),
-      );
-    return () => {
-      active = false;
-    };
-  }, [deviceId, userId, attempt]);
+    const sessionId = await currentSessionId(supabase);
+    await registerDevice(supabase, { id: deviceId, userId, label: deviceLabel(), offlineEnabled: getOfflineEnabled(), sessionId }).then(
+      (id) => id !== deviceId && setDeviceId(id),
+      () => undefined,
+    );
+    return listDevices(supabase);
+  }, [deviceId, userId]);
+
+  const { data: devices, error, fetching, refresh } = useQuery({ key: QUERY_KEYS.devices, load, staleMs: STALE_MS.devices });
+
+  function updateDevices(update: (devices: DeviceRow[]) => DeviceRow[]) {
+    cache.setData<DeviceRow[]>(QUERY_KEYS.devices, update);
+  }
+
+  function setTrusted(id: string, trusted: boolean) {
+    updateDevices((list) => list.map((item) => (item.id === id ? { ...item, trusted } : item)));
+  }
 
   async function toggleTrust(device: DeviceRow, trusted: boolean) {
     setBusyId(device.id);
+    setTrusted(device.id, trusted);
     try {
       await setDeviceTrusted(createClient(), device.id, trusted);
       toast.success(trusted ? "This device is trusted" : "This device is no longer trusted");
-      reload();
     } catch {
+      setTrusted(device.id, device.trusted);
       toast.error("Couldn't update this device", { description: "Check your connection and try again." });
     } finally {
       setBusyId(null);
@@ -79,20 +84,26 @@ export function DevicesList({ userId }: DevicesListProps) {
     setRemoving(null);
     if (!device) return;
     setBusyId(device.id);
+    updateDevices((list) => list.filter((item) => item.id !== device.id));
     try {
       const supabase = createClient();
       await removeDevice(supabase, device.id);
       await recordDeviceRemoved(supabase, device.label).catch(() => undefined);
+      cache.invalidate(QUERY_KEYS.securityOverview);
       toast.success(`Removed ${device.label}`);
-      reload();
     } catch {
+      updateDevices((list) =>
+        list.some((item) => item.id === device.id)
+          ? list
+          : [...list, device].sort((a, b) => Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at)),
+      );
       toast.error(`Couldn't remove ${device.label}`, { description: "Check your connection and try again." });
     } finally {
       setBusyId(null);
     }
   }
 
-  if (state.status === "loading") {
+  if (!devices && (fetching || !error)) {
     return (
       <div aria-busy="true" aria-label="Loading devices">
         {[0, 1].map((row) => (
@@ -108,17 +119,14 @@ export function DevicesList({ userId }: DevicesListProps) {
     );
   }
 
-  if (state.status === "error") {
+  if (!devices) {
     return (
       <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3.5 md:px-5" role="alert">
         <p className="text-sm text-muted-foreground">Devices couldn&apos;t be loaded. Check your connection.</p>
         <Button
           variant="outline"
           className="h-10 gap-1.5 md:h-8"
-          onClick={() => {
-            setState({ status: "loading" });
-            reload();
-          }}
+          onClick={() => void refresh()}
         >
           <RotateCw aria-hidden />
           Retry
@@ -127,14 +135,14 @@ export function DevicesList({ userId }: DevicesListProps) {
     );
   }
 
-  if (state.devices.length === 0) {
+  if (devices.length === 0) {
     return <p className="px-4 py-4 text-sm text-muted-foreground md:px-5">No devices are registered yet.</p>;
   }
 
   return (
     <>
       <ul className="divide-y" aria-label="Devices">
-        {state.devices.map((device) => {
+        {devices.map((device) => {
           const Icon = ICONS[deviceKind(device.label)];
           const current = device.id === deviceId;
           const revoked = Boolean(device.revoked_at);
@@ -197,7 +205,7 @@ export function DevicesList({ userId }: DevicesListProps) {
       </ul>
       <p className="px-4 py-3 text-xs/5 text-muted-foreground md:px-5">
         Trusting a device only marks it as yours in this list. It never keeps a device signed in after its session is signed out, the
-        account password changes or your vault locks, and trust resets every time you sign in again.
+        master password changes or your vault locks, and trust resets every time you sign in again.
       </p>
       <ConfirmDeleteDialog
         open={removing !== null}

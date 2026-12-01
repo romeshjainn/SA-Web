@@ -5,15 +5,24 @@ import { coarseDevice } from "@/lib/sharing/device";
 import { createClient } from "@/lib/supabase/client";
 import { createAutoLock } from "./auto-lock";
 import { createAttemptLimiter } from "./backoff";
-import { createSupabaseKeyringRepo, subscribeKeyringChanges, type KeyringRepo } from "./keyring";
+import { isPasswordHandoffReady } from "@/lib/auth/password-handoff";
+import { notifySessionEnded } from "@/lib/auth/session-signal";
+import { QUERY_KEYS } from "@/lib/query/keys";
+import { invalidateQueries } from "@/lib/query/query-cache";
+import { createIdbDeviceKeyStore } from "./device-key-store";
+import { createSupabaseKeyringRepo, type KeyringRepo } from "./keyring";
 import { createIdbKeyringCache, isOfflineEnabled, type KeyringCache } from "./keyring-cache";
+import { recentKeyringLoad, shareKeyringLoads, subscribeKeyringChange } from "./keyring-signal";
 import { watchKeyring } from "./keyring-watch";
 import {
   getLockPreferencesSnapshot,
   getServerLockPreferences,
+  isStayUnlocked,
+  readLockPreferences,
   setAutoLockMinutes,
   setHideGraceSeconds,
   setLockOnHide,
+  setStayUnlocked,
   subscribeLockPreferences,
 } from "./preferences";
 import {
@@ -24,7 +33,7 @@ import {
   type VaultSessionCore,
   type VaultSessionState,
 } from "./session-core";
-import { createBroadcastLockChannel, createVaultSessionController, type VaultSessionController } from "./session-controller";
+import { createBroadcastLockChannel, createVaultSessionController, type LockChannel, type VaultSessionController } from "./session-controller";
 
 export type VaultSession = VaultSessionState &
   Pick<
@@ -42,7 +51,11 @@ export type VaultSession = VaultSessionState &
     setLockOnHide: (enabled: boolean) => void;
     hideGraceSeconds: number;
     setHideGraceSeconds: (seconds: number) => void;
+    stayUnlocked: boolean;
+    setStayUnlocked: (enabled: boolean) => void;
   };
+
+const UNLOCK_CHECK_REUSE_MS = 5_000;
 
 const VaultSessionContext = createContext<VaultSession | null>(null);
 
@@ -61,22 +74,41 @@ function safeLocalStorage(): Storage | null {
   }
 }
 
+function createPreferenceLockChannel(): LockChannel | null {
+  const channel = createBroadcastLockChannel();
+  if (!channel) return null;
+  return {
+    ...channel,
+    subscribe: (listener) =>
+      channel.subscribe((userId, reason) => {
+        const prefs = readLockPreferences();
+        if (reason === "idle" && prefs.autoLockMinutes === 0) return;
+        if (reason === "hidden" && !prefs.lockOnHide) return;
+        listener(userId, reason);
+      }),
+  };
+}
+
 async function recordSecurityEvent(kind: VaultSecurityEvent) {
   const supabase = createClient();
   if (typeof supabase.rpc !== "function") return;
   const device = coarseDevice(typeof navigator === "undefined" ? null : navigator.userAgent).slice(0, 64);
   await supabase.rpc("record_security_event", { p_kind: kind, p_device: device });
+  invalidateQueries(QUERY_KEYS.securityOverview);
 }
 
 export function VaultSessionProvider({ children, userId: userIdProp, repo, cache }: VaultSessionProviderProps) {
   const [controller] = useState<VaultSessionController>(() =>
     createVaultSessionController({
-      channel: typeof window === "undefined" ? null : createBroadcastLockChannel(),
+      channel: typeof window === "undefined" ? null : createPreferenceLockChannel(),
       createCore: (userId) =>
         createVaultSessionCore({
           userId,
-          repo: repo ?? createSupabaseKeyringRepo(createClient()),
+          repo: repo ?? shareKeyringLoads(createSupabaseKeyringRepo(createClient())),
           cache: cache === undefined ? createIdbKeyringCache() : cache,
+          deviceKeys: createIdbDeviceKeyStore(),
+          isStayUnlocked: () => isStayUnlocked(),
+          canRestoreDeviceKey: () => !isPasswordHandoffReady(),
           limiter: createAttemptLimiter({ storage: safeLocalStorage() }),
           isOfflineEnabled: () => isOfflineEnabled(),
           recordEvent: recordSecurityEvent,
@@ -85,6 +117,7 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
   );
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   const prefs = useSyncExternalStore(subscribeLockPreferences, getLockPreferencesSnapshot, getServerLockPreferences);
+  const stayUnlocked = useSyncExternalStore(subscribeLockPreferences, isStayUnlocked, () => false);
 
   useEffect(() => {
     if (userIdProp) {
@@ -128,11 +161,19 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
   const userId = state.userId;
   useEffect(() => {
     if (!unlocked || !userId) return;
+    const unlockedAt = Date.now();
+    let first = true;
+    const verify = async () => {
+      const initial = first;
+      first = false;
+      if (initial && (await recentKeyringLoad(userId, unlockedAt - UNLOCK_CHECK_REUSE_MS))) return;
+      if ((await controller.verifyKeyring()) === "signed_out") notifySessionEnded("ended");
+    };
     return watchKeyring({
-      check: () => void controller.verifyKeyring(),
-      subscribeRemote: repo ? undefined : (onChange) => subscribeKeyringChanges(createClient(), userId, onChange),
+      check: () => void verify(),
+      subscribeRemote: (onChange) => subscribeKeyringChange(userId, onChange),
     });
-  }, [controller, unlocked, userId, repo]);
+  }, [controller, unlocked, userId]);
 
   useEffect(() => {
     const onOnline = () => void controller.refresh();
@@ -156,13 +197,24 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
       retry: controller.refresh,
       onLock: controller.onLock,
       autoLockMinutes: prefs.autoLockMinutes,
-      setAutoLockMinutes,
+      setAutoLockMinutes: (minutes) => {
+        setAutoLockMinutes(minutes);
+        void (isStayUnlocked() ? controller.saveDeviceKey() : controller.forgetDeviceKey());
+      },
       lockOnHide: prefs.lockOnHide,
-      setLockOnHide,
+      setLockOnHide: (enabled) => {
+        setLockOnHide(enabled);
+        void (isStayUnlocked() ? controller.saveDeviceKey() : controller.forgetDeviceKey());
+      },
       hideGraceSeconds: prefs.hideGraceSeconds,
       setHideGraceSeconds,
+      stayUnlocked,
+      setStayUnlocked: (enabled) => {
+        setStayUnlocked(enabled);
+        void (isStayUnlocked() ? controller.saveDeviceKey() : controller.forgetDeviceKey());
+      },
     }),
-    [controller, state, prefs],
+    [controller, state, prefs, stayUnlocked],
   );
 
   return <VaultSessionContext value={value}>{children}</VaultSessionContext>;

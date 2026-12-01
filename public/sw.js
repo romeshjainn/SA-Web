@@ -1,4 +1,4 @@
-/* Vault service worker. Caches only the app shell and static assets; never vault data. */
+/* Vault service worker. Caches static assets; caches page shells only while offline access is on; never vault data. */
 "use strict";
 
 // <sw-rules> generated from lib/pwa/sw-rules.ts — kept identical by tests/pwa/sw-sync.test.ts
@@ -6,10 +6,12 @@ const SW_VERSION = "v1";
 const CACHE_PREFIX = "vault-";
 const SHELL_CACHE = CACHE_PREFIX + "shell-" + SW_VERSION;
 const STATIC_CACHE = CACHE_PREFIX + "static-" + SW_VERSION;
+const SHELL_CACHE_PREFIX = CACHE_PREFIX + "shell-";
 const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE];
 const MAX_SHELL_ENTRIES = 40;
 const MAX_STATIC_ENTRIES = 300;
 const NEVER_CACHE_PREFIXES = ["/api", "/s", "/login"];
+const OFFLINE_FALLBACK_PREFIXES = ["/login"];
 const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest"];
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 const STATIC_EXACT = ["/favicon.ico"];
@@ -20,6 +22,12 @@ function isNeverCachedPath(pathname) {
     if (NEVER_CACHE_EXACT.indexOf(pathname) !== -1)
         return true;
     return NEVER_CACHE_PREFIXES.some((route) => matchesRoute(pathname, route));
+}
+function hasOfflineFallbackOnly(pathname) {
+    return OFFLINE_FALLBACK_PREFIXES.some((route) => matchesRoute(pathname, route));
+}
+function isImmutableAssetPath(pathname) {
+    return pathname.startsWith("/_next/static/");
 }
 function isStaticAssetPath(pathname) {
     if (STATIC_EXACT.indexOf(pathname) !== -1)
@@ -50,18 +58,18 @@ function classifyRequest(request, origin) {
         return "bypass";
     if (request.headers.get("authorization") !== null)
         return "bypass";
-    if (isNeverCachedPath(url.pathname))
-        return "bypass";
     if (isRscRequest(url, request.headers))
+        return "bypass";
+    const isDocument = request.mode === "navigate" && (request.destination === "document" || request.destination === "");
+    if (hasOfflineFallbackOnly(url.pathname))
+        return isDocument ? "network" : "bypass";
+    if (isNeverCachedPath(url.pathname))
         return "bypass";
     if (isStaticAssetPath(url.pathname))
         return "static";
     if (url.pathname.startsWith("/_next/"))
         return "bypass";
-    if (request.mode === "navigate" && (request.destination === "document" || request.destination === "")) {
-        return "navigation";
-    }
-    return "bypass";
+    return isDocument ? "navigation" : "bypass";
 }
 const NEXT_DYNAMIC_CACHE_CONTROL = "private, no-cache, no-store, max-age=0, must-revalidate";
 function hasNoStoreOrPrivate(cacheControl) {
@@ -77,7 +85,7 @@ function isNextDynamicShell(headers) {
     return cacheControl === NEXT_DYNAMIC_CACHE_CONTROL && !carriesAuthNoStore(headers);
 }
 function isCacheableResponse(response, strategy) {
-    if (strategy === "bypass")
+    if (strategy === "bypass" || strategy === "network")
         return false;
     if (response.status !== 200)
         return false;
@@ -132,13 +140,15 @@ const OFFLINE_PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src
 function offlinePageHtml(pathname) {
     const retry = escapeHtml(pathname.startsWith("/") && !pathname.startsWith("//") ? pathname : "/");
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
+        '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fc">' +
+        '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d12">' +
         '<meta name="robots" content="noindex"><title>Offline · Vault</title><style>' +
         ":root{color-scheme:light dark;--bg:oklch(0.982 0.004 255);--fg:oklch(0.19 0.02 262);--card:oklch(1 0 0);" +
         "--muted:oklch(0.5 0.016 260);--border:oklch(0.918 0.007 258);--primary:oklch(0.4 0.1 265);--primary-fg:oklch(0.985 0.004 250)}" +
         "@media (prefers-color-scheme:dark){:root{--bg:oklch(0.16 0.01 260);--fg:oklch(0.96 0.005 250);--card:oklch(0.205 0.012 260);" +
         "--muted:oklch(0.7 0.012 255);--border:oklch(1 0 0 / 9%);--primary:oklch(0.8 0.09 265);--primary-fg:oklch(0.18 0.035 265)}}" +
-        "*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px;" +
+        "*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));" +
         "background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}" +
         "main{width:100%;max-width:400px;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:24px;text-align:center}" +
         ".mark{display:inline-flex;width:40px;height:40px;align-items:center;justify-content:center;border-radius:10px;background:var(--primary);color:var(--primary-fg)}" +
@@ -151,10 +161,12 @@ function offlinePageHtml(pathname) {
         '<span class="mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M2 2l20 20"/><path d="M5.78 5.78A6 6 0 0 0 7 17h10"/><path d="M21 15.3A4.5 4.5 0 0 0 17.5 9h-1.79A7 7 0 0 0 9.4 4.6"/></svg></span>' +
         "<h1>You're offline</h1>" +
-        "<p>This page hasn't been saved on this device yet. Reconnect to open it, or go to a page you've visited before.</p>" +
+        "<p>This page isn't saved on this device. Reconnect to open it.</p>" +
         '<div class="actions"><a class="primary" href="' +
         retry +
-        '">Try again</a><a class="secondary" href="/">Go to overview</a></div>' +
+        '">Try again</a>' +
+        (retry === "/" ? "" : '<a class="secondary" href="/">Go to overview</a>') +
+        "</div>" +
         "</main></body></html>");
 }
 // </sw-rules>
@@ -175,6 +187,19 @@ async function trimCache(cacheName, maxEntries) {
   }
 }
 
+async function isShellEnabled() {
+  return caches.has(SHELL_CACHE);
+}
+
+async function storeShell(url, response) {
+  if (await isShellEnabled()) await storeResponse(SHELL_CACHE, shellCacheKey(url), response, MAX_SHELL_ENTRIES);
+}
+
+async function carryShellOptIn() {
+  const names = await caches.keys();
+  if (names.some((name) => name.startsWith(SHELL_CACHE_PREFIX))) await caches.open(SHELL_CACHE);
+}
+
 async function storeResponse(cacheName, key, response, maxEntries) {
   try {
     const cache = await caches.open(cacheName);
@@ -189,11 +214,12 @@ async function warmUrls(urls) {
   const origin = self.location.origin;
   const unique = Array.from(new Set(urls.filter((url) => isWarmableUrl(url, origin)))).slice(0, MAX_SHELL_ENTRIES);
   for (const candidate of unique) {
+    if (!(await isShellEnabled())) return;
     const url = new URL(candidate, origin).href;
     try {
       const response = await fetch(url, { credentials: "same-origin", redirect: "follow", cache: "no-cache" });
       if (isCacheableResponse(response, "navigation")) {
-        await storeResponse(SHELL_CACHE, shellCacheKey(url), response, MAX_SHELL_ENTRIES);
+        await storeShell(url, response);
       }
     } catch {
       return;
@@ -206,20 +232,38 @@ async function clearAllCaches() {
   await Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX)).map((name) => caches.delete(name)));
 }
 
+function offlineResponse(request) {
+  return new Response(offlinePageHtml(new URL(request.url).pathname), { status: 503, headers: OFFLINE_HEADERS });
+}
+
+async function fetchNavigation(event) {
+  const preload = event.preloadResponse ? await event.preloadResponse : undefined;
+  return preload || fetch(event.request);
+}
+
+async function handleNetworkNavigation(event) {
+  try {
+    return await fetchNavigation(event);
+  } catch {
+    return offlineResponse(event.request);
+  }
+}
+
 async function handleNavigation(event) {
   const request = event.request;
   try {
-    const preload = event.preloadResponse ? await event.preloadResponse : undefined;
-    const response = preload || (await fetch(request));
+    const response = await fetchNavigation(event);
     if (isCacheableResponse(response, "navigation")) {
-      event.waitUntil(storeResponse(SHELL_CACHE, shellCacheKey(request.url), response.clone(), MAX_SHELL_ENTRIES));
+      event.waitUntil(storeShell(request.url, response.clone()));
     }
     return response;
   } catch {
-    const cache = await caches.open(SHELL_CACHE);
-    const cached = await cache.match(shellCacheKey(request.url));
-    if (cached) return cached;
-    return new Response(offlinePageHtml(new URL(request.url).pathname), { status: 503, headers: OFFLINE_HEADERS });
+    if (await isShellEnabled()) {
+      const cache = await caches.open(SHELL_CACHE);
+      const cached = await cache.match(shellCacheKey(request.url));
+      if (cached) return cached;
+    }
+    return offlineResponse(request);
   }
 }
 
@@ -227,6 +271,7 @@ async function handleStatic(event) {
   const request = event.request;
   const cache = await caches.open(STATIC_CACHE);
   const cached = await cache.match(request);
+  if (cached && isImmutableAssetPath(new URL(request.url).pathname)) return cached;
   const network = fetch(request)
     .then((response) => {
       if (isCacheableResponse(response, "static")) {
@@ -244,7 +289,7 @@ async function handleStatic(event) {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(warmUrls(["/"]));
+  event.waitUntil(carryShellOptIn().then(() => warmUrls(["/"])));
 });
 
 self.addEventListener("activate", (event) => {
@@ -263,6 +308,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const strategy = classifyRequest(event.request, self.location.origin);
   if (strategy === "navigation") event.respondWith(handleNavigation(event));
+  else if (strategy === "network") event.respondWith(handleNetworkNavigation(event));
   else if (strategy === "static") event.respondWith(handleStatic(event));
 });
 
@@ -275,7 +321,12 @@ self.addEventListener("message", (event) => {
   if (data.type === "SKIP_WAITING") {
     event.waitUntil(self.skipWaiting());
   } else if (data.type === "WARM_URLS" && Array.isArray(data.urls)) {
-    event.waitUntil(warmUrls(data.urls.slice(0, MAX_SHELL_ENTRIES)).then(() => reply({ type: "WARMED" })));
+    event.waitUntil(
+      caches
+        .open(SHELL_CACHE)
+        .then(() => warmUrls(data.urls.slice(0, MAX_SHELL_ENTRIES)))
+        .then(() => reply({ type: "WARMED" })),
+    );
   } else if (data.type === "CLEAR_CACHES") {
     event.waitUntil(clearAllCaches().then(() => reply({ type: "CLEARED" })));
   } else if (data.type === "GET_VERSION") {

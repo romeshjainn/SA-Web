@@ -9,6 +9,7 @@ const ownAddresses = Object.values(networkInterfaces()).flatMap((entries) => (en
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: { staleTimes: { dynamic: 300, static: 300 } },
   allowedDevOrigins: isDev ? ownAddresses : undefined,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,

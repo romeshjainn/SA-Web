@@ -3,6 +3,7 @@ import { createSyncEngine, type SyncEngine, type SyncSupabaseClient } from "@/li
 import { openLocalDb } from "@/lib/sync/local-db";
 import { setOfflineEnabled } from "@/lib/sync/offline-flag";
 import { createLogger } from "@/lib/security/logger";
+import { clearDeviceKey } from "@/lib/vault/device-key-store";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 
 export const SIGN_OUT_FLUSH_TIMEOUT_MS = 5_000;
@@ -43,6 +44,7 @@ export async function clearLocalDataOnSignOut(options: SignOutCleanupOptions): P
   const disableShell = options.disableShell ?? disableOfflineShell;
   let result: SignOutCleanupResult = { removed: false, keptPendingChanges: 0 };
 
+  await clearDeviceKey(userId).catch(() => undefined);
   if (options.engine) await options.engine.stop().catch(() => undefined);
 
   const flusher = createSyncEngine({

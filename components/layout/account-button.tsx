@@ -3,14 +3,9 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { Loader2, Lock, LogOut, Settings } from "lucide-react";
-import { toast } from "sonner";
 import { initialsOf } from "@/lib/format";
 import { useVault, useVaultSync } from "@/lib/vault-store";
-import { createClient } from "@/lib/supabase/client";
-import { clearLocalDataOnSignOut } from "@/lib/sync/sign-out-cleanup";
-import { markSigningOut } from "@/lib/auth/session-signal";
 import { useVaultSession } from "@/lib/vault/session-provider";
-import { signOut } from "@/app/(auth)/actions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,29 +16,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSignOut } from "@/components/auth/use-sign-out";
 import { SessionWatchdog } from "@/components/auth/session-watchdog";
 
 export function AccountButton() {
   const { profile } = useVault();
-  const { lock, lockAndWipe, userId } = useVaultSession();
+  const { lock } = useVaultSession();
   const { engine } = useVaultSync();
+  const signOut = useSignOut(engine);
   const [signingOut, startSignOut] = useTransition();
   const name = profile.name.trim();
   const title = name || "Your vault";
   const initials = initialsOf(name) || "V";
 
   function handleSignOut() {
-    startSignOut(async () => {
-      markSigningOut();
-      try {
-        if (userId) await clearLocalDataOnSignOut({ userId, supabase: createClient(), engine }).catch(() => undefined);
-        await lockAndWipe().catch(() => undefined);
-        await signOut();
-      } catch {
-        markSigningOut(false);
-        toast.error("Couldn't sign out", { description: "Check your connection and try again." });
-      }
-    });
+    startSignOut(signOut);
   }
 
   return (

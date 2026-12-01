@@ -247,7 +247,6 @@ export function BankAccountDetails({
           <dl className="divide-y">
             <CopyField label="Account type" value={account.type} copyable={false} />
             <CopyField label={banks[account.bank].customerIdLabel} value={account.customerId} mono />
-            {account.jointHolder && <CopyField label="Joint holder" value={account.jointHolder} />}
             <CopyField label="Nominee" value={account.nominee} copyable={false} />
             <CopyField label="Opened on" value={account.openedOn && formatDate(account.openedOn)} copyable={false} />
             <ContactRow label="Registered mobile" contact={mobile} />

@@ -1,8 +1,9 @@
 export const AUTO_LOCK_MINUTES_KEY = "vault:auto-lock-minutes";
 export const LOCK_ON_HIDE_KEY = "vault:lock-on-hide";
 export const HIDE_GRACE_SECONDS_KEY = "vault:lock-on-hide-grace-seconds";
+export const STAY_UNLOCKED_KEY = "vault:stay-unlocked";
 
-export const AUTO_LOCK_MINUTE_OPTIONS = [1, 5, 15, 30, 60] as const;
+export const AUTO_LOCK_MINUTE_OPTIONS = [1, 5, 15, 30, 60, 0] as const;
 export const HIDE_GRACE_SECOND_OPTIONS = [0, 15, 30, 60, 300] as const;
 export const DEFAULT_AUTO_LOCK_MINUTES = 5;
 export const DEFAULT_HIDE_GRACE_SECONDS = 30;
@@ -52,6 +53,16 @@ export function readLockPreferences(store: PrefStorage | null = storage()): Lock
   };
 }
 
+export function isStayUnlocked(store: PrefStorage | null = storage()): boolean {
+  try {
+    if (!store || store.getItem(STAY_UNLOCKED_KEY) === "0") return false;
+  } catch {
+    return false;
+  }
+  const prefs = readLockPreferences(store);
+  return prefs.autoLockMinutes === 0 && !prefs.lockOnHide;
+}
+
 const listeners = new Set<() => void>();
 let snapshot: LockPreferences | null = null;
 
@@ -80,7 +91,7 @@ export function getServerLockPreferences(): LockPreferences {
 export function subscribeLockPreferences(listener: () => void): () => void {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === null || [AUTO_LOCK_MINUTES_KEY, LOCK_ON_HIDE_KEY, HIDE_GRACE_SECONDS_KEY].includes(event.key)) emit();
+    if (event.key === null || [AUTO_LOCK_MINUTES_KEY, LOCK_ON_HIDE_KEY, HIDE_GRACE_SECONDS_KEY, STAY_UNLOCKED_KEY].includes(event.key)) emit();
   };
   if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
   return () => {
@@ -100,11 +111,16 @@ export function setAutoLockMinutes(minutes: number) {
   if (!AUTO_LOCK_MINUTE_OPTIONS.includes(minutes as (typeof AUTO_LOCK_MINUTE_OPTIONS)[number])) {
     throw new RangeError("Unsupported auto-lock duration");
   }
+  if (minutes === 0 && readLockPreferences().autoLockMinutes !== 0) setStayUnlocked(true);
   write(AUTO_LOCK_MINUTES_KEY, String(minutes));
 }
 
 export function setLockOnHide(enabled: boolean) {
   write(LOCK_ON_HIDE_KEY, enabled ? "1" : "0");
+}
+
+export function setStayUnlocked(enabled: boolean) {
+  write(STAY_UNLOCKED_KEY, enabled ? "1" : "0");
 }
 
 export function setHideGraceSeconds(seconds: number) {

@@ -8,6 +8,8 @@ import {
 } from "@/app/(app)/settings/_lib/account-actions";
 import { ACCOUNT_MESSAGES, changeAccountPasswordSchema, deleteAccountSchema } from "@/app/(app)/settings/_lib/account-schemas";
 
+const VERIFIER = `Vk1${"a".repeat(43)}`;
+const LOGIN_KDF = JSON.stringify({ alg: "argon2id", v: 19, memoryKiB: 65536, iterations: 3, parallelism: 1, salt: "AAAAAAAAAAAAAAAAAAAAAA" });
 const USER = { id: "7f0c1f7e-5d7a-4f43-9d6b-0b1a2c3d4e5f", email: "owner@example.com" };
 
 type Tree = Record<string, Record<string, string[]>>;
@@ -63,6 +65,10 @@ function deps(overrides: Partial<AccountDeps> = {}, admin = fakeAdmin({}).admin)
       calls.order.push("update");
       return "ok";
     },
+    signInAgain: async () => {
+      calls.order.push("sign-in");
+      return true;
+    },
     recordEvent: async (kind) => {
       calls.events.push(kind);
       calls.order.push(`event:${kind}`);
@@ -77,22 +83,12 @@ function deps(overrides: Partial<AccountDeps> = {}, admin = fakeAdmin({}).admin)
 }
 
 describe("account schemas", () => {
-  it("requires matching, different, long enough passwords", () => {
-    expect(changeAccountPasswordSchema.safeParse({ currentPassword: "x", password: "short", confirmPassword: "short" }).success).toBe(false);
-    expect(
-      changeAccountPasswordSchema.safeParse({ currentPassword: "Same-Password-1", password: "Same-Password-1", confirmPassword: "Same-Password-1" }).success,
-    ).toBe(false);
-    expect(
-      changeAccountPasswordSchema.safeParse({ currentPassword: "Old-Password-1", password: "New-Password-12", confirmPassword: "New-Password-13" }).success,
-    ).toBe(false);
-    expect(
-      changeAccountPasswordSchema.safeParse({ currentPassword: "Old-Password-1", password: "New-Password-12", confirmPassword: "New-Password-12" }).success,
-    ).toBe(true);
-  });
-
-  it("rejects passwords over the bcrypt byte limit", () => {
-    const long = "é".repeat(40);
-    expect(changeAccountPasswordSchema.safeParse({ currentPassword: "a", password: long, confirmPassword: long }).success).toBe(false);
+  it("requires a new derived verifier with KDF parameters", () => {
+    const valid = { currentPassword: "Old-Password-1", password: VERIFIER, loginKdf: LOGIN_KDF };
+    expect(changeAccountPasswordSchema.safeParse(valid).success).toBe(true);
+    expect(changeAccountPasswordSchema.safeParse({ ...valid, currentPassword: VERIFIER }).success).toBe(false);
+    expect(changeAccountPasswordSchema.safeParse({ ...valid, password: "New-Password-12" }).success).toBe(false);
+    expect(changeAccountPasswordSchema.safeParse({ ...valid, loginKdf: "{}" }).success).toBe(false);
   });
 
   it("requires the exact DELETE confirmation", () => {
@@ -205,15 +201,15 @@ describe("runDeleteAccount", () => {
 });
 
 describe("runChangeAccountPassword", () => {
-  const valid = { currentPassword: "Current-Pass-123", password: "Brand-New-Pass-9", confirmPassword: "Brand-New-Pass-9" };
+  const valid = { currentPassword: "Current-Pass-123", password: VERIFIER, loginKdf: LOGIN_KDF };
 
-  it("verifies, updates, records the event, then clears this session", async () => {
+  it("verifies, updates, records the event, then signs this device in again", async () => {
     const { deps: d, calls } = deps();
     const result = await runChangeAccountPassword(d, form(valid));
     expect(result).toEqual({ status: "success", message: ACCOUNT_MESSAGES.passwordUpdated });
-    expect(calls.updatePassword).toEqual(["Brand-New-Pass-9"]);
+    expect(calls.updatePassword).toEqual([VERIFIER]);
     expect(calls.events).toEqual(["account_password_changed"]);
-    expect(calls.order).toEqual(["update", "event:account_password_changed", "local"]);
+    expect(calls.order).toEqual(["update", "event:account_password_changed", "sign-in"]);
   });
 
   it("treats a failed event log as non-fatal", async () => {
@@ -223,7 +219,7 @@ describe("runChangeAccountPassword", () => {
       },
     });
     expect((await runChangeAccountPassword(d, form(valid))).status).toBe("success");
-    expect(calls.signOutLocal).toBe(1);
+    expect(calls.signOutLocal).toBe(0);
   });
 
   it("maps a wrong current password to the current password field", async () => {

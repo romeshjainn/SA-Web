@@ -318,6 +318,15 @@ export type CreditCard = {
   links?: ItemRef[];
 };
 
+export type HoldingKind = "wallet" | "cash" | "mutual-fund" | "stock";
+
+export type Holding = {
+  id: string;
+  kind: HoldingKind;
+  name: string;
+  amount: number;
+};
+
 export type NoteType = "note" | "link";
 
 export type ChecklistItem = { id: string; text: string; done: boolean };

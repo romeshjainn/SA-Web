@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryCache } from "@/lib/query/query-cache";
+import { QueryCacheProvider } from "@/lib/query/use-query";
 
 const USER = "7f0c1f7e-5d7a-4f43-9d6b-0b1a2c3d4e5f";
 const CURRENT = "0b7f6c1e-3a2d-4e5f-8a9b-1c2d3e4f5a6b";
@@ -47,7 +49,7 @@ vi.mock("@/app/(app)/settings/actions", () => ({
   changeAccountPassword: mocks.changeAccountPassword,
   deleteAccount: async () => ({ status: "idle" }),
 }));
-vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined }));
+vi.mock("@/app/(auth)/actions", () => ({ getLoginParams: async () => ({ mode: "legacy" }), signOut: async () => undefined }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     rpc: mocks.rpc,
@@ -139,7 +141,7 @@ afterEach(() => {
 
 describe("Sessions & devices", () => {
   it("lists sessions with parsed devices, masked IPs and recorded locations only", async () => {
-    await act(async () => root.render(<SecuritySettings />));
+    await act(async () => root.render(<QueryCacheProvider cache={createQueryCache()}><SecuritySettings /></QueryCacheProvider>));
     await flush();
     const list = document.querySelector('[aria-label="Active sessions"]')!;
     expect(list.querySelectorAll("li")).toHaveLength(2);
@@ -153,7 +155,7 @@ describe("Sessions & devices", () => {
   });
 
   it("shows recent security activity", async () => {
-    await act(async () => root.render(<SecuritySettings />));
+    await act(async () => root.render(<QueryCacheProvider cache={createQueryCache()}><SecuritySettings /></QueryCacheProvider>));
     await flush();
     const activity = document.querySelector('[aria-label="Recent security activity"]')!;
     expect(activity.textContent).toContain("Account password changed");
@@ -162,7 +164,7 @@ describe("Sessions & devices", () => {
 
   it("revokes one session after confirmation and refreshes", async () => {
     mocks.rpcResults.revoke_my_session = { data: true, error: null };
-    await act(async () => root.render(<SecuritySettings />));
+    await act(async () => root.render(<QueryCacheProvider cache={createQueryCache()}><SecuritySettings /></QueryCacheProvider>));
     await flush();
     act(() => document.querySelector<HTMLButtonElement>('[aria-label="Sign out Safari on iOS"]')!.click());
     await flush();
@@ -178,7 +180,7 @@ describe("Sessions & devices", () => {
 
   it("signs out everywhere and ends this session too", async () => {
     mocks.rpcResults.revoke_all_my_sessions = { data: 2, error: null };
-    await act(async () => root.render(<SecuritySettings />));
+    await act(async () => root.render(<QueryCacheProvider cache={createQueryCache()}><SecuritySettings /></QueryCacheProvider>));
     await flush();
     act(() => button("Sign out everywhere").click());
     await flush();
@@ -192,7 +194,7 @@ describe("Sessions & devices", () => {
 
   it("ends the session when the server says it was revoked", async () => {
     mocks.rpcResults.list_my_sessions = { error: { code: "42501", message: "VAULT_SESSION_REVOKED" } };
-    await act(async () => root.render(<SecuritySettings />));
+    await act(async () => root.render(<QueryCacheProvider cache={createQueryCache()}><SecuritySettings /></QueryCacheProvider>));
     await flush();
     expect(byText(/This session has ended/)).toBeTruthy();
     act(() => button("Sign in again").click());
@@ -201,41 +203,12 @@ describe("Sessions & devices", () => {
 
   it("shows a retryable error state", async () => {
     mocks.rpcResults.list_my_sessions = { error: { message: "fetch failed" } };
-    await act(async () => root.render(<SecuritySettings />));
+    await act(async () => root.render(<QueryCacheProvider cache={createQueryCache()}><SecuritySettings /></QueryCacheProvider>));
     await flush();
     expect(byText(/Sessions couldn't be loaded/)).toBeTruthy();
     mocks.rpcResults.list_my_sessions = { data: [], error: null };
     await act(async () => button("Retry").click());
     await flush();
     expect(byText(/No active sessions were found/)).toBeTruthy();
-  });
-});
-
-describe("Change account password", () => {
-  function openDialog() {
-    const row = byText("Account password", "p")!.closest("div")!.parentElement!;
-    const change = [...row.querySelectorAll("button")].find((el) => el.textContent?.includes("Change"))!;
-    act(() => change.click());
-  }
-
-  it("ends every session on success", async () => {
-    mocks.changeAccountPassword.mockResolvedValueOnce({ status: "success", message: "ok" });
-    await act(async () => root.render(<SecuritySettings />));
-    openDialog();
-    await flush();
-    await act(async () => (document.getElementById("change-account-password-form") as HTMLFormElement).requestSubmit());
-    await flush();
-    expect(mocks.endClientSession).toHaveBeenCalledWith(expect.objectContaining({ reason: "password-changed", userId: USER }));
-  });
-
-  it("focuses the first invalid field", async () => {
-    mocks.changeAccountPassword.mockResolvedValueOnce({ status: "error", fieldErrors: { password: "Use at least 12 characters." } });
-    await act(async () => root.render(<SecuritySettings />));
-    openDialog();
-    await flush();
-    await act(async () => (document.getElementById("change-account-password-form") as HTMLFormElement).requestSubmit());
-    await flush();
-    expect(document.activeElement?.id).toBe("account-new-password");
-    expect(document.getElementById("account-new-password")?.getAttribute("aria-invalid")).toBe("true");
   });
 });

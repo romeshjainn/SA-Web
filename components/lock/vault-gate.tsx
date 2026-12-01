@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useVaultSession, VaultSessionProvider } from "@/lib/vault/session-provider";
 import { LockScreen } from "@/components/lock/lock-screen";
 import { LockShell } from "@/components/lock/lock-shell";
+import { RecoveryKeyHoldContext } from "@/components/lock/recovery-key-hold";
 import { RecoveryKeyStep } from "@/components/lock/recovery-key-step";
 import { RecoveryUnlock } from "@/components/lock/recovery-unlock";
 import { SetupMasterPassword } from "@/components/lock/setup-master-password";
+import { usePasswordHandoff } from "@/components/lock/use-password-handoff";
 import { VaultLoading } from "@/components/lock/vault-loading";
 import { VaultUnavailable } from "@/components/lock/vault-unavailable";
 import { SessionWatchdog } from "@/components/auth/session-watchdog";
 
-type PendingRecoveryKey = { key: string | null; reason: "setup" | "recovery" };
+type PendingRecoveryKey = { key: string | null; reason: "setup" | "recovery" | "regenerated"; password?: string };
 
 type VaultGateProps = {
   userId?: string;
@@ -32,16 +34,46 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<PendingRecoveryKey | null>(null);
   const [mode, setMode] = useState<"password" | "recovery">("password");
 
+  const { waiting, ready, holding, mismatch, begin, cancel, complete, attempt } = usePasswordHandoff();
+
+  const heldKey = useRef<string | null>(null);
+  const holdKey = useCallback((recoveryKey: string | null) => {
+    heldKey.current = recoveryKey;
+  }, []);
+
   useEffect(
     () =>
-      onLock(() => {
-        setPending(null);
+      onLock((reason) => {
+        const held = heldKey.current;
+        heldKey.current = null;
+        const keep = reason !== "signed_out";
+        setPending((current) => {
+          if (!keep) return null;
+          if (held) return { key: held, reason: "regenerated" };
+          return current?.key ? { key: current.key, reason: current.reason } : null;
+        });
         setMode("password");
       }),
     [onLock],
   );
 
-  if (session.status === "unlocked" && !pending) return children;
+  useEffect(() => {
+    if (!ready || (session.status !== "locked" && session.status !== "needs-setup")) return;
+    void attempt({
+      onStart: () => setPending({ key: null, reason: "setup" }),
+      onCreated: (key, password) => setPending({ key, reason: "setup", password }),
+      onFailed: () => setPending(null),
+    });
+  }, [ready, session.status, attempt]);
+
+  function finishRecoveryKey() {
+    if (pending?.password) void complete(pending.password);
+    setPending(null);
+  }
+
+  if (session.status === "unlocked" && !pending && !holding) {
+    return <RecoveryKeyHoldContext value={holdKey}>{children}</RecoveryKeyHoldContext>;
+  }
 
   let screen: React.ReactNode;
   const expect = (reason: PendingRecoveryKey["reason"]) => ({
@@ -54,23 +86,31 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
       pending.key === null ? (
         <VaultLoading />
       ) : (
-        <RecoveryKeyStep recoveryKey={pending.key} reason={pending.reason} onDone={() => setPending(null)} />
+        <RecoveryKeyStep recoveryKey={pending.key} reason={pending.reason} onDone={finishRecoveryKey} />
       );
+  } else if (session.status === "unlocked" || (waiting && session.status !== "loading")) {
+    screen = <VaultLoading />;
   } else if (session.status === "needs-setup") {
-    screen = <SetupMasterPassword {...expect("setup")} onCreated={(key) => setPending({ key, reason: "setup" })} />;
+    screen = <SetupMasterPassword {...expect("setup")} onCreated={(key, password) => setPending({ key, reason: "setup", password })} />;
   } else if (session.status === "locked") {
     screen =
       mode === "recovery" ? (
         <RecoveryUnlock
           {...expect("recovery")}
           onBack={() => setMode("password")}
-          onRecovered={(key) => {
-            setPending({ key, reason: "recovery" });
+          onRecovered={(key, password) => {
+            setPending({ key, reason: "recovery", password });
             setMode("password");
           }}
         />
       ) : (
-        <LockScreen onForgot={() => setMode("recovery")} />
+        <LockScreen
+          mismatch={mismatch}
+          onStart={begin}
+          onUnlocked={complete}
+          onFailed={cancel}
+          onForgot={() => setMode("recovery")}
+        />
       );
   } else if (session.loadError) {
     screen = <VaultUnavailable error={session.loadError} onRetry={session.retry} />;

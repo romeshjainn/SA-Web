@@ -14,7 +14,8 @@ export type VaultSessionErrorCode =
   | "network"
   | "server"
   | "signed_out"
-  | "corrupt_keyring";
+  | "corrupt_keyring"
+  | "insecure_context";
 
 const MESSAGES: Record<VaultSessionErrorCode, string> = {
   locked: "Vault is locked.",
@@ -33,6 +34,7 @@ const MESSAGES: Record<VaultSessionErrorCode, string> = {
   server: "Vault couldn't save this change. Try again.",
   signed_out: "You're signed out. Sign in again to open your vault.",
   corrupt_keyring: "Your vault keys couldn't be read. Contact support before making changes.",
+  insecure_context: "This address can't encrypt your vault. Open Vault over HTTPS or on localhost.",
 };
 
 export class VaultSessionError extends Error {

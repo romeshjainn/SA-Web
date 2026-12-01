@@ -15,3 +15,7 @@ export function fileKeyAad(userId: string, attachmentId: string): string {
 export function keyringAad(userId: string, kind: "master" | "recovery"): string {
   return `${PREFIX}:${userId}:keyring:${kind}`;
 }
+
+export function queryAad(userId: string, key: string): string {
+  return `${PREFIX}:${userId}:query:${key}`;
+}

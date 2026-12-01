@@ -3,7 +3,7 @@ import { BrandMark } from "@/components/layout/brand-mark";
 
 export function LockShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-1 flex-col items-center px-4 py-10 md:justify-center md:py-16">
+    <div className="flex min-h-dvh flex-1 flex-col items-center px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] md:justify-center md:py-16">
       <div className="flex w-full max-w-sm flex-col">
         <div className="mx-auto mb-8 flex min-h-11 items-center gap-2.5 px-1">
           <BrandMark />

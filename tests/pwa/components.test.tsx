@@ -131,16 +131,25 @@ describe("<PwaController />", () => {
     for (let index = 0; index < 10; index += 1) await act(async () => undefined);
   };
 
-  it("does nothing while offline mode is off except cleaning up old workers", async () => {
-    const stale = new FakeRegistration();
-    stale.active = new FakeWorker("https://vault.example/sw.js");
-    container.registrations.push(stale);
-    fakeCaches.names.add("vault-shell-v1");
-    act(() => root.render(<PwaController enabledInDevelopment />));
+  it("registers without saving pages while offline mode is off", async () => {
+    fakeCaches.names = new Set(["vault-shell-v1", "vault-static-v1"]);
+    act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/"]} />));
     await flush();
-    expect(container.registerCalls).toHaveLength(0);
-    expect(stale.unregistered).toBe(true);
-    expect(fakeCaches.names.size).toBe(0);
+    expect(container.registerCalls).toHaveLength(1);
+    expect(container.nextRegistration.active!.messages).toEqual([]);
+    expect([...fakeCaches.names]).toEqual(["vault-static-v1"]);
+  });
+
+  it("leaves warming to the signed-in app on the login screen", async () => {
+    setOfflineEnabled(true);
+    act(() => root.render(<PwaController enabledInDevelopment warm={false} warmUrls={["/"]} />));
+    await flush();
+    expect(container.nextRegistration.active!.messages).toEqual([]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/"]} />));
+    await flush();
+    expect(container.nextRegistration.active!.messages).toEqual([{ type: "WARM_URLS", urls: ["/"] }]);
   });
 
   it("registers, warms once per session and offers updates when enabled", async () => {
@@ -168,16 +177,15 @@ describe("<PwaController />", () => {
     expect(registration.active!.messages).toHaveLength(1);
   });
 
-  it("unregisters and clears caches when offline mode is turned off", async () => {
+  it("keeps the worker and deletes page shells when offline mode is turned off", async () => {
     setOfflineEnabled(true);
     act(() => root.render(<PwaController enabledInDevelopment />));
     await flush();
     fakeCaches.names = new Set(["vault-shell-v1", "vault-static-v1"]);
     act(() => setOfflineEnabled(false));
     await flush();
-    expect(container.nextRegistration.unregistered).toBe(true);
-    expect(fakeCaches.names.size).toBe(0);
-    expect(toastMock.dismiss).toHaveBeenCalledWith("vault-app-update");
+    expect(container.nextRegistration.unregistered).toBe(false);
+    expect([...fakeCaches.names]).toEqual(["vault-static-v1"]);
   });
 
   it("does not register outside production unless allowed", async () => {
@@ -185,5 +193,16 @@ describe("<PwaController />", () => {
     act(() => root.render(<PwaController />));
     await flush();
     expect(container.registerCalls).toHaveLength(0);
+  });
+
+  it("cleans up a production worker left on a development origin", async () => {
+    const stale = new FakeRegistration();
+    stale.active = new FakeWorker("https://vault.example/sw.js");
+    container.registrations.push(stale);
+    fakeCaches.names.add("vault-static-v1");
+    act(() => root.render(<PwaController />));
+    await flush();
+    expect(stale.unregistered).toBe(true);
+    expect(fakeCaches.names.size).toBe(0);
   });
 });

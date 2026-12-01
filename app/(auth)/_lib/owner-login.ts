@@ -1,10 +1,12 @@
 import type { AuthFormState } from "@/lib/auth/form-state";
 import { AUTH_MESSAGES } from "@/lib/auth/messages";
 import { fieldErrorsOf, formDataToObject, loginSchema, setupPasswordSchema } from "@/lib/auth/schemas";
+import { VaultSetupError } from "@/lib/auth/setup-error";
 import type { VaultOwner } from "@/lib/auth/owner";
+import type { KdfParams } from "@/lib/crypto/types";
 import { matchesInitialPassword, type AuthRateLimitOutcome } from "./auth-guard";
 
-export type SignInOutcome = "ok" | "wrong" | "rate_limited" | "unavailable";
+export type SignInOutcome = "ok" | "wrong" | "rate_limited" | "misconfigured" | "unavailable";
 
 export type SetPasswordOutcome = "ok" | "already_set" | "weak" | "unavailable";
 
@@ -13,7 +15,7 @@ export type OwnerLoginDeps = {
   rateLimit(owner: VaultOwner): Promise<AuthRateLimitOutcome>;
   initialPassword(): string | null;
   signIn(owner: VaultOwner, password: string): Promise<SignInOutcome>;
-  setPassword(owner: VaultOwner, password: string): Promise<SetPasswordOutcome>;
+  setPassword(owner: VaultOwner, password: string, kdf: KdfParams): Promise<SetPasswordOutcome>;
 };
 
 export type OwnerLoginResult =
@@ -33,8 +35,8 @@ async function admit(deps: OwnerLoginDeps): Promise<{ owner: VaultOwner } | { de
   let owner: VaultOwner;
   try {
     owner = await deps.owner();
-  } catch {
-    return { denied: failed(AUTH_MESSAGES.unavailable) };
+  } catch (error) {
+    return { denied: failed(error instanceof VaultSetupError ? AUTH_MESSAGES.misconfigured : AUTH_MESSAGES.unavailable) };
   }
   const limit = await deps.rateLimit(owner);
   if (limit === "limited") return { denied: failed(AUTH_MESSAGES.rateLimited) };
@@ -67,13 +69,15 @@ export async function runSignIn(deps: OwnerLoginDeps, formData: FormData): Promi
       return failed(AUTH_MESSAGES.wrongPassword);
     case "rate_limited":
       return failed(AUTH_MESSAGES.rateLimited);
+    case "misconfigured":
+      return failed(AUTH_MESSAGES.misconfigured);
     case "unavailable":
       return failed(AUTH_MESSAGES.unavailable);
   }
 }
 
 export async function runSetup(deps: OwnerLoginDeps, formData: FormData): Promise<OwnerLoginResult> {
-  const parsed = setupPasswordSchema.safeParse(formDataToObject(formData, ["initialPassword", "password", "confirmPassword", "next"]));
+  const parsed = setupPasswordSchema.safeParse(formDataToObject(formData, ["initialPassword", "password", "loginKdf", "next"]));
   if (!parsed.success) return invalid(fieldErrorsOf(parsed.error));
 
   const admitted = await admit(deps);
@@ -82,7 +86,7 @@ export async function runSetup(deps: OwnerLoginDeps, formData: FormData): Promis
   const denied = checkInitialPassword(deps, parsed.data.initialPassword);
   if (denied) return denied;
 
-  switch (await deps.setPassword(admitted.owner, parsed.data.password)) {
+  switch (await deps.setPassword(admitted.owner, parsed.data.password, parsed.data.loginKdf)) {
     case "already_set":
       return failed(AUTH_MESSAGES.alreadySet);
     case "weak":

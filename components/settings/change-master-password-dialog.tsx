@@ -4,14 +4,19 @@ import { useRef, useState } from "react";
 import { Check, Circle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { isVaultSessionError, vaultSessionMessage } from "@/lib/vault/errors";
+import { getLoginParams } from "@/app/(auth)/actions";
+import { resolveLoginSecret } from "@/lib/auth/login-verifier";
+import { createClient } from "@/lib/supabase/client";
+import { isVaultSessionError, VaultSessionError, vaultSessionMessage } from "@/lib/vault/errors";
 import { MASTER_PASSWORD_MAX_LENGTH } from "@/lib/vault/policy";
 import type { ChangePasswordStep } from "@/lib/vault/session-core";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { FormField } from "@/components/common/form-field";
+import { endClientSession } from "@/components/auth/end-client-session";
 import { FormMessage } from "@/components/auth/form-message";
 import { PasswordInput } from "@/components/auth/password-input";
 import { MasterPasswordFields, newPasswordErrors, type NewPasswordErrors, type NewPasswordValues } from "@/components/lock/master-password-fields";
+import { alignLoginPassword } from "@/components/lock/use-password-handoff";
 import { SettingsOverlay } from "@/components/settings/settings-overlay";
 
 const FORM_ID = "change-master-password-form";
@@ -32,6 +37,14 @@ function changePasswordErrors(current: string, values: NewPasswordValues): Error
   Object.assign(next, newPasswordErrors(values));
   if (!next.password && current && values.password === current) next.password = "Choose a password that's different from your current one.";
   return next;
+}
+
+async function currentLoginSecret(password: string): Promise<string | null> {
+  const params = await getLoginParams();
+  if (params.mode === "error") throw new VaultSessionError("network");
+  if (params.mode !== "derived") return null;
+  const login = await resolveLoginSecret(params, password);
+  return login.ok ? login.secret : null;
 }
 
 function firstInvalidId(errors: Errors) {
@@ -71,7 +84,7 @@ function ChangeProgress({ step }: { step: ChangePasswordStep }) {
 }
 
 function ChangeMasterPasswordOverlay({ onOpenChange }: Omit<DialogProps, "open">) {
-  const { changeMasterPassword } = useVaultSession();
+  const { changeMasterPassword, userId, lockAndWipe } = useVaultSession();
   const formRef = useRef<HTMLFormElement>(null);
   const [current, setCurrent] = useState("");
   const [values, setValues] = useState<NewPasswordValues>({ password: "", confirm: "" });
@@ -97,11 +110,27 @@ function ChangeMasterPasswordOverlay({ onOpenChange }: Omit<DialogProps, "open">
 
     setStep("verifying");
     try {
+      const secret = await currentLoginSecret(current);
       await changeMasterPassword(current, values.password, { onProgress: setStep });
       toast.success("Master password changed", {
-        description: "Vault locked on every device. Unlock with your new master password.",
+        description: "Vault is locked. Unlock with your new master password.",
       });
       onOpenChange(false);
+      if (!secret) return;
+      const outcome = await alignLoginPassword(values.password, secret);
+      if (outcome === "signed-out") {
+        await endClientSession({
+          reason: "password-changed",
+          userId,
+          supabase: createClient(),
+          lock: () => void lockAndWipe().catch(() => undefined),
+        });
+      } else if (outcome === "failed") {
+        toast.error("Sign-in still uses your old password", {
+          description: "The next time you sign in, use the old password, then unlock with the new one.",
+          duration: 15_000,
+        });
+      }
     } catch (error) {
       const text = vaultSessionMessage(error);
       setStep(null);
@@ -129,7 +158,7 @@ function ChangeMasterPasswordOverlay({ onOpenChange }: Omit<DialogProps, "open">
       open
       onOpenChange={onOpenChange}
       title="Change master password"
-      description="Your items stay encrypted with the same key. Only the password that unlocks it changes."
+      description="Changes the one password that signs you in and unlocks your vault. Your items stay encrypted with the same key."
       action={{ formId: FORM_ID, label: "Change password", pendingLabel: activeStep?.pending ?? "Changing…", pending }}
     >
       <form ref={formRef} id={FORM_ID} onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -168,8 +197,8 @@ function ChangeMasterPasswordOverlay({ onOpenChange }: Omit<DialogProps, "open">
             <ChangeProgress step={step} />
           ) : (
             <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
-              Vault then locks on every device, including this one, and asks for the new password. Your recovery key keeps
-              working. Vault can&apos;t recover a forgotten master password.
+              Vault then locks this device and signs out every other one. Use the new password from then on. Your recovery key
+              keeps working. Vault can&apos;t recover a forgotten master password.
             </p>
           )}
         </div>

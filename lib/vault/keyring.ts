@@ -142,20 +142,3 @@ export function createSupabaseKeyringRepo(supabase: SupabaseClient<Database>): K
     },
   };
 }
-
-export function subscribeKeyringChanges(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-  onChange: () => void,
-): () => void {
-  if (typeof supabase.channel !== "function") return () => {};
-  const channel = supabase
-    .channel(`vault-keyring:${userId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "vault_keyring", filter: `user_id=eq.${userId}` }, () =>
-      onChange(),
-    )
-    .subscribe();
-  return () => {
-    void supabase.removeChannel(channel).catch(() => undefined);
-  };
-}

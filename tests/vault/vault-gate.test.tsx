@@ -6,7 +6,8 @@ import { createMemoryRepo, fastKdfParams, NEW_PASSWORD, PASSWORD, USER_ID, type 
 
 const state = vi.hoisted(() => ({ repo: null as MemoryRepo | null }));
 
-vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined }));
+vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, getLoginParams: async () => ({ mode: "legacy" }) }));
+vi.mock("@/app/(app)/settings/actions", () => ({ changeAccountPassword: async () => ({ status: "idle" }) }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     auth: {

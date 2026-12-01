@@ -71,6 +71,7 @@ export function getCounts(state: VaultState): Record<string, number> {
     "/bank-accounts": state.bankAccounts.length,
     "/debit-cards": state.debitCards.length,
     "/credit-cards": state.creditCards.length,
+    "/investments-wallets": state.holdings.length,
     "/passwords": state.credentials.length,
     "/emails-mobile": state.contacts.length,
   };

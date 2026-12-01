@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSupabaseKeyringRepo, parseKeyringRecord, subscribeKeyringChanges } from "@/lib/vault/keyring";
+import { createSupabaseKeyringRepo, parseKeyringRecord } from "@/lib/vault/keyring";
 import { KEYRING_CHECK_INTERVAL_MS, watchKeyring } from "@/lib/vault/keyring-watch";
 import { fastKdfParams, USER_ID } from "./fixtures";
 
@@ -133,29 +133,5 @@ describe("keyring epoch and session plumbing", () => {
     expect(await repo.isSessionActive!()).toBe(true);
     rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } } as never);
     await expect(repo.isSessionActive!()).rejects.toMatchObject({ code: "server" });
-  });
-
-  it("subscribes to this user's keyring row and removes the channel", () => {
-    const on = vi.fn();
-    const channel = { on, subscribe: vi.fn() };
-    on.mockReturnValue(channel);
-    channel.subscribe.mockReturnValue(channel);
-    const removeChannel = vi.fn(async () => "ok");
-    const client = { channel: vi.fn(() => channel), removeChannel };
-    const onChange = vi.fn();
-    const stop = subscribeKeyringChanges(client as never, USER_ID, onChange);
-    expect(on).toHaveBeenCalledWith(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "vault_keyring", filter: `user_id=eq.${USER_ID}` },
-      expect.any(Function),
-    );
-    (on.mock.calls[0][2] as () => void)();
-    expect(onChange).toHaveBeenCalledTimes(1);
-    stop();
-    expect(removeChannel).toHaveBeenCalledWith(channel);
-  });
-
-  it("is a no-op without a realtime-capable client", () => {
-    expect(() => subscribeKeyringChanges({} as never, USER_ID, () => {})()).not.toThrow();
   });
 });

@@ -3,9 +3,11 @@
 import { redirect } from "next/navigation";
 import { sanitizeNext } from "@/lib/auth/redirect";
 import type { AuthFormState } from "@/lib/auth/form-state";
-import { classifyPasswordError, LOGIN_PATHS } from "@/lib/auth/messages";
-import { getVaultOwner } from "@/lib/auth/owner";
+import type { LoginParams } from "@/lib/auth/login-verifier";
+import { AUTH_MESSAGES, classifyPasswordError, LOGIN_PATHS } from "@/lib/auth/messages";
+import { getLoginKdf, getVaultOwner, LOGIN_KDF_KEY } from "@/lib/auth/owner";
 import { clearLocalSession, getLiveUser, recordSecurityEvent } from "@/lib/auth/server-session";
+import { VaultSetupError } from "@/lib/auth/setup-error";
 import { sessionIdFromAccessToken } from "@/lib/auth/session-check";
 import { createLogger } from "@/lib/security/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,20 +39,27 @@ function deps(): OwnerLoginDeps {
     async signIn(owner, password) {
       const supabase = await createClient();
       const { data, error } = await supabase.auth.signInWithPassword({ email: owner.loginEmail, password });
-      if (error) return classifyPasswordError(error);
+      if (error) {
+        const outcome = classifyPasswordError(error);
+        if (outcome !== "wrong") log.error("sign-in failed", { code: error.code ?? "unknown", status: error.status ?? 0 });
+        return outcome;
+      }
       await rememberSignInDevice(owner);
       await recordSecurityEvent({ userId: data.user.id, kind: "signed_in", sessionId: sessionIdFromAccessToken(data.session.access_token) });
       return "ok";
     },
-    async setPassword(owner, password) {
+    async setPassword(owner, password, kdf) {
+      const app_metadata = { [LOGIN_KDF_KEY]: kdf };
       const { auth } = createAdminClient();
       const { error } = owner.userId
-        ? await auth.admin.updateUserById(owner.userId, { password })
-        : await auth.admin.createUser({ email: owner.loginEmail, password, email_confirm: true });
+        ? await auth.admin.updateUserById(owner.userId, { password, email_confirm: true, app_metadata })
+        : await auth.admin.createUser({ email: owner.loginEmail, password, email_confirm: true, app_metadata });
       if (!error) return "ok";
       if (ACCOUNT_EXISTS_CODES.has(error.code ?? "")) return "already_set";
       if (error.code === "weak_password") return "weak";
-      log.error("password setup failed", { code: error.code ?? "unknown" });
+      const current = await getVaultOwner().catch(() => null);
+      if (current?.passwordSetAt) return "already_set";
+      log.error("password setup failed", { code: error.code ?? "unknown", status: error.status ?? 0 });
       return "unavailable";
     },
   };
@@ -59,6 +68,18 @@ function deps(): OwnerLoginDeps {
 function finish(result: OwnerLoginResult): AuthFormState {
   if (result.type === "state") return result.state;
   redirect(result.type === "signed-in" ? sanitizeNext(result.next, "/") : LOGIN_PATHS.passwordChanged);
+}
+
+export async function getLoginParams(): Promise<LoginParams> {
+  try {
+    const owner = await getVaultOwner();
+    if (!owner.passwordSetAt || !owner.userId) return { mode: "initial" };
+    const kdf = await getLoginKdf(owner.userId);
+    return kdf ? { mode: "derived", kdf } : { mode: "legacy" };
+  } catch (error) {
+    log.error("sign-in settings unavailable", { error });
+    return { mode: "error", message: error instanceof VaultSetupError ? AUTH_MESSAGES.misconfigured : AUTH_MESSAGES.unavailable };
+  }
 }
 
 export async function signIn(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {

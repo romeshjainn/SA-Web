@@ -1,17 +1,13 @@
 import { z } from "zod";
-import { currentPassword, newPassword } from "@/lib/auth/schemas";
+import { currentPassword, loginKdf, loginVerifier } from "@/lib/auth/schemas";
 
 export const DELETE_CONFIRMATION = "DELETE";
 
 export const changeAccountPasswordSchema = z
   .object({
     currentPassword,
-    password: newPassword,
-    confirmPassword: z.string({ error: "Confirm your new password." }),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    error: "Passwords don't match.",
-    path: ["confirmPassword"],
+    password: loginVerifier,
+    loginKdf,
   })
   .refine((data) => data.password !== data.currentPassword, {
     error: "Choose a password that's different from your current one.",
@@ -29,6 +25,7 @@ export const deleteAccountSchema = z.object({
 export type SettingsActionState = {
   status: "idle" | "error" | "success";
   message?: string;
+  signedOut?: boolean;
   fieldErrors?: Record<string, string>;
 };
 
@@ -39,7 +36,7 @@ export const ACCOUNT_MESSAGES = {
   rateLimited: "Too many attempts. Wait a few minutes and try again.",
   signedOut: "Your session has ended. Sign in again to continue.",
   unavailable: "Vault couldn't reach the server. Try again in a moment.",
-  passwordUpdated: "Account password changed. Every session was signed out, including this one.",
+  passwordUpdated: "Password changed. Every other session was signed out.",
   storageCleanupFailed: "Your files couldn't be removed, so your account was kept. Try again in a moment.",
   deleteFailed: "Your account couldn't be deleted. Try again in a moment.",
 } as const;

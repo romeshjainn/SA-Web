@@ -6,6 +6,7 @@ import type { AuthFormState } from "@/lib/auth/form-state";
 
 const actions = vi.hoisted(() => ({
   setUpPassword: vi.fn<(prev: AuthFormState, data: FormData) => Promise<AuthFormState>>(),
+  getLoginParams: vi.fn(async () => ({ mode: "initial" as const })),
   signIn: vi.fn<(prev: AuthFormState, data: FormData) => Promise<AuthFormState>>(),
 }));
 
@@ -47,9 +48,15 @@ async function submit() {
   await act(async () => {
     container.querySelector("form")!.requestSubmit();
   });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await vi.waitFor(
+    async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(container.querySelector("button[type=submit][disabled]")).toBeNull();
+    },
+    { timeout: 4_000 },
+  );
 }
 
 describe("LoginForm", () => {
@@ -97,7 +104,8 @@ describe("first sign-in", () => {
     await submit();
     const data = actions.setUpPassword.mock.calls[0][1];
     expect(data.get("initialPassword")).toBe("Initial-Pass-1");
-    expect(data.get("password")).toBe("Brand-New-Pass-9");
+    expect(data.get("password")).toMatch(/^Vk1[A-Za-z0-9_-]{43}$/);
+    expect([...data.values()]).not.toContain("Brand-New-Pass-9");
   });
 
   it("validates on the client, keeps input and focuses the first invalid field", async () => {

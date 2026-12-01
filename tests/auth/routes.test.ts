@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { classifyPath, decideProxy, needsSession } from "@/lib/auth/routes";
+import { classifyPath, decideProxy, isClientTransition, needsSession } from "@/lib/auth/routes";
+
+describe("isClientTransition", () => {
+  const transition = { "sec-fetch-dest": "empty", "sec-fetch-site": "same-origin" };
+
+  it("accepts only same-origin GET fetches of app pages", () => {
+    expect(isClientTransition("GET", "/notes", new Headers(transition))).toBe(true);
+    expect(isClientTransition("POST", "/notes", new Headers(transition))).toBe(false);
+    expect(isClientTransition("GET", "/api/shares", new Headers(transition))).toBe(false);
+    expect(isClientTransition("GET", "/login", new Headers(transition))).toBe(false);
+    expect(isClientTransition("GET", "/notes", new Headers({ ...transition, "sec-fetch-dest": "document" }))).toBe(false);
+    expect(isClientTransition("GET", "/notes", new Headers({ ...transition, "sec-fetch-site": "cross-site" }))).toBe(false);
+    expect(isClientTransition("GET", "/notes", new Headers({ ...transition, "next-action": "x" }))).toBe(false);
+    expect(isClientTransition("GET", "/notes", new Headers())).toBe(false);
+  });
+});
 
 describe("classifyPath", () => {
   it.each([

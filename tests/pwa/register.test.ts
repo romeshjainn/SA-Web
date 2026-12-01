@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyUpdate,
   clearPwaCaches,
+  clearShellCaches,
   disableOfflineShell,
   registerServiceWorker,
   unregisterServiceWorkers,
@@ -113,7 +114,7 @@ describe("warmAppShell", () => {
 });
 
 describe("disabling", () => {
-  it("unregisters only the vault worker and deletes only vault caches", async () => {
+  it("unregisters only the vault worker", async () => {
     const ours = new FakeRegistration();
     ours.active = new FakeWorker(SW);
     const waitingOnly = new FakeRegistration();
@@ -121,12 +122,27 @@ describe("disabling", () => {
     const foreign = new FakeRegistration();
     foreign.active = new FakeWorker("https://vault.example/other-worker.js");
     container.registrations.push(ours, waitingOnly, foreign);
-    fakeCaches.names = new Set(["vault-shell-v1", "vault-static-v1", "vault-shell-v0", "unrelated"]);
 
-    expect(await disableOfflineShell()).toEqual({ unregistered: 2, cleared: 3 });
+    expect(await unregisterServiceWorkers()).toBe(2);
     expect(ours.unregistered && waitingOnly.unregistered).toBe(true);
     expect(foreign.unregistered).toBe(false);
+  });
+
+  it("deletes every vault cache but keeps the worker when offline mode is disabled", async () => {
+    const ours = new FakeRegistration();
+    ours.active = new FakeWorker(SW);
+    container.registrations.push(ours);
+    fakeCaches.names = new Set(["vault-shell-v1", "vault-static-v1", "vault-shell-v0", "unrelated"]);
+
+    expect(await disableOfflineShell()).toEqual({ cleared: 3 });
+    expect(ours.unregistered).toBe(false);
     expect([...fakeCaches.names]).toEqual(["unrelated"]);
+  });
+
+  it("can delete only the page shells", async () => {
+    fakeCaches.names = new Set(["vault-shell-v1", "vault-static-v1", "vault-shell-v0", "unrelated"]);
+    expect(await clearShellCaches()).toBe(2);
+    expect([...fakeCaches.names]).toEqual(["vault-static-v1", "unrelated"]);
   });
 
   it("tolerates missing Cache Storage and failing APIs", async () => {

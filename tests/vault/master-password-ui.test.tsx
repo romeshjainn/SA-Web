@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => mocks.session }));
-vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined }));
+vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, getLoginParams: async () => ({ mode: "legacy" }) }));
+vi.mock("@/app/(app)/settings/actions", () => ({ changeAccountPassword: async () => ({ status: "idle" }) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 
 const { ChangeMasterPasswordDialog } = await import("@/components/settings/change-master-password-dialog");

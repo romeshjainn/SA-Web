@@ -51,7 +51,7 @@ vi.mock("@/app/(app)/settings/actions", () => ({
   changeAccountPassword: async () => ({ status: "idle" }),
   deleteAccount: async () => ({ status: "idle" }),
 }));
-vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, signOutEverywhere: async () => ({ status: "success", userId: USER }) }));
+vi.mock("@/app/(auth)/actions", () => ({ getLoginParams: async () => ({ mode: "legacy" }), signOut: async () => undefined, signOutEverywhere: async () => ({ status: "success", userId: USER }) }));
 vi.mock("@/lib/pwa/register", () => ({
   isServiceWorkerSupported: () => true,
   registerServiceWorker: mocks.pwa.register,

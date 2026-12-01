@@ -27,6 +27,7 @@ export async function authRateLimit(owner: VaultOwner): Promise<AuthRateLimitOut
       { ipHash: hashClientIp(shareIpSalt, clientIpFrom(await headers())), ownerHash, deviceHash },
       async (key, max, windowSeconds) => {
         const { data, error } = await admin.rpc("check_rate_limit", { p_key: key, p_max: max, p_window_seconds: windowSeconds });
+        if (error) log.error("rate limit query failed", { code: error.code ?? "unknown" });
         if (error) throw new Error("Rate limit check failed.", { cause: error });
         return data === true;
       },

@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useVault } from "@/lib/vault-store";
-import { fetchOwnerShares, revokeShareLink, ShareRequestError } from "@/lib/sharing/client";
+import { fetchOwnerShares, revokeShareLink, ShareRequestError, type OwnerShare } from "@/lib/sharing/client";
+import { QUERY_KEYS, STALE_MS } from "@/lib/query/keys";
+import { useQuery, useQueryCache } from "@/lib/query/use-query";
 import { mergeShares, pendingRevokes, terminalUpdates, type ServerSnapshot, type ShareView } from "@/components/shared/share-sync";
 
 const TICK_MS = 30_000;
-const REFRESH_MS = 60_000;
 const REVOKE_RETRY_MS = 60_000;
 
 function subscribeClock(onChange: () => void) {
@@ -23,53 +24,26 @@ export function useNow() {
 
 export type ServerState = "loading" | "ready" | "error";
 
+const loadOwnerShares = () => fetchOwnerShares();
+
 export function useOwnerShares() {
-  const [snapshot, setSnapshot] = useState<ServerSnapshot | null>(null);
-  const [state, setState] = useState<ServerState>("loading");
-  const [error, setError] = useState<string | null>(null);
-  const request = useRef(0);
+  const { data, updatedAt, error, refresh } = useQuery<OwnerShare[]>({
+    key: QUERY_KEYS.shares,
+    load: loadOwnerShares,
+    staleMs: STALE_MS.shares,
+    pollMs: STALE_MS.shares,
+  });
+  const snapshot = useMemo<ServerSnapshot | null>(() => (data ? { shares: data, fetchedAt: updatedAt } : null), [data, updatedAt]);
+  const state: ServerState = error ? "error" : data ? "ready" : "loading";
+  const message = error ? (error instanceof ShareRequestError ? error.message : "Couldn't check link status.") : null;
 
-  const refresh = useCallback(async () => {
-    const id = ++request.current;
-    try {
-      const shares = await fetchOwnerShares();
-      if (id !== request.current) return;
-      setSnapshot({ shares, fetchedAt: Date.now() });
-      setState("ready");
-      setError(null);
-    } catch (cause) {
-      if (id !== request.current) return;
-      setState("error");
-      setError(cause instanceof ShareRequestError ? cause.message : "Couldn't check link status.");
-    }
-  }, []);
-
-  useEffect(() => {
-    const requests = request;
-    const load = () => void refresh();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") load();
-    };
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") load();
-    }, REFRESH_MS);
-    queueMicrotask(load);
-    window.addEventListener("online", load);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      requests.current++;
-      clearInterval(timer);
-      window.removeEventListener("online", load);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [refresh]);
-
-  return { snapshot, state, error, refresh };
+  return { snapshot, state, error: message, refresh };
 }
 
 export function useShareViews() {
   const { shares, actions } = useVault();
   const { snapshot, state, error, refresh } = useOwnerShares();
+  const cache = useQueryCache();
   const now = useNow();
   const views = useMemo(() => mergeShares(shares, snapshot, now), [shares, snapshot, now]);
   const attempts = useRef(new Map<string, number>());
@@ -79,6 +53,20 @@ export function useShareViews() {
   useEffect(() => {
     for (const update of terminalUpdates(shares, views)) actions.save("shares", update);
   }, [shares, views, actions]);
+
+  const markRevoked = useCallback(
+    (id: string) => {
+      const revokedAt = new Date().toISOString();
+      cache.setData<OwnerShare[]>(QUERY_KEYS.shares, (list) =>
+        list.map((share) => (share.id === id && !share.revokedAt ? { ...share, revokedAt } : share))
+      );
+    },
+    [cache]
+  );
+  const markMissing = useCallback(
+    (id: string) => cache.setData<OwnerShare[]>(QUERY_KEYS.shares, (list) => list.filter((share) => share.id !== id)),
+    [cache]
+  );
 
   const pending = pendingRevokes(views).join(",");
 
@@ -90,8 +78,9 @@ export function useShareViews() {
       inflight.current.add(id);
       attempts.current.set(id, Date.now());
       revokeShareLink(id)
+        .then(() => markRevoked(id))
         .catch((cause: unknown) => {
-          if (cause instanceof ShareRequestError && cause.code === "not_found") return;
+          if (cause instanceof ShareRequestError && cause.code === "not_found") return markMissing(id);
           if (!warned.current.has(id)) {
             warned.current.add(id);
             toast.error("A revoked link is still active", {
@@ -101,22 +90,22 @@ export function useShareViews() {
         })
         .finally(() => {
           inflight.current.delete(id);
-          void refresh();
         });
     }
-  }, [pending, refresh, snapshot]);
+  }, [pending, markRevoked, markMissing, snapshot]);
 
   const revoke = useCallback(
     async (view: ShareView) => {
       attempts.current.set(view.share.id, Date.now());
       try {
         await actions.revokeShare(view.share.id);
+        markRevoked(view.share.id);
       } catch (cause) {
         if (!(cause instanceof ShareRequestError && cause.code === "not_found")) throw cause;
+        markMissing(view.share.id);
       }
-      await refresh();
     },
-    [actions, refresh]
+    [actions, markRevoked, markMissing]
   );
 
   return { views, now, serverState: state, serverError: error, refresh, revoke };

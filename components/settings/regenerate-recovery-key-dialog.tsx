@@ -8,6 +8,7 @@ import { useVaultSession } from "@/lib/vault/session-provider";
 import { FormField } from "@/components/common/form-field";
 import { FormMessage } from "@/components/auth/form-message";
 import { PasswordInput } from "@/components/auth/password-input";
+import { useHoldRecoveryKey } from "@/components/lock/recovery-key-hold";
 import { RecoveryKeyStep } from "@/components/lock/recovery-key-step";
 import { SettingsOverlay } from "@/components/settings/settings-overlay";
 
@@ -17,6 +18,7 @@ type DialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
 
 function RegenerateRecoveryKeyOverlay({ onOpenChange }: Omit<DialogProps, "open">) {
   const { regenerateRecoveryKey, hasRecoveryKey } = useVaultSession();
+  const holdRecoveryKey = useHoldRecoveryKey();
   const [password, setPassword] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -36,6 +38,7 @@ function RegenerateRecoveryKeyOverlay({ onOpenChange }: Omit<DialogProps, "open"
     try {
       const result = await regenerateRecoveryKey(password);
       setPassword("");
+      holdRecoveryKey(result.recoveryKey);
       setRecoveryKey(result.recoveryKey);
     } catch (error) {
       const text = vaultSessionMessage(error);
@@ -58,6 +61,7 @@ function RegenerateRecoveryKeyOverlay({ onOpenChange }: Omit<DialogProps, "open"
           recoveryKey={recoveryKey}
           reason="regenerated"
           onDone={() => {
+            holdRecoveryKey(null);
             setRecoveryKey(null);
             toast.success("Recovery key saved", { description: "Your previous recovery key no longer works." });
             onOpenChange(false);

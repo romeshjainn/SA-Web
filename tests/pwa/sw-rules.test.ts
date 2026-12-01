@@ -45,13 +45,19 @@ describe("classifyRequest", () => {
     "/api/health",
     "/s/abc123",
     "/s",
-    "/login",
-    "/login?next=/",
     "/sw.js",
     "/manifest.webmanifest",
   ])("never handles %s", (path) => {
     expect(classifyRequest(req(path), ORIGIN)).toBe("bypass");
     expect(classifyRequest(req(path, { mode: "no-cors", destination: "script" }), ORIGIN)).toBe("bypass");
+  });
+
+  it.each(["/login", "/login?next=/"])("serves %s from the network only", (path) => {
+    expect(classifyRequest(req(path), ORIGIN)).toBe("network");
+    expect(classifyRequest(req(path, { mode: "no-cors", destination: "script" }), ORIGIN)).toBe("bypass");
+    expect(classifyRequest(req(path, { method: "POST" }), ORIGIN)).toBe("bypass");
+    expect(classifyRequest(req(path, { headers: { rsc: "1" } }), ORIGIN)).toBe("bypass");
+    expect(isCacheableResponse(res(), "network")).toBe(false);
   });
 
   it("bypasses cross-origin, non-GET, ranged and authorised requests", () => {
@@ -163,5 +169,7 @@ describe("helpers", () => {
     expect(page).not.toContain("<script>");
     expect(page).toContain("You're offline");
     expect(offlinePageHtml("//evil.example")).toContain('href="/"');
+    expect(offlinePageHtml("/")).not.toContain("Go to overview");
+    expect(offlinePageHtml("/documents")).toContain("Go to overview");
   });
 });

@@ -27,6 +27,16 @@ export function needsSession(pathname: string) {
   return classifyPath(pathname) !== "bypass";
 }
 
+export function isClientTransition(method: string, pathname: string, headers: Pick<Headers, "get" | "has">) {
+  return (
+    method === "GET" &&
+    classifyPath(pathname) === "protected" &&
+    headers.get("sec-fetch-dest") === "empty" &&
+    headers.get("sec-fetch-site") === "same-origin" &&
+    !headers.has("next-action")
+  );
+}
+
 type DecideInput = {
   pathname: string;
   search: string;

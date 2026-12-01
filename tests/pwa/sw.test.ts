@@ -9,6 +9,7 @@ const offline = async (): Promise<Response> => {
 describe("service worker", () => {
   it("serves navigations network-first and caches 200 html by path", async () => {
     const sw = loadServiceWorker(async () => html("<html>docs v1</html>"));
+    await sw.caches.open(SHELL_CACHE);
     const response = await sw.fetch(navRequest("/documents?q=1")).settled();
     expect(await response!.text()).toBe("<html>docs v1</html>");
     const cache = sw.caches.stores.get(SHELL_CACHE)!;
@@ -21,6 +22,7 @@ describe("service worker", () => {
       if (!online) throw new TypeError("offline");
       return html("<html>passwords</html>");
     });
+    await sw.caches.open(SHELL_CACHE);
     await sw.fetch(navRequest("/passwords")).settled();
     online = false;
     const response = await sw.fetch(navRequest("/passwords")).settled();
@@ -47,6 +49,7 @@ describe("service worker", () => {
       makeResponse("d", { status: 500, headers: { "content-type": "text/html" } }),
     ];
     const sw = loadServiceWorker(async () => responses.shift()!);
+    await sw.caches.open(SHELL_CACHE);
     for (const path of ["/a", "/b", "/c", "/d"]) await sw.fetch(navRequest(path)).settled();
     expect(sw.caches.stores.get(SHELL_CACHE)?.entries.size ?? 0).toBe(0);
   });
@@ -61,17 +64,17 @@ describe("service worker", () => {
       }),
     ];
     const sw = loadServiceWorker(async () => responses.shift()!);
+    await sw.caches.open(SHELL_CACHE);
     await sw.fetch(navRequest("/documents")).settled();
     await sw.fetch(navRequest("/passwords")).settled();
     expect([...sw.caches.stores.get(SHELL_CACHE)!.entries.keys()]).toEqual([ORIGIN + "/documents"]);
   });
 
-  it("never intercepts api, share, auth, rsc or cross-origin requests", () => {
+  it("never intercepts api, share, rsc or cross-origin requests", () => {
     const sw = loadServiceWorker(async () => html());
     const requests = [
       navRequest("/api/shares", { mode: "cors", destination: "" }),
       navRequest("/s/token"),
-      navRequest("/login"),
       navRequest("/documents", { headers: { rsc: "1" } }),
       navRequest("/", { method: "POST" }),
       { ...navRequest("/"), url: "https://project.supabase.co/rest/v1/vault_items" },
@@ -80,22 +83,70 @@ describe("service worker", () => {
     expect(sw.calls).toEqual([]);
   });
 
+  it("never stores pages until offline access creates the shell cache", async () => {
+    const sw = loadServiceWorker(async () => html());
+    await sw.install();
+    expect(sw.calls).toEqual([]);
+    await sw.fetch(navRequest("/documents")).settled();
+    expect(sw.caches.stores.has(SHELL_CACHE)).toBe(false);
+    await sw.message({ type: "WARM_URLS", urls: ["/"] });
+    await sw.fetch(navRequest("/documents")).settled();
+    expect([...sw.caches.stores.get(SHELL_CACHE)!.entries.keys()]).toEqual([ORIGIN + "/", ORIGIN + "/documents"]);
+    await sw.caches.delete(SHELL_CACHE);
+    await sw.fetch(navRequest("/documents")).settled();
+    expect(sw.caches.stores.has(SHELL_CACHE)).toBe(false);
+  });
+
+  it("keeps the offline opt-in across a cache version change", async () => {
+    const sw = loadServiceWorker(async () => html());
+    await sw.caches.open("vault-shell-v0");
+    await sw.install();
+    expect(sw.caches.stores.get(SHELL_CACHE)!.entries.has(ORIGIN + "/")).toBe(true);
+  });
+
+  it("falls back to the offline page for login without ever caching it", async () => {
+    let online = true;
+    const sw = loadServiceWorker(async () => {
+      if (!online) throw new TypeError("offline");
+      return html("<html>login</html>");
+    });
+    await sw.caches.open(SHELL_CACHE);
+    expect(await (await sw.fetch(navRequest("/login?next=%2F")).settled())!.text()).toBe("<html>login</html>");
+    online = false;
+    const response = await sw.fetch(navRequest("/login")).settled();
+    expect(response!.status).toBe(503);
+    expect(await response!.text()).toContain("You're offline");
+    expect(sw.caches.stores.get(SHELL_CACHE)!.entries.size).toBe(0);
+  });
+
   it("uses a preload response when the browser provides one", async () => {
     const sw = loadServiceWorker(offline);
+    await sw.caches.open(SHELL_CACHE);
     const response = await sw.fetch(navRequest("/notes"), { preloadResponse: Promise.resolve(html("<html>preloaded</html>")) }).settled();
     expect(await response!.text()).toBe("<html>preloaded</html>");
     expect(sw.caches.stores.get(SHELL_CACHE)!.entries.has(ORIGIN + "/notes")).toBe(true);
   });
 
-  it("serves static assets stale-while-revalidate", async () => {
+  it("never refetches a cached content-hashed asset", async () => {
+    let requests = 0;
+    const sw = loadServiceWorker(async () => {
+      requests++;
+      return makeResponse("chunk", { headers: { "content-type": "text/javascript" } });
+    });
+    await sw.fetch(assetRequest("/_next/static/chunks/a.js")).settled();
+    expect(await (await sw.fetch(assetRequest("/_next/static/chunks/a.js")).settled())!.text()).toBe("chunk");
+    expect(requests).toBe(1);
+  });
+
+  it("serves other static assets stale-while-revalidate", async () => {
     let version = 1;
     const sw = loadServiceWorker(async () => makeResponse(`asset v${version}`, { headers: { "content-type": "text/javascript" } }));
-    const first = await sw.fetch(assetRequest("/_next/static/chunks/a.js")).settled();
+    const first = await sw.fetch(assetRequest("/icons/a.png")).settled();
     expect(await first!.text()).toBe("asset v1");
     version = 2;
-    const second = await sw.fetch(assetRequest("/_next/static/chunks/a.js")).settled();
+    const second = await sw.fetch(assetRequest("/icons/a.png")).settled();
     expect(await second!.text()).toBe("asset v1");
-    const cached = await sw.caches.stores.get(STATIC_CACHE)!.match(ORIGIN + "/_next/static/chunks/a.js");
+    const cached = await sw.caches.stores.get(STATIC_CACHE)!.match(ORIGIN + "/icons/a.png");
     expect(await cached!.text()).toBe("asset v2");
   });
 
@@ -122,11 +173,13 @@ describe("service worker", () => {
 
   it("warms the overview on install but skips a login redirect", async () => {
     const signedIn = loadServiceWorker(async () => html("<html>overview</html>"));
+    await signedIn.caches.open(SHELL_CACHE);
     await signedIn.install();
     expect(signedIn.caches.stores.get(SHELL_CACHE)!.entries.has(ORIGIN + "/")).toBe(true);
     expect(signedIn.state.skipWaiting).toBe(0);
 
     const signedOut = loadServiceWorker(async () => makeResponse("<html>login</html>", { headers: { "content-type": "text/html" }, redirected: true }));
+    await signedOut.caches.open(SHELL_CACHE);
     await signedOut.install();
     expect(signedOut.caches.stores.get(SHELL_CACHE)?.entries.size ?? 0).toBe(0);
   });
@@ -163,6 +216,7 @@ describe("service worker", () => {
 
   it("caps the shell cache size", async () => {
     const sw = loadServiceWorker(async () => html());
+    await sw.caches.open(SHELL_CACHE);
     for (let index = 0; index < 45; index += 1) await sw.fetch(navRequest(`/documents/${index}`)).settled();
     const keys = [...sw.caches.stores.get(SHELL_CACHE)!.entries.keys()];
     expect(keys).toHaveLength(40);

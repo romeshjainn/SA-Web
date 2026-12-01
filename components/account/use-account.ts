@@ -35,10 +35,11 @@ export function useAccount() {
     let active = true;
     const supabase = createClient();
     supabase.auth
-      .getUser()
+      .getSession()
       .then(({ data, error }) => {
         if (!active) return;
-        setState(error || !data.user ? { status: "error" } : { status: "ready", account: toAccountInfo(data.user) });
+        const user = data.session?.user;
+        setState(error || !user ? { status: "error" } : { status: "ready", account: toAccountInfo(user) });
       })
       .catch(() => active && setState({ status: "error" }));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {

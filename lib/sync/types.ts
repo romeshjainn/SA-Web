@@ -49,6 +49,7 @@ export type SyncStatus = {
   error?: string;
   errorCode?: SyncErrorCode;
   offlineReady: boolean;
+  localReady?: boolean;
 };
 
 export type SyncConflict = {

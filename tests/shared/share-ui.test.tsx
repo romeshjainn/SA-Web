@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryCache } from "@/lib/query/query-cache";
+import { QueryCacheProvider } from "@/lib/query/use-query";
 import type { OwnerShare } from "@/lib/sharing/client";
 import type { Share, VaultDocument } from "@/lib/types";
 
@@ -312,7 +314,9 @@ describe("SharedView", () => {
   async function renderView() {
     await act(async () =>
       root.render(
-        <SharedView />
+        <QueryCacheProvider cache={createQueryCache()}>
+          <SharedView />
+        </QueryCacheProvider>
       )
     );
     await flush();
@@ -334,7 +338,6 @@ describe("SharedView", () => {
     expect(body()).toContain("Not set");
 
     mocks.revokeShareLink.mockResolvedValue({ id: "s-1", revoked: true, contentRemoved: true });
-    mocks.fetchOwnerShares.mockResolvedValue([serverShare({ revokedAt: new Date(NOW).toISOString() })]);
     click(buttonByText("Revoke access"));
     click(buttonByText("Revoke link"));
     await flush();
@@ -342,6 +345,7 @@ describe("SharedView", () => {
     expect(mocks.revokeShareLink).toHaveBeenCalledWith("s-1");
     expect(mocks.toast.success).toHaveBeenCalledWith("Link revoked", expect.anything());
     expect(body()).toContain("0 active links");
+    expect(mocks.fetchOwnerShares).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the link active and explains when revoking fails", async () => {

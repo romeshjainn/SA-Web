@@ -4,7 +4,8 @@ import { AUTH_MESSAGES } from "@/lib/auth/messages";
 import type { VaultOwner } from "@/lib/auth/owner";
 
 const INITIAL = "Initial-Pass-1";
-const CHOSEN = "Brand-New-Pass-9";
+const CHOSEN = `Vk1${"a".repeat(43)}`;
+const LOGIN_KDF = JSON.stringify({ alg: "argon2id", v: 19, memoryKiB: 65536, iterations: 3, parallelism: 1, salt: "AAAAAAAAAAAAAAAAAAAAAA" });
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -32,7 +33,7 @@ function setup(owner: Partial<VaultOwner> = {}, overrides: Partial<OwnerLoginDep
 }
 
 const error = (message: string) => ({ type: "state", state: { status: "error", message } });
-const setupForm = (password = CHOSEN) => form({ initialPassword: INITIAL, password, confirmPassword: password, next: "/notes" });
+const setupForm = (password = CHOSEN) => form({ initialPassword: INITIAL, password, loginKdf: LOGIN_KDF, next: "/notes" });
 
 describe("before a password exists", () => {
   it("accepts the initial password for setup only, never for a session", async () => {
@@ -61,7 +62,7 @@ describe("before a password exists", () => {
 
   it("re-checks the initial password during setup", async () => {
     const deps = setup();
-    const result = await runSetup(deps, form({ initialPassword: "guess", password: CHOSEN, confirmPassword: CHOSEN }));
+    const result = await runSetup(deps, form({ initialPassword: "guess", password: CHOSEN, loginKdf: LOGIN_KDF }));
     expect(result).toEqual(error(AUTH_MESSAGES.wrongPassword));
     expect(deps.setPassword).not.toHaveBeenCalled();
   });
@@ -85,7 +86,7 @@ describe("after a password exists", () => {
   it("never consults the initial password again", async () => {
     const deps = setup(owner);
     expect(await runSignIn(deps, form({ password: INITIAL }))).toEqual(error(AUTH_MESSAGES.wrongPassword));
-    expect(await runSetup(deps, setupForm("Another-Pass-77"))).toEqual(error(AUTH_MESSAGES.alreadySet));
+    expect(await runSetup(deps, setupForm(`Vk1${"b".repeat(43)}`))).toEqual(error(AUTH_MESSAGES.alreadySet));
     expect(deps.initialPassword).not.toHaveBeenCalled();
     expect(deps.setPassword).not.toHaveBeenCalled();
   });

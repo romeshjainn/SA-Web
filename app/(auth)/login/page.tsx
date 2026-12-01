@@ -10,7 +10,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <AuthCard title="Sign in to Vault" description="Enter your password. You'll unlock your vault next.">
+        <AuthCard title="Sign in to Vault" description="One password signs you in and unlocks your vault.">
           <AuthFormSkeleton />
         </AuthCard>
       }

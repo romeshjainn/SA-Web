@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fieldErrorsOf, formDataToObject, loginSchema, setupPasswordSchema } from "@/lib/auth/schemas";
 
-const strong = "Correct-horse-9";
+const verifier = `Vk1${"a".repeat(43)}`;
+const kdf = JSON.stringify({ alg: "argon2id", v: 19, memoryKiB: 65536, iterations: 3, parallelism: 1, salt: "AAAAAAAAAAAAAAAAAAAAAA" });
 
 describe("loginSchema", () => {
   it("needs only a password", () => {
@@ -22,22 +23,18 @@ describe("loginSchema", () => {
 });
 
 describe("setupPasswordSchema", () => {
-  const errorsFor = (password: string, confirmPassword = password, initialPassword = "Initial-Pass-1") => {
-    const result = setupPasswordSchema.safeParse({ initialPassword, password, confirmPassword });
+  const errorsFor = (password: string, loginKdf = kdf) => {
+    const result = setupPasswordSchema.safeParse({ initialPassword: "Initial-Pass-1", password, loginKdf });
     return result.success ? null : fieldErrorsOf(result.error);
   };
 
-  it("accepts a strong, confirmed, different password", () => expect(errorsFor(strong)).toBeNull());
+  it("accepts a derived verifier with its KDF parameters", () => expect(errorsFor(verifier)).toBeNull());
 
-  it("enforces length, the bcrypt byte limit and character classes", () => {
-    expect(errorsFor("Short-1")?.password).toBe("Use at least 12 characters.");
-    expect(errorsFor(`Aa1${"é".repeat(40)}`)?.password).toBe("Use at most 72 characters.");
-    expect(errorsFor("all lowercase words")?.password).toMatch(/upper- and lowercase/);
-  });
+  it("refuses a raw password", () => expect(errorsFor("Correct-horse-9")?.password).toBeTruthy());
 
-  it("requires a matching confirmation and a change from the initial password", () => {
-    expect(errorsFor(strong, `${strong}!`)?.confirmPassword).toBe("Passwords don't match.");
-    expect(errorsFor(strong, strong, strong)?.password).toMatch(/different from the initial/);
+  it("refuses malformed or weak KDF parameters", () => {
+    expect(errorsFor(verifier, "{")?.loginKdf).toBeTruthy();
+    expect(errorsFor(verifier, kdf.replace("65536", "8"))?.loginKdf).toBeTruthy();
   });
 });
 

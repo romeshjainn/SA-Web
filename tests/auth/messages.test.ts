@@ -9,7 +9,7 @@ describe("classifyPasswordError", () => {
     expect(classifyPasswordError({ code: "over_request_rate_limit" })).toBe("rate_limited");
     expect(classifyPasswordError({ status: 0 })).toBe("unavailable");
     expect(classifyPasswordError({ status: 500 })).toBe("unavailable");
-    expect(classifyPasswordError({ status: 400, code: "email_provider_disabled" })).toBe("unavailable");
+    expect(classifyPasswordError({ status: 400, code: "email_provider_disabled" })).toBe("misconfigured");
   });
 });
 

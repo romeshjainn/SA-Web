@@ -2,8 +2,11 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { SyncEngine } from "@/lib/sync/engine";
+import { getLoginParams } from "@/app/(auth)/actions";
 import { deleteAccount } from "@/app/(app)/settings/actions";
-import { DELETE_CONFIRMATION, initialSettingsActionState } from "@/app/(app)/settings/_lib/account-schemas";
+import { ACCOUNT_MESSAGES, DELETE_CONFIRMATION, initialSettingsActionState, type SettingsActionState } from "@/app/(app)/settings/_lib/account-schemas";
+import { resolveLoginSecret } from "@/lib/auth/login-verifier";
+import { safeAction } from "@/lib/auth/safe-action";
 import { cn } from "@/lib/utils";
 import { markSigningOut } from "@/lib/auth/session-signal";
 import { Input } from "@/components/ui/input";
@@ -15,6 +18,18 @@ import { wipeDeviceData } from "@/components/account/wipe-device-data";
 
 const FORM_ID = "delete-account-form";
 
+async function deleteWithPassword(prev: SettingsActionState, formData: FormData): Promise<SettingsActionState> {
+  const password = formData.get("password");
+  if (typeof password === "string" && password) {
+    const login = await resolveLoginSecret(await getLoginParams(), password);
+    if (!login.ok) return { status: "error", message: login.message };
+    formData.set("password", login.secret);
+  }
+  return deleteAccount(prev, formData);
+}
+
+const submitDelete = safeAction<SettingsActionState>(deleteWithPassword, { status: "error", message: ACCOUNT_MESSAGES.unavailable });
+
 type DeleteAccountDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,7 +40,7 @@ type DeleteAccountDialogProps = {
 };
 
 function DeleteAccountOverlay({ onOpenChange, userId, engine, lock, onDeleted }: Omit<DeleteAccountDialogProps, "open">) {
-  const [state, action, pending] = useActionState(deleteAccount, initialSettingsActionState);
+  const [state, action, pending] = useActionState(submitDelete, initialSettingsActionState);
   const [confirmation, setConfirmation] = useState("");
   const [finishing, setFinishing] = useState(false);
   const handled = useRef(state);
@@ -70,7 +85,7 @@ function DeleteAccountOverlay({ onOpenChange, userId, engine, lock, onDeleted }:
           <p>To keep your account and only clear its contents, use Erase vault data in Data &amp; backup instead.</p>
         </div>
         {state.status === "error" && state.message && !state.fieldErrors && <FormMessage tone="error">{state.message}</FormMessage>}
-        <FormField id="delete-account-password" label="Account password" error={errors.password}>
+        <FormField id="delete-account-password" label="Sign-in password" error={errors.password}>
           <PasswordInput
             id="delete-account-password"
             name="password"

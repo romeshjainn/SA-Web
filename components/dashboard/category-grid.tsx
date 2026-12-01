@@ -25,7 +25,9 @@ export function CategoryGrid({ counts }: CategoryGridProps) {
                   <Icon className="size-4" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.label}</span>
-                <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{counts[item.href] ?? 0}</span>
+                {counts[item.href] !== undefined && (
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{counts[item.href]}</span>
+                )}
               </Link>
             </li>
           );

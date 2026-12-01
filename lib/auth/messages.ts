@@ -6,6 +6,9 @@ export const AUTH_MESSAGES = {
   weakPassword: "Choose a stronger password that isn't commonly used.",
   alreadySet: "A password has already been set. Go back and sign in with it.",
   notConfigured: "Sign-in isn't set up on this server yet.",
+  misconfigured: "Vault's server isn't set up correctly. Check the server log for the cause.",
+  signInReset:
+    "Sign-in was reset on this server. If you reset it, enter the initial password from your server settings. Don't enter your vault password.",
   unavailable: "Vault can't reach the server right now. Check your connection and try again.",
 } as const;
 
@@ -53,8 +56,9 @@ export function sessionEndedPath(next: string | null | undefined): string {
 
 type AuthErrorLike = { code?: string | null; status?: number | null };
 
-export function classifyPasswordError(error: AuthErrorLike): "wrong" | "rate_limited" | "unavailable" {
+export function classifyPasswordError(error: AuthErrorLike): "wrong" | "rate_limited" | "misconfigured" | "unavailable" {
   if (error.status === 429 || error.code === "over_request_rate_limit") return "rate_limited";
   if (error.code === "invalid_credentials" || (error.status === 400 && !error.code)) return "wrong";
+  if (error.status && error.status >= 400 && error.status < 500 && error.status !== 408) return "misconfigured";
   return "unavailable";
 }

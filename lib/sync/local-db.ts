@@ -71,12 +71,17 @@ export type LocalDb = {
   getAttachment(id: string): Promise<AttachmentCacheRecord | null>;
   deleteAttachment(id: string): Promise<void>;
   attachmentIds(): Promise<Set<string>>;
+  trimAttachments(maxBytes: number): Promise<void>;
+  getQuery(key: string): Promise<unknown>;
+  putQuery(key: string, value: unknown): Promise<void>;
+  clearQueries(prefix: string): Promise<void>;
   getSecurityEpoch(): Promise<number | null>;
   setSecurityEpoch(epoch: number): Promise<void>;
   getKeyring(): Promise<CachedKeyring | null>;
   putKeyring(keyring: CachedKeyring): Promise<void>;
   deleteKeyring(): Promise<void>;
   clearMirror(): Promise<void>;
+  clearOfflineExtras(): Promise<void>;
   getPendingAttachmentDeletes(): Promise<string[]>;
   setPendingAttachmentDeletes(ids: string[]): Promise<void>;
   close(): void;
@@ -84,6 +89,7 @@ export type LocalDb = {
 };
 
 const USER_ID = /^[A-Za-z0-9-]{1,128}$/;
+const QUERY_PREFIX = "query:";
 const PENDING_DELETES_KEY = "pendingAttachmentDeletes";
 const PENDING_DELETE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -493,6 +499,49 @@ export function openLocalDb(userId: string): LocalDb {
         return new Set(keys.map(String));
       }),
 
+    trimAttachments: (maxBytes) =>
+      wrapStorage(async () => {
+        const database = await db();
+        const tx = database.transaction("attachments", "readwrite");
+        const held: { key: string; size: number; cachedAt: string }[] = [];
+        for (let cursor = await tx.store.openCursor(); cursor; cursor = await cursor.continue()) {
+          const parsed = attachmentRecordSchema.safeParse(cursor.value);
+          if (parsed.success) held.push({ key: cursor.key, size: parsed.data.size, cachedAt: parsed.data.cachedAt });
+          else await cursor.delete();
+        }
+        let total = held.reduce((sum, entry) => sum + entry.size, 0);
+        held.sort((a, b) => Date.parse(a.cachedAt) - Date.parse(b.cachedAt));
+        for (const entry of held) {
+          if (total <= maxBytes) break;
+          await tx.store.delete(entry.key);
+          total -= entry.size;
+        }
+        await tx.done;
+      }),
+
+    getQuery: (key) =>
+      wrapStorage(async () => {
+        const database = await db();
+        return (await database.get("meta", `${QUERY_PREFIX}${key}`)) ?? null;
+      }),
+
+    putQuery: (key, value) =>
+      wrapStorage(async () => {
+        const database = await db();
+        await database.put("meta", value, `${QUERY_PREFIX}${key}`);
+      }),
+
+    clearQueries: (prefix) =>
+      wrapStorage(async () => {
+        const database = await db();
+        const tx = database.transaction("meta", "readwrite");
+        const keys = await tx.store.getAllKeys();
+        const base = `${QUERY_PREFIX}${prefix}`;
+        const matches = (key: string) => (prefix ? key === base || key.startsWith(`${base}/`) : key.startsWith(QUERY_PREFIX));
+        await Promise.all(keys.filter(matches).map((key) => tx.store.delete(key)));
+        await tx.done;
+      }),
+
     getSecurityEpoch: () =>
       wrapStorage(async () => {
         const database = await db();
@@ -545,6 +594,14 @@ export function openLocalDb(userId: string): LocalDb {
         ]);
         if (epoch !== undefined) await meta.put(epoch, "securityEpoch");
         if (pendingDeletes !== undefined) await meta.put(pendingDeletes, PENDING_DELETES_KEY);
+        await tx.done;
+      }),
+
+    clearOfflineExtras: () =>
+      wrapStorage(async () => {
+        const database = await db();
+        const tx = database.transaction(["attachments", "meta"], "readwrite");
+        await Promise.all([tx.objectStore("attachments").clear(), tx.objectStore("meta").delete("keyring")]);
         await tx.done;
       }),
 

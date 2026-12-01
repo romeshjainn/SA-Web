@@ -202,6 +202,16 @@ describe("downloadAttachment", () => {
     expect(cache.map.get(ref.id)).toEqual(backend.objects.get(`${USER_ID}/${ref.id}`));
   });
 
+  it("downloads once for simultaneous callers, and survives one of them aborting", async () => {
+    const ref = await uploadAttachment({ ...common(), file: pngFile(), vaultKey });
+    const controller = new AbortController();
+    const aborted = downloadAttachment({ ...common(), attachment: ref, vaultKey, signal: controller.signal, onProgress: () => controller.abort() });
+    const kept = downloadAttachment({ ...common(), attachment: ref, vaultKey });
+    await expect(aborted).rejects.toMatchObject({ name: "DownloadError", code: "aborted" });
+    expect((await kept).mime).toBe("image/png");
+    expect(transport.getCalls).toBe(1);
+  });
+
   it("downloadAttachmentCiphertext returns verified ciphertext", async () => {
     const ref = await uploadAttachment({ ...common(), file: pngFile(), vaultKey });
     const ct = await downloadAttachmentCiphertext({ ...common(), attachment: ref });

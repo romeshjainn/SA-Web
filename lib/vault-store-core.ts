@@ -10,6 +10,7 @@ import type {
   CreditCard,
   DebitCard,
   DocumentFile,
+  Holding,
   ItemRef,
   NoteItem,
   Preferences,
@@ -30,6 +31,7 @@ export type Collections = {
   creditCards: CreditCard[];
   credentials: Credential[];
   notes: NoteItem[];
+  holdings: Holding[];
 };
 
 export type CollectionKey = keyof Collections;
@@ -130,6 +132,7 @@ export const COLLECTION_KEYS = [
   "creditCards",
   "credentials",
   "notes",
+  "holdings",
 ] as const satisfies readonly CollectionKey[];
 
 export const PROFILE_ID = "profile";
@@ -250,6 +253,7 @@ function emptyCollections(): Collections {
     creditCards: [],
     credentials: [],
     notes: [],
+    holdings: [],
   };
 }
 
@@ -604,7 +608,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
       const rows = await engine.loadLocal();
       await applyRows(rows);
       if (disposed) return;
-      if (engine.status.offlineReady) {
+      if (engine.status.offlineReady || engine.status.localReady) {
         phase = "ready";
         emit();
       }
@@ -616,7 +620,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
       await applying;
       if (disposed) return;
       const synced = status.state === "idle" || (status.errorCode !== undefined && REJECTED_CHANGE_CODES.has(status.errorCode));
-      if (synced || status.offlineReady) phase = "ready";
+      if (synced || status.offlineReady || status.localReady) phase = "ready";
       else if (phase !== "ready") phase = "error";
       emit();
       if (status.state === "idle") retryPendingDeletes();

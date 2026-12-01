@@ -97,6 +97,12 @@ Supabase's built-in mailer is heavily rate limited and meant for testing only.
 | `SUPABASE_SERVICE_ROLE_KEY` | Production / Preview, **Sensitive** | `service_role` key |
 | `CRON_SECRET` | Production, **Sensitive** | ≥ 32 random chars: `openssl rand -base64 48` |
 | `SHARE_IP_SALT` | Production / Preview, **Sensitive** | ≥ 32 random chars: `openssl rand -base64 48` |
+| `INITIAL_PASSWORD` | Production / Preview, **Sensitive** | First sign-in only, at least 8 characters. In `.env` files, quote it and write `$` as `\$` |
+
+A forgotten password blocks sign-in as well as unlock. To reset sign-in, run
+`update public.vault_owner set password_set_at = null;` in the SQL editor, sign in with `INITIAL_PASSWORD`, choose a
+new password, then use the Recovery Key to open the vault with it. Don't set a password in the Supabase dashboard:
+the app signs in with a derived verifier, so a raw password set there won't work.
 
 Notes:
 - Mark server secrets as **Sensitive** so they cannot be read back from the dashboard.

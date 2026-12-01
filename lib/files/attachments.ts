@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomId } from "@/lib/crypto/random";
 import type { Envelope } from "@/lib/crypto/types";
 import type { Database } from "@/lib/supabase/database.types";
+import { shareDownload } from "./blob-cache";
 import { ciphertextSize, decryptAttachment, encryptAttachment, verifyCiphertext } from "./crypto";
 import {
   AttachmentError,
@@ -355,7 +356,12 @@ export async function downloadAttachmentCiphertext(params: DownloadCiphertextPar
   if (isOffline()) throw new DownloadError("offline");
   let ciphertext: Uint8Array<ArrayBuffer>;
   try {
-    ciphertext = await fetchCiphertext(params);
+    ciphertext = await shareDownload(
+      params.supabase,
+      `${params.userId}:${attachment.id}:${attachment.sha256}:${attachment.sizeBytes}`,
+      { signal, onProgress: params.onProgress },
+      (shared) => fetchCiphertext({ ...params, ...shared }),
+    );
   } catch (error) {
     throw toDownloadError(error, signal);
   }

@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import { allNavItems } from "@/lib/nav";
 import {
   applyUpdate,
-  disableOfflineShell,
+  clearPwaCaches,
+  clearShellCaches,
   isServiceWorkerSupported,
   registerServiceWorker,
+  unregisterServiceWorkers,
   warmAppShell,
   watchForUpdates,
 } from "@/lib/pwa/register";
@@ -19,6 +21,7 @@ const DEFAULT_WARM_URLS = allNavItems.map((item) => item.href);
 
 type PwaControllerProps = {
   warmUrls?: readonly string[];
+  warm?: boolean;
   enabledInDevelopment?: boolean;
 };
 
@@ -41,7 +44,7 @@ function showUpdateToast(worker: ServiceWorker) {
   });
 }
 
-export function PwaController({ warmUrls = DEFAULT_WARM_URLS, enabledInDevelopment = false }: PwaControllerProps) {
+export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabledInDevelopment = false }: PwaControllerProps) {
   useEffect(() => {
     if (!isServiceWorkerSupported()) return;
     const allowed = enabledInDevelopment || process.env.NODE_ENV === "production";
@@ -54,17 +57,19 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, enabledInDevelopme
         if (disposed) return;
         stopWatching?.();
         stopWatching = null;
-        if (!enabled) {
-          toast.dismiss(UPDATE_TOAST_ID);
-          await disableOfflineShell();
+        if (!allowed) {
+          if (!enabled) {
+            await unregisterServiceWorkers();
+            await clearPwaCaches();
+          }
           return;
         }
-        if (!allowed) return;
+        if (!enabled) await clearShellCaches();
         const registration = await registerServiceWorker();
         if (!registration || disposed) return;
         stopWatching = watchForUpdates(registration, showUpdateToast);
         await navigator.serviceWorker.ready;
-        if (!disposed && markWarmed()) warmAppShell(registration, warmUrls);
+        if (!disposed && enabled && warm && markWarmed()) warmAppShell(registration, warmUrls);
       });
     };
 
@@ -75,7 +80,7 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, enabledInDevelopme
       unsubscribe();
       stopWatching?.();
     };
-  }, [warmUrls, enabledInDevelopment]);
+  }, [warmUrls, warm, enabledInDevelopment]);
 
   return null;
 }

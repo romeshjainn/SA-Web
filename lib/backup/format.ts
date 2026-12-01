@@ -19,6 +19,7 @@ export const BACKUP_COLLECTIONS = [
   "credentials",
   "contacts",
   "notes",
+  "holdings",
   "shares",
   "profile",
   "preferences",

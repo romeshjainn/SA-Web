@@ -22,7 +22,7 @@ import { useRetryCountdown } from "@/components/lock/use-retry-countdown";
 type RecoveryUnlockProps = {
   onBack: () => void;
   onStart: () => void;
-  onRecovered: (recoveryKey: string) => void;
+  onRecovered: (recoveryKey: string, password: string) => void;
   onFailed: () => void;
 };
 
@@ -56,7 +56,7 @@ export function RecoveryUnlock({ onBack, onStart, onRecovered, onFailed }: Recov
       const result = await unlockWithRecovery(recoveryKey, values.password);
       setRecoveryKey("");
       setValues({ password: "", confirm: "" });
-      onRecovered(result.recoveryKey);
+      onRecovered(result.recoveryKey, values.password);
     } catch (error) {
       onFailed();
       if (isVaultSessionError(error) && (error.code === "invalid_recovery_key" || error.code === "wrong_recovery_key")) {
