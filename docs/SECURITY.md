@@ -151,7 +151,7 @@ Set globally in `next.config.ts` via `lib/security/headers.ts` (CSP builder in `
 - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload` (production only)
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`
 - `Referrer-Policy: strict-origin-when-cross-origin` (`no-referrer` on `/s/*`)
-- `Permissions-Policy`: camera, microphone, geolocation, payment, USB, serial, HID, Bluetooth,
+- `Permissions-Policy`: camera limited to self (card scanner, read on-device); microphone, geolocation, payment, USB, serial, HID, Bluetooth,
   display capture, sensors, WebAuthn-get and topics disabled; clipboard limited to self.
 - `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
   `Origin-Agent-Cluster: ?1`, `X-Permitted-Cross-Domain-Policies: none`, `X-DNS-Prefetch-Control: off`

@@ -26,7 +26,7 @@ describe("securityHeaderRules", () => {
     expect(h.get("x-content-type-options")).toBe("nosniff");
     expect(h.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(h.get("cross-origin-opener-policy")).toBe("same-origin");
-    expect(h.get("permissions-policy")).toContain("camera=()");
+    expect(h.get("permissions-policy")).toContain("camera=(self)");
     expect(h.get("permissions-policy")).toContain("geolocation=()");
     expect(h.get("x-frame-options")).toBe("DENY");
     expect(h.has("cache-control")).toBe(false);

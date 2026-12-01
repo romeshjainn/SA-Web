@@ -5,7 +5,8 @@ import { flushSync } from "react-dom";
 import { CreditCard as CardIcon, Gift, ListPlus, ReceiptText } from "lucide-react";
 import type { BankId, CardNetwork, CreditCard, CustomField } from "@/lib/types";
 import { banks, bankIds } from "@/lib/banks";
-import { cardTiers, detectNetwork, validateCardBasics, validateCustomFields } from "@/lib/cards";
+import { cardTiers, detectNetwork, formatCardNumber, validateCardBasics, validateCustomFields } from "@/lib/cards";
+import type { CardScan } from "@/lib/card-scan/parse";
 import { newId } from "@/lib/format";
 import { accountLabel, byId } from "@/lib/selectors";
 import { CREDIT_LIMIT_MAX, billingWarning, ordinal } from "@/lib/credit-cards";
@@ -18,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BankMark } from "@/components/cards/bank-mark";
 import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } from "@/components/cards/card-basics-fields";
+import { CardScanner } from "@/components/cards/card-scanner";
 import { CardSecurityFields, cardCvvId, cardNetworkId } from "@/components/cards/card-security-fields";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
@@ -200,6 +202,18 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     });
   }
 
+  function applyScan({ number, expiry, holder, bank, tier }: CardScan) {
+    if (!number) return;
+    update({
+      number: formatCardNumber(number),
+      network: detectNetwork(number) ?? undefined,
+      ...(expiry && { expiry }),
+      ...(holder && !draft.holder.trim() && { holder }),
+      ...(bank && !draft.bank && { bank, bankName: banks[bank].name }),
+      ...(tier && !draft.tier && { tier }),
+    });
+  }
+
   const warning = billingWarning({
     creditLimit: parseMoney(draft.creditLimit),
     outstanding: parseMoney(draft.outstanding),
@@ -255,6 +269,8 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
 
   return (
     <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-5">
+      {!card && <CardScanner onScan={applyScan} />}
+
       <div className="grid gap-4">
         <FormField id={fieldIds.bank} label="Issuing bank" required error={errors.bank}>
           {(control) => (

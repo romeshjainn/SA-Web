@@ -4,7 +4,8 @@ import { useId, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import type { BankAccount, CardNetwork, CustomField, DebitCard } from "@/lib/types";
-import { cardTiers, debitCardFace, validateCardBasics, validateCustomFields, type CardBasicsErrors } from "@/lib/cards";
+import { cardTiers, debitCardFace, detectNetwork, formatCardNumber, validateCardBasics, validateCustomFields, type CardBasicsErrors } from "@/lib/cards";
+import type { CardScan } from "@/lib/card-scan/parse";
 import { newId } from "@/lib/format";
 import { accountLabel, byId } from "@/lib/selectors";
 import { moneyToInput, parseMoney, validateCvv, validateLength, validateMoney } from "@/lib/validation";
@@ -19,6 +20,7 @@ import { useUnsavedChanges } from "@/components/common/form-overlay";
 import { BankMark } from "@/components/cards/bank-mark";
 import { PaymentCard } from "@/components/cards/payment-card";
 import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } from "@/components/cards/card-basics-fields";
+import { CardScanner } from "@/components/cards/card-scanner";
 import { CardSecurityFields, cardCvvId, cardNetworkId } from "@/components/cards/card-security-fields";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 
@@ -94,6 +96,16 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     });
   }
 
+  function applyScan({ number, expiry, tier }: CardScan) {
+    if (!number) return;
+    update({
+      number: formatCardNumber(number),
+      network: detectNetwork(number) ?? undefined,
+      ...(expiry && { expiry }),
+      ...(tier && !draft.tier && { tier }),
+    });
+  }
+
   function validate(): Errors {
     const basics: CardBasicsErrors = validateCardBasics(draft, card);
     const limit = (value: string) =>
@@ -151,6 +163,8 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
   return (
     <form id={DEBIT_CARD_FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-5">
       <PaymentCard card={face} revealed className="mx-auto max-w-sm" role="img" aria-label="Card preview" />
+
+      {!card && <CardScanner onScan={applyScan} />}
 
       <FormField id={fieldIds.accountId} label="Linked account" required error={errors.accountId}>
         {(control) =>
