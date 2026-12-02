@@ -1,11 +1,13 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { sha256Hex } from "@/lib/crypto/aead";
+import { AttachmentError, StorageFullError, UploadError } from "@/lib/files/errors";
+import { openUploadStore, type QueuedUpload } from "@/lib/files/upload-store";
 import { createLogger } from "@/lib/security/logger";
 import type { Database, VaultUpsertResult } from "@/lib/supabase/database.types";
 import { resolveConflict } from "@/lib/sync/conflict";
 import { classifySyncError, isSessionEndedCode, SyncError, syncErrorMessage, type SyncErrorCode } from "@/lib/sync/errors";
 import { openLocalDb, type LocalDb } from "@/lib/sync/local-db";
-import { setOfflineEnabled as writeOfflineFlag } from "@/lib/sync/offline-flag";
+import { getOfflineEnabled as readOfflineFlag, setOfflineEnabled as writeOfflineFlag } from "@/lib/sync/offline-flag";
 import { itemIdSchema, localChangeSchema, remoteRowSchema, upsertResultSchema } from "@/lib/sync/schema";
 import { createIdbKeyringCache, type KeyringCache } from "@/lib/vault/keyring-cache";
 import { notifyKeyringChange, type SharedKeyringCheck } from "@/lib/vault/keyring-signal";
@@ -41,6 +43,7 @@ export type SyncEngineOptions = {
   securityChecks?: boolean;
   securityCheckMs?: number;
   wakeThrottleMs?: number;
+  uploadQueued?: (upload: QueuedUpload) => Promise<void>;
   keyringCache?: Pick<KeyringCache, "delete"> | null;
   isOnline?: () => boolean;
   now?: () => Date;
@@ -52,6 +55,8 @@ export type SyncEngine = {
   stop(): Promise<void>;
   loadLocal(): Promise<RemoteRow[]>;
   enqueue(change: LocalChange): Promise<void>;
+  enqueueUpload(upload: QueuedUpload): Promise<boolean>;
+  removeUpload(id: string): Promise<boolean>;
   syncNow(): Promise<SyncStatus>;
   readonly status: SyncStatus;
   readonly offlineEnabled: boolean;
@@ -139,6 +144,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const wakeThrottleMs = options.wakeThrottleMs ?? DEFAULTS.wakeThrottleMs;
   const keyringCache = options.keyringCache === undefined ? createIdbKeyringCache() : options.keyringCache;
   const localDb: LocalDb = openLocalDb(userId);
+  const uploads = openUploadStore(userId);
+  const rejectedUploads = new Map<string, SyncErrorCode>();
+  let activeUpload: string | null = null;
 
   let offline = options.offlineEnabled;
   let persistMirror = options.persistMirror === true;
@@ -231,9 +239,61 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
   }
 
+  async function countPending(): Promise<{ pending: number; failed: number; failedCode?: SyncErrorCode }> {
+    const counts = await localDb.countOutbox();
+    const ids = await uploads.ids();
+    const rejected = ids.filter((id) => rejectedUploads.has(id));
+    return {
+      pending: counts.pending + ids.length - rejected.length,
+      failed: counts.failed + rejected.length,
+      failedCode: counts.failedCode ?? (rejected.length ? rejectedUploads.get(rejected[0]) : undefined),
+    };
+  }
+
+  async function uploadPhase(): Promise<{ uploaded: number; failure: SyncError | null }> {
+    let uploaded = 0;
+    let failure: SyncError | null = null;
+    if (!options.uploadQueued) return { uploaded, failure };
+    for (const id of await uploads.ids()) {
+      if (stopped) break;
+      if (rejectedUploads.has(id)) continue;
+      activeUpload = id;
+      try {
+        const upload = await uploads.get(id);
+        if (!upload) continue;
+        await options.uploadQueued(upload);
+        await cacheCiphertext(id, upload.ciphertext).catch(() => false);
+        await uploads.delete(id);
+        uploaded++;
+      } catch (error) {
+        if (error instanceof StorageFullError) rejectedUploads.set(id, "quota_exceeded");
+        else if (error instanceof AttachmentError && !error.retryable) rejectedUploads.set(id, "invalid_item");
+        else {
+          const unreachable = error instanceof UploadError && error.code === "network";
+          failure = unreachable ? new SyncError("network") : error instanceof UploadError ? new SyncError("server") : classifySyncError(error);
+          break;
+        }
+        log.warn("A queued file was rejected by the server");
+      } finally {
+        activeUpload = null;
+      }
+    }
+    return { uploaded, failure };
+  }
+
+  async function cacheCiphertext(id: string, data: Uint8Array): Promise<boolean> {
+    const allowed = () => !stopped && (offline || (persistMirror && data.byteLength <= attachmentCacheBytes));
+    if (!allowed()) return false;
+    const sha256 = await sha256Hex(data as Uint8Array<ArrayBuffer>);
+    if (!allowed()) return false;
+    await localDb.putAttachment({ id, data, sha256, size: data.byteLength, cachedAt: now().toISOString() });
+    if (!offline) await localDb.trimAttachments(attachmentCacheBytes);
+    return true;
+  }
+
   async function refreshCounts(): Promise<{ pending: number; failed: number; failedCode?: SyncError["code"] }> {
     try {
-      const counts = await localDb.countOutbox();
+      const counts = await countPending();
       patchStatus({ pending: counts.pending, failed: counts.failed });
       return counts;
     } catch {
@@ -371,7 +431,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   async function pushPhase() {
     for (let pass = 0; pass < MAX_PUSH_PASSES; pass++) {
       const { entries } = await localDb.readOutbox();
-      const active = entries.filter((entry) => entry.failedCode === undefined);
+      const queuedFiles = new Set(await uploads.ids());
+      const active = entries.filter(
+        (entry) => entry.failedCode === undefined && !entry.attachmentIds?.some((id) => queuedFiles.has(id)),
+      );
       if (!active.length) return;
       let again = false;
 
@@ -720,7 +783,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       await withCrossTabLock(async () => {
         await ensureLoaded();
         await securityPhase(manual || wake || halted !== null);
-        if (manual) await localDb.resetFailedOutbox();
+        if (manual) {
+          await localDb.resetFailedOutbox();
+          rejectedUploads.clear();
+        }
         await pushPhase();
         await repairPhase();
         const pull = async () => {
@@ -733,13 +799,19 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           if (!(await dropPersistence(error))) throw error;
           await pull();
         }
+        const { uploaded, failure } = await uploadPhase();
+        if (uploaded) {
+          await pushPhase();
+          await pull();
+        }
+        if (failure) throw failure;
       });
       failureStreak = 0;
       halted = null;
       clearRetry();
       const at = now().toISOString();
       if (mirroring() && mirrorReady) await localDb.setLastSyncAt(at);
-      const counts = await localDb.countOutbox();
+      const counts = await countPending();
       const failedCode = counts.failed ? (counts.failedCode ?? "invalid_item") : undefined;
       patchStatus({
         state: failedCode ? "error" : "idle",
@@ -912,6 +984,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       return exclusive(async () => {
         resetMemory();
         localDb.close();
+        uploads.close();
         patchStatus({ state: "idle" });
       });
     },
@@ -937,6 +1010,22 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       );
       await refreshCounts();
       scheduleSoon();
+    },
+
+    async enqueueUpload(upload) {
+      if (!offline || stopped) return false;
+      await uploads.put(upload);
+      await refreshCounts();
+      scheduleSoon();
+      return true;
+    },
+
+    async removeUpload(id) {
+      if (stopped || activeUpload === id) return false;
+      const removed = await uploads.delete(id);
+      rejectedUploads.delete(id);
+      if (removed) await refreshCounts();
+      return removed;
     },
 
     syncNow() {
@@ -1002,7 +1091,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     },
 
     async setOfflineEnabled(enabled) {
-      if (options.persistOfflineFlag !== false) writeOfflineFlag(enabled);
+      if (options.persistOfflineFlag !== false && readOfflineFlag() !== enabled) writeOfflineFlag(enabled);
       if (enabled === offline) return;
       if (stopped) {
         offline = enabled;
@@ -1048,7 +1137,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       const force = clearOptions?.force === true;
       return exclusive(() =>
         withCrossTabLock(async (): Promise<ClearLocalResult> => {
-          let counts = await localDb.countOutbox();
+          let counts = await countPending();
           let flushFailed = false;
           if (counts.pending > 0 && isOnline()) {
             try {
@@ -1057,7 +1146,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
             } catch {
               flushFailed = true;
             }
-            counts = await localDb.countOutbox();
+            counts = await countPending();
           }
           const remaining = counts.pending + counts.failed;
           if (remaining > 0 && !force) {
@@ -1065,6 +1154,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
             return { cleared: false, pendingChanges: remaining, reason };
           }
           await localDb.destroy();
+          await uploads.destroy();
+          rejectedUploads.clear();
           resetMemory();
           patchStatus({ pending: 0, failed: 0, lastSyncAt: undefined, error: undefined, errorCode: undefined });
           return { cleared: true, discardedChanges: remaining };
@@ -1072,18 +1163,12 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       );
     },
 
-    async cacheAttachment(id, data) {
-      const allowed = () => !stopped && (offline || (persistMirror && data.byteLength <= attachmentCacheBytes));
-      if (!allowed()) return false;
-      const sha256 = await sha256Hex(data);
-      if (!allowed()) return false;
-      await localDb.putAttachment({ id, data, sha256, size: data.byteLength, cachedAt: now().toISOString() });
-      if (!offline) await localDb.trimAttachments(attachmentCacheBytes);
-      return true;
-    },
+    cacheAttachment: cacheCiphertext,
 
     async getCachedAttachment(id, expectedSha256) {
       if (stopped) return null;
+      const queuedUpload = await uploads.get(id);
+      if (queuedUpload) return queuedUpload.ciphertext;
       const record = await localDb.getAttachment(id);
       if (!record) return null;
       const actual = await sha256Hex(record.data);

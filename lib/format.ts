@@ -104,22 +104,60 @@ export function newId(prefix: string) {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
-export type ExpiryTone = "expired" | "soon" | "valid";
+export type ExpiryTone = "expired" | "urgent" | "soon" | "upcoming" | "valid";
 
 export type ExpiryStatus = { tone: ExpiryTone; days: number; label: string };
 
 export const EXPIRY_WINDOW_DAYS = 60;
+export const URGENT_DAYS = 3;
+export const SOON_DAYS = 14;
+
+export function expiryTone(days: number, windowDays = EXPIRY_WINDOW_DAYS): ExpiryTone {
+  if (days < 0) return "expired";
+  if (days <= URGENT_DAYS) return "urgent";
+  if (days <= SOON_DAYS) return "soon";
+  return days <= windowDays ? "upcoming" : "valid";
+}
+
+export function needsRenewal(tone: ExpiryTone | undefined) {
+  return tone !== undefined && tone !== "valid";
+}
+
+export function relativeDay(days: number) {
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return days > 0 ? `In ${plural(days, "day")}` : `${plural(-days, "day")} overdue`;
+}
+
+function expiresLabel(days: number) {
+  if (days === 0) return "Expires today";
+  return days === 1 ? "Expires tomorrow" : `Expires in ${plural(days, "day")}`;
+}
+
+export function expiryStatusFor(days: number, date: string, windowDays = EXPIRY_WINDOW_DAYS): ExpiryStatus {
+  const tone = expiryTone(days, windowDays);
+  if (tone === "expired") return { tone, days, label: days === -1 ? "Expired yesterday" : `Expired ${plural(-days, "day")} ago` };
+  return { tone, days, label: tone === "valid" ? `Valid till ${formatDate(date)}` : expiresLabel(days) };
+}
 
 export function getExpiryStatus(expiresOn?: string): ExpiryStatus | null {
   if (!expiresOn) return null;
   const days = daysUntil(expiresOn);
-  if (days < 0) return { tone: "expired", days, label: "Expired" };
-  if (days <= EXPIRY_WINDOW_DAYS) return { tone: "soon", days, label: days === 0 ? "Expires today" : `Expires in ${plural(days, "day")}` };
-  return { tone: "valid", days, label: `Valid till ${formatDate(expiresOn)}` };
+  return expiryStatusFor(days, expiresOn);
 }
+
+export const expiryTextClass: Record<ExpiryTone, string> = {
+  expired: "text-destructive",
+  urgent: "text-urgent",
+  soon: "text-warning",
+  upcoming: "text-info",
+  valid: "text-success",
+};
 
 export const expiryToneClass: Record<ExpiryTone, string> = {
   expired: "bg-destructive/10 text-destructive",
-  soon: "bg-warning/12 text-warning",
+  urgent: "bg-urgent/10 text-urgent",
+  soon: "bg-warning/10 text-warning",
+  upcoming: "bg-info/10 text-info",
   valid: "bg-success/10 text-success",
 };

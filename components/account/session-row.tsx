@@ -25,7 +25,7 @@ export function SessionRow({ session, revoking = false, disabled = false, onRevo
         <div className="flex min-w-0 items-center gap-2">
           <p className="truncate text-sm font-medium">{session.device}</p>
           {session.current && (
-            <Badge variant="outline" className="shrink-0 border-success/25 bg-success/10 text-success">
+            <Badge variant="outline" className="shrink-0 border-info/25 bg-info/10 text-info">
               This device
             </Badge>
           )}
@@ -41,18 +41,22 @@ export function SessionRow({ session, revoking = false, disabled = false, onRevo
             </>
           )}
         </p>
-        <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs/5 text-muted-foreground">
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <MapPin className="size-3 shrink-0" aria-hidden />
-            <span className="truncate">{session.location ? `${session.location} (approximate)` : "Location unavailable"}</span>
-          </span>
-          <span className="font-mono tabular-nums">{session.ip ? `IP ${session.ip}` : "IP hidden"}</span>
-        </p>
+        {(session.location || session.ip) && (
+          <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs/5 text-muted-foreground">
+            {session.location && (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <MapPin className="size-3 shrink-0" aria-hidden />
+                <span className="truncate">{session.location} (approximate)</span>
+              </span>
+            )}
+            {session.ip && <span className="font-mono tabular-nums">IP {session.ip}</span>}
+          </p>
+        )}
       </div>
       {!session.current && onRevoke && (
         <Button
           variant="outline"
-          className="h-10 shrink-0 gap-1.5 md:h-8"
+          className="h-11 shrink-0 gap-1.5 md:h-8"
           disabled={disabled || revoking}
           onClick={() => onRevoke(session)}
           aria-label={`Sign out ${session.device}`}

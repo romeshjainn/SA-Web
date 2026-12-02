@@ -19,6 +19,8 @@ type NoteCardProps = {
   onTagClick: (tag: string) => void;
 };
 
+const CHECKLIST_LIMIT = 2;
+const TAG_LIMIT = 2;
 const hoverReveal = "md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100";
 
 export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorite, onToggleChecklist, onRestore, onTagClick }: NoteCardProps) {
@@ -85,12 +87,12 @@ export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorit
             {note.title}
           </button>
         </h3>
-        {note.content && <p className="line-clamp-3 text-sm break-words whitespace-pre-line text-muted-foreground">{note.content}</p>}
+        {note.content && <p className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">{note.content}</p>}
       </div>
 
       {checklist.length > 0 && (
         <div className="relative z-10 -mx-1 space-y-1">
-          <ChecklistView items={checklist} onToggle={onToggleChecklist} limit={5} label={`Checklist for ${note.title}`} />
+          <ChecklistView items={checklist} onToggle={onToggleChecklist} limit={CHECKLIST_LIMIT} label={`Checklist for ${note.title}`} />
           <p className="px-1 font-mono text-xs text-muted-foreground tabular-nums">
             {progress.done}/{progress.total} done
           </p>
@@ -102,21 +104,27 @@ export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorit
       <div className="flex items-end justify-between gap-3">
         {note.tags.length > 0 ? (
           <ul className="flex min-w-0 flex-wrap gap-1.5" aria-label="Tags">
-            {note.tags.map((tag) => (
+            {note.tags.slice(0, TAG_LIMIT).map((tag) => (
               <li key={tag}>
                 <button
                   type="button"
                   onClick={() => onTagClick(tag)}
                   aria-pressed={activeTag === tag}
                   className={cn(
-                    "relative z-10 inline-flex h-8 items-center rounded-md px-2 text-xs outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:px-1.5",
-                    activeTag === tag ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground"
+                    "relative z-10 inline-flex h-11 items-center rounded-md px-2 text-xs outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:px-1.5",
+                    activeTag === tag ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
                   )}
                 >
                   #{tag}
                 </button>
               </li>
             ))}
+            {note.tags.length > TAG_LIMIT && (
+              <li className="self-center text-xs text-muted-foreground">
+                +{note.tags.length - TAG_LIMIT}
+                <span className="sr-only"> more tags</span>
+              </li>
+            )}
           </ul>
         ) : (
           <span />

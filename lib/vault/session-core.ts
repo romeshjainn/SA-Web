@@ -82,6 +82,8 @@ export type VaultSessionCoreOptions = {
   recordEvent?: (kind: VaultSecurityEvent) => unknown;
 };
 
+const SAVED_KEYRING_WAIT_MS = 4_000;
+
 function defaultIsOffline() {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
@@ -328,11 +330,21 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     }
   }
 
+  async function loadKeyring(): Promise<KeyringRecord | null> {
+    if (!(await readCache())) return repo.load(userId);
+    if (isOffline()) throw new VaultSessionError("network");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slow = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new VaultSessionError("network")), SAVED_KEYRING_WAIT_MS);
+    });
+    return Promise.race([repo.load(userId), slow]).finally(() => clearTimeout(timer));
+  }
+
   async function freshKeyring(fallback: KeyringRecord): Promise<KeyringRecord> {
     if (isOffline()) return fallback;
     let next: KeyringRecord | null;
     try {
-      next = await repo.load(userId);
+      next = await loadKeyring();
     } catch (error) {
       if (isVaultSessionError(error) && error.code === "corrupt_keyring") throw error;
       return keyring ?? fallback;
@@ -418,7 +430,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     if (state.status === "unlocked") return;
     setState({ loadError: null });
     try {
-      const record = await repo.load(userId);
+      const record = await loadKeyring();
       if (stale(token)) return;
       if (record) {
         await adopt(record);

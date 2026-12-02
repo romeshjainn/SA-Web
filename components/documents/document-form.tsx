@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, Paperclip, SlidersHorizontal } from "lucide-react";
+import { CalendarClock, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { CustomField, DocumentFieldSpec, DocumentFile, DocumentTypeId, VaultDocument } from "@/lib/types";
@@ -13,6 +13,7 @@ import {
   documentNumberRule,
   documentTypes,
   getDocumentType,
+  titleFromFileName,
   validateDocumentField,
 } from "@/lib/document-types";
 import { EXPIRY_WINDOW_DAYS, expiryToneClass, newId, nowIso, plural, todayIso } from "@/lib/format";
@@ -56,7 +57,7 @@ type Errors = Record<string, ValidationError | undefined>;
 const DEFAULT_REMINDER = "default";
 const numberClass = "h-12 font-mono text-base tracking-wider tabular-nums md:h-10";
 
-const MORE_KEYS = ["issuer", "issuedOn", "tags"];
+const MORE_KEYS = ["holder", "issuer", "issuedOn", "tags"];
 
 export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubmit }: DocumentFormProps) {
   const details = usePersonalDetails();
@@ -79,6 +80,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [sections, setSections] = useState<string[]>([]);
+  const [fileTitle, setFileTitle] = useState("");
   const [focusTick, setFocusTick] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -153,10 +155,25 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
     clearError("holder");
   }
 
+  function changeFiles(next: DocumentFile[]) {
+    const suggestion = next.length > files.length ? titleFromFileName(next[next.length - 1].name) : "";
+    if (suggestion && !title.trim()) {
+      setTitle(suggestion);
+      setFileTitle(suggestion);
+      clearError("title");
+    }
+    setFiles(next);
+    clearError("files");
+  }
+
+  function checkField(key: string, value: string) {
+    if (value.trim()) setErrors((current) => ({ ...current, [key]: validate()[key] }));
+  }
+
   function changeType(next: DocumentTypeId) {
     const previous = typeId ? getDocumentType(typeId).label : "";
-    if (!title.trim() || title === previous) {
-      setTitle(next === "custom" ? "" : getDocumentType(next).label);
+    if (!title.trim() || title === previous || title === fileTitle) {
+      setTitle(next === "custom" ? fileTitle : getDocumentType(next).label);
       clearError("title");
     }
     setTypeId(next);
@@ -200,8 +217,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
     if (!typeId || failed.length > 0) {
       const open = new Set(sections);
       for (const [key] of failed) {
-        if (key === "files") open.add("files");
-        if (MORE_KEYS.includes(key) || key.startsWith("custom:")) open.add("more");
+        if (MORE_KEYS.includes(key) || key.startsWith("field:") || key.startsWith("custom:")) open.add("more");
       }
       setSections([...open]);
       setFocusTick((tick) => tick + 1);
@@ -221,7 +237,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
       type: typeId,
       title: title.trim(),
       customTypeLabel: isCustom && customTypeLabel.trim() ? customTypeLabel.trim() : undefined,
-      holder: holderName.trim() || holder,
+      holder: holderName.trim(),
       number: numberChanged ? rule.normalize(number) : (document?.number ?? ""),
       issuer: issuer.trim(),
       issuedOn: issuedOn || undefined,
@@ -274,6 +290,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                 {...control}
                 {...documentFieldInput(field)}
                 value={value}
+                onBlur={() => checkField(`field:${field.key}`, value)}
                 onChange={(event) => setValue(field.key, event.target.value)}
                 className={cn(inputClass, (field.mono || field.type === "tel") && "font-mono tabular-nums")}
               />
@@ -294,6 +311,15 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
 
   return (
     <form ref={formRef} id={id} onSubmit={submit} noValidate className="space-y-5">
+      <div className="space-y-2">
+        <FileDropzone files={files} onChange={changeFiles} onBusyChange={onBusyChange} />
+        {errors.files && (
+          <p data-invalid-anchor tabIndex={-1} role="alert" className="text-xs text-destructive outline-none">
+            {errors.files}
+          </p>
+        )}
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField id={`${id}-type`} label="Type" required error={errors.type} className="sm:col-span-2">
           {(control) => (
@@ -305,7 +331,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                 {documentTypes.map((type) => (
                   <SelectItem key={type.id} value={type.id}>
                     <type.icon className={type.tint} aria-hidden />
-                    {type.id === "custom" ? "Something else" : type.label}
+                    {type.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -318,7 +344,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
             id={`${id}-custom-type`}
             label="Kind of document"
             optional
-            hint="Shown instead of “Custom”, like Insurance policy or Rent agreement."
+            hint="Shown instead of “Other”, like Insurance policy or Rent agreement."
             error={errors.customTypeLabel}
             className="sm:col-span-2"
           >
@@ -326,11 +352,12 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
               <Input
                 {...control}
                 value={customTypeLabel}
+                onBlur={() => checkField("customTypeLabel", customTypeLabel)}
                 onChange={(event) => {
                   setCustomTypeLabel(event.target.value);
                   clearError("customTypeLabel");
                 }}
-                placeholder="e.g. Insurance policy"
+                placeholder="e.g. Rent agreement"
                 autoComplete="off"
                 maxLength={DOCUMENT_LIMITS.customTypeLabel + 10}
                 className={inputClass}
@@ -341,7 +368,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
 
         <FormField
           id={`${id}-title`}
-          label="Name in Vault"
+          label="Document name"
           required
           hint="How it appears in your list and search."
           error={errors.title}
@@ -355,7 +382,9 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                 setTitle(event.target.value);
                 clearError("title");
               }}
-              placeholder={isCustom ? "e.g. Health insurance policy" : config.label}
+              onBlur={() => checkField("title", title)}
+              enterKeyHint="next"
+              placeholder={isCustom ? "e.g. Rent agreement" : config.label}
               autoComplete="off"
               maxLength={140}
               className={inputClass}
@@ -378,6 +407,8 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                 <FormattedInput
                   {...control}
                   {...rule.input}
+                  onBlur={() => checkField("number", number)}
+                  enterKeyHint="next"
                   value={number}
                   format={rule.format}
                   onValueChange={(next) => {
@@ -390,6 +421,8 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                 <Input
                   {...control}
                   {...rule.input}
+                  onBlur={() => checkField("number", number)}
+                  enterKeyHint="next"
                   value={number}
                   onChange={(event) => {
                     setNumber(rule.format(event.target.value));
@@ -410,24 +443,6 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
           )}
         </FormField>
 
-        <FormField id={`${id}-holder`} label="Name on document" optional error={errors.holder} className="sm:col-span-2">
-          {(control) => (
-            <>
-              <Input
-                {...control}
-                value={holderName}
-                onChange={(event) => changeHolder(event.target.value)}
-                autoComplete="name"
-                maxLength={DOCUMENT_LIMITS.holder + 10}
-                className={inputClass}
-              />
-              <PersonalSuggestions facts={factsFor(details, "fullName")} value={holderName} onPick={(fact) => changeHolder(fact.value)} />
-            </>
-          )}
-        </FormField>
-
-        {config.fields.map(renderField)}
-
         {showExpiry && (
           <FormField
             id={`${id}-expires`}
@@ -444,7 +459,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                 min={issuedOn || undefined}
                 onValueChange={(next) => {
                   setExpiresOn(next);
-                  clearError("expiresOn");
+                  setErrors((current) => ({ ...current, expiresOn: validateExpiryDate(next, { issuedOn: issuedOn || undefined }) }));
                 }}
               />
             )}
@@ -485,30 +500,32 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
       </div>
 
       <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border bg-card px-4">
-        <DetailAccordionSection value="files" title="Files" icon={Paperclip} meta={files.length > 0 ? files.length : undefined}>
-          <div className="space-y-2">
-            <FileDropzone
-              files={files}
-              onChange={(next) => {
-                setFiles(next);
-                clearError("files");
-              }}
-              onBusyChange={onBusyChange}
-            />
-            {errors.files && (
-              <p data-invalid-anchor tabIndex={-1} role="alert" className="text-xs text-destructive outline-none">
-                {errors.files}
-              </p>
-            )}
-          </div>
-        </DetailAccordionSection>
         <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal}>
           <div className="grid gap-4 pt-1 sm:grid-cols-2">
+            <FormField id={`${id}-holder`} label="Name on document" optional error={errors.holder} className="sm:col-span-2">
+              {(control) => (
+                <>
+                  <Input
+                    {...control}
+                    value={holderName}
+                    onChange={(event) => changeHolder(event.target.value)}
+                    onBlur={() => checkField("holder", holderName)}
+                    autoComplete="name"
+                    maxLength={DOCUMENT_LIMITS.holder + 10}
+                    className={inputClass}
+                  />
+                  <PersonalSuggestions facts={factsFor(details, "fullName")} value={holderName} onPick={(fact) => changeHolder(fact.value)} />
+                </>
+              )}
+            </FormField>
+
+            {config.fields.map(renderField)}
             <FormField id={`${id}-issuer`} label={config.issuerLabel} optional error={errors.issuer} className="sm:col-span-2">
               {(control) => (
                 <Input
                   {...control}
                   value={issuer}
+                  onBlur={() => checkField("issuer", issuer)}
                   onChange={(event) => {
                     setIssuer(event.target.value);
                     clearError("issuer");
@@ -528,7 +545,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
                   max={todayIso()}
                   onValueChange={(next) => {
                     setIssuedOn(next);
-                    setErrors((current) => ({ ...current, issuedOn: undefined, expiresOn: undefined }));
+                    setErrors((current) => ({ ...current, issuedOn: validateIssueDate(next), expiresOn: expiresOn ? validateExpiryDate(expiresOn, { issuedOn: next || undefined }) : null }));
                   }}
                 />
               )}

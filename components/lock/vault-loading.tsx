@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function VaultLoading() {
   return (
     <section role="status" className="rounded-xl border bg-card p-5 shadow-card md:p-6">
-      <span className="sr-only">Loading your vault…</span>
+      <p className="mb-4 text-center text-sm text-muted-foreground">Opening your vault…</p>
       <div className="flex flex-col items-center" aria-hidden>
         <Skeleton className="size-12 rounded-xl" />
         <Skeleton className="mt-4 h-5 w-36" />

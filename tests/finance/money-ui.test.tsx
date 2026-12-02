@@ -7,11 +7,15 @@ import type { BankAccount, CreditCard } from "@/lib/types";
 import { account, creditCard } from "../relations/fixtures";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID, type FakeEngine } from "../store/fake-engine";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
+  usePathname: () => "/",
+}));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 vi.mock("@/lib/vault/session-provider", () => ({
   useVaultSession: () => ({ status: "unlocked", userId: USER_ID, getVaultKey: () => null, lock: () => undefined, onLock: () => () => undefined }),
 }));
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), dismiss: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), toast) }));
 
 const { VaultStoreProvider, useVault } = await import("@/lib/vault-store");
@@ -198,7 +202,7 @@ describe("total money overview", () => {
 
   it("adds a credit card from its name and outstanding, and treats it as owed", async () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
-    await click(button("Add to Credit card outstanding"));
+    await click(button("Add to You owe on cards"));
     await choose("money-bank", "SState Bank of India");
     await type("money-name", "Travel");
     await type("money-amount", "300");
@@ -312,7 +316,7 @@ describe("quick update", () => {
 
   it("keeps hidden amounts out of the fields until one is focused", async () => {
     await render(<QuickUpdateView />, accounts);
-    await click(button("Show amounts"));
+    await click(button("Hide amounts"));
     const field = document.getElementById("quick-a1") as HTMLInputElement;
     expect(field.value).toBe("");
     expect(container.textContent).not.toContain("1,000");
@@ -357,7 +361,7 @@ describe("updating from the account and card screens", () => {
     await type("balance-a1", "1200");
     await key("balance-a1", "Enter");
     expect(vault().bankAccounts[0].balance).toBe(1200);
-    expect(container.textContent).toContain("Previous updates");
+    expect(container.textContent).toContain("Balance history");
   });
 
   it("works for a card without a number or billing dates", async () => {
@@ -373,7 +377,7 @@ describe("updating from the account and card screens", () => {
   it("opens a bare card's details", async () => {
     await render(<CreditCardsView initialId="c1" />, [], [bare]);
     expect(container.querySelector("#strip-panel")!.textContent).toContain("₹600.00 available of ₹1,000.00");
-    await click(button("Mark paid"));
+    await click(button("Clear amount owed"));
     expect(vault().creditCards[0].outstanding).toBe(0);
   });
 });

@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Wand2 } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, Wand2 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Contact, Credential, CredentialCategory, CustomField } from "@/lib/types";
 import { newId, nowIso } from "@/lib/format";
 import {
+  categoryFromUrl,
   categoryIds,
   credentialCategories,
   normalizeUrl,
   PASSWORD_MAX_LENGTH,
+  siteNameFromUrl,
   USERNAME_MAX_LENGTH,
   validateCredentialFields,
   type CredentialField as FieldKey,
@@ -28,7 +31,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { FormField, triggerClass } from "@/components/common/form-field";
 import { SecretInput } from "@/components/common/secret-input";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
-import { useUnsavedChanges } from "@/components/common/form-overlay";
+import { useChangedSinceMount, useReportUnsaved } from "@/components/common/form-overlay";
 import { SiteMark } from "@/components/passwords/site-mark";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
 import { PasswordGenerator } from "@/components/passwords/password-generator";
@@ -42,6 +45,7 @@ type CredentialFormProps = {
   credential?: Credential;
   contacts: Contact[];
   credentials?: Credential[];
+  initialPassword?: string;
   onSave: (credential: Credential) => void;
 };
 
@@ -56,15 +60,15 @@ const FIELD_IDS: Record<FieldKey, string> = {
   notes: "credential-notes",
   customFields: "credential-custom-fields",
 };
-const FIELD_ORDER: FieldKey[] = ["name", "url", "username", "password", "notes", "customFields"];
+const FIELD_ORDER: FieldKey[] = ["url", "name", "username", "password", "notes", "customFields"];
 
-export function CredentialForm({ credential: c, contacts, credentials = [], onSave }: CredentialFormProps) {
+export function CredentialForm({ credential: c, contacts, credentials = [], initialPassword = "", onSave }: CredentialFormProps) {
   const details = usePersonalDetails();
   const ownContacts = factsFor(details, "email", "phone", "altPhone");
   const [name, setName] = useState(c?.name ?? "");
   const [url, setUrl] = useState(c?.url ?? "");
   const [username, setUsername] = useState(c?.username ?? "");
-  const [password, setPassword] = useState(c?.password ?? "");
+  const [password, setPassword] = useState(c?.password ?? initialPassword);
   const [category, setCategory] = useState<CredentialCategory>(c?.category ?? "custom");
   const [recoveryContactId, setRecoveryContactId] = useState(c?.recoveryContactId);
   const [favorite, setFavorite] = useState(c?.favorite ?? false);
@@ -73,7 +77,10 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [sections, setSections] = useState<string[]>([]);
-  useUnsavedChanges({ name, url, username, password, category, recoveryContactId, favorite, notes, customFields });
+  const [suggestedName, setSuggestedName] = useState("");
+  const [categoryTouched, setCategoryTouched] = useState(Boolean(c));
+  const changed = useChangedSinceMount({ name, url, username, password, category, recoveryContactId, favorite, notes, customFields });
+  useReportUnsaved(changed || (Boolean(initialPassword) && password === initialPassword));
 
   const keptContact = c?.contactId && username === c.username ? contacts.find((contact) => contact.id === c.contactId) : undefined;
   const linkedContact = keptContact ?? findContactByValue(contacts, username);
@@ -83,6 +90,44 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
 
   function clearError(key: FieldKey) {
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  }
+
+  function checkField(key: FieldKey, value: string) {
+    if (!value.trim()) return;
+    const { errors: found } = validateCredentialFields({ name, url, username, password, notes, customFields: [] });
+    setErrors((prev) => ({ ...prev, [key]: found[key] }));
+  }
+
+  function changeUrl(value: string) {
+    setUrl(value);
+    clearError("url");
+    if (c) return;
+    const suggestion = siteNameFromUrl(value);
+    if (suggestion && (!name.trim() || name === suggestedName)) {
+      setName(suggestion);
+      setSuggestedName(suggestion);
+      clearError("name");
+    }
+    const detected = categoryFromUrl(value);
+    if (detected && !categoryTouched) setCategory(detected);
+  }
+
+  function leaveField(event: React.FocusEvent<HTMLFormElement>) {
+    if (event.target.id === FIELD_IDS.username) checkField("username", username);
+  }
+
+  async function pastePassword() {
+    try {
+      const text = (await navigator.clipboard.readText()).replace(/[\r\n]+$/, "");
+      if (!text) {
+        toast("Your clipboard is empty");
+        return;
+      }
+      setPassword(text);
+      clearError("password");
+    } catch {
+      toast.error("Couldn't read the clipboard", { description: "Press and hold the password box, then choose Paste." });
+    }
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -125,7 +170,31 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
   }
 
   return (
-    <form id={CREDENTIAL_FORM_ID} onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <form id={CREDENTIAL_FORM_ID} onSubmit={handleSubmit} onBlur={leaveField} className="space-y-4" noValidate>
+      <FormField
+        id={FIELD_IDS.url}
+        label="Website"
+        optional
+        error={errors.url}
+        hint={normalizedUrl && normalizedUrl !== url.trim() ? `Saved as ${normalizedUrl}` : "We'll suggest the name from this."}
+      >
+        {(control) => (
+          <Input
+            {...urlField.input}
+            {...control}
+            value={url}
+            onChange={(event) => changeUrl(event.target.value)}
+            enterKeyHint="next"
+            onBlur={() => {
+              const error = validateUrl(url);
+              if (error) setErrors((prev) => ({ ...prev, url: error }));
+            }}
+            placeholder="netflix.com"
+            className="h-11 text-base md:h-9 md:text-sm"
+          />
+        )}
+      </FormField>
+
       <FormField id={FIELD_IDS.name} label="Name" required error={errors.name}>
         {(control) => (
           <div className="flex items-center gap-3">
@@ -137,7 +206,9 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
                 setName(event.target.value);
                 clearError("name");
               }}
-              placeholder="Netflix, HDFC NetBanking…"
+              onBlur={() => checkField("name", name)}
+              enterKeyHint="next"
+              placeholder="e.g. Netflix"
               maxLength={TEXT_LIMITS.title}
               autoComplete="off"
               className="h-11 flex-1 text-base md:h-9 md:text-sm"
@@ -145,52 +216,6 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
           </div>
         )}
       </FormField>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField
-          id={FIELD_IDS.url}
-          label="Website"
-          optional
-          error={errors.url}
-          hint={normalizedUrl && normalizedUrl !== url.trim() ? `Saved as ${normalizedUrl}` : "Like netflix.com"}
-        >
-          {(control) => (
-            <Input
-              {...urlField.input}
-              {...control}
-              value={url}
-              onChange={(event) => {
-                setUrl(event.target.value);
-                clearError("url");
-              }}
-              onBlur={() => {
-                const error = validateUrl(url);
-                if (error) setErrors((prev) => ({ ...prev, url: error }));
-              }}
-              placeholder="netflix.com"
-              className="h-11 text-base md:h-9 md:text-sm"
-            />
-          )}
-        </FormField>
-        <FormField id="credential-category" label="Category">
-          <Select value={category} onValueChange={(value) => setCategory(value as CredentialCategory)}>
-            <SelectTrigger id="credential-category" className={triggerClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {categoryIds.map((id) => {
-                const Icon = credentialCategories[id].icon;
-                return (
-                  <SelectItem key={id} value={id}>
-                    <Icon aria-hidden />
-                    {credentialCategories[id].label}
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        </FormField>
-      </div>
 
       <FormField
         id={FIELD_IDS.username}
@@ -248,11 +273,16 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
                   setPassword(event.target.value);
                   clearError("password");
                 }}
-                placeholder="Enter or generate"
+                onBlur={() => checkField("password", password)}
+                enterKeyHint="done"
+                placeholder="Type it here"
                 autoComplete="new-password"
                 maxLength={PASSWORD_MAX_LENGTH}
               />
             </div>
+            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Paste password" title="Paste password" onClick={() => void pastePassword()}>
+              <ClipboardPaste aria-hidden />
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -300,6 +330,27 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
         <AccordionItem value="more">
           <AccordionTrigger className="min-h-12 items-center py-3 hover:no-underline">More details</AccordionTrigger>
           <AccordionContent className="space-y-4 pt-1 pb-4">
+            <FormField id="credential-category" label="Category">
+              <Select value={category} onValueChange={(value) => {
+                  setCategory(value as CredentialCategory);
+                  setCategoryTouched(true);
+                }}>
+                <SelectTrigger id="credential-category" className={triggerClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryIds.map((id) => {
+                    const Icon = credentialCategories[id].icon;
+                    return (
+                      <SelectItem key={id} value={id}>
+                        <Icon aria-hidden />
+                        {credentialCategories[id].label}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </FormField>
             <FormField
               id="credential-recovery"
               label="Recovery email or number"
@@ -350,6 +401,7 @@ export function CredentialForm({ credential: c, contacts, credentials = [], onSa
                 <Textarea
                   {...control}
                   value={notes}
+                  onBlur={() => checkField("notes", notes)}
                   onChange={(event) => {
                     setNotes(event.target.value);
                     clearError("notes");

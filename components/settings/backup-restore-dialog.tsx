@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { SyncEngine } from "@/lib/sync/engine";
 import { vaultSessionMessage } from "@/lib/vault/errors";
 import { cn } from "@/lib/utils";
+import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { FormField } from "@/components/common/form-field";
 import { FormMessage } from "@/components/auth/form-message";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -82,6 +83,7 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<RestoreMode>("skip-existing");
   const [phase, setPhase] = useState<Phase>({ step: "form" });
+  const [confirming, setConfirming] = useState(false);
   const working = phase.step === "working";
 
   async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -106,6 +108,11 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
     event.preventDefault();
     if (!selected) return setPhase({ step: "form", fileError: "Choose a backup file." });
     if (!password) return setPhase({ step: "form", passwordError: "Enter the master password used for this backup." });
+    if (mode === "overwrite") return setConfirming(true);
+    await restore(selected);
+  }
+
+  async function restore(source: Selected) {
     let vaultKey: CryptoKey;
     try {
       vaultKey = getVaultKey();
@@ -118,7 +125,7 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
         supabase: createClient(),
         userId,
         vaultKey,
-        text: selected.text,
+        text: source.text,
         password,
         mode,
         onProgress: (progress) => setPhase({ step: "working", progress }),
@@ -190,7 +197,10 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
               required
               disabled={working}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (phase.step === "form" && phase.passwordError) setPhase({ step: "form" });
+              }}
               error={phase.step === "form" ? phase.passwordError : undefined}
               className="font-mono"
             />
@@ -201,7 +211,7 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
             <p className="text-xs text-muted-foreground">
               {mode === "skip-existing"
                 ? "Items already in your vault are left as they are."
-                : "Items already in your vault are replaced with the backup copy. The replaced version is kept in the item's server-side history."}
+                : "Items already in your vault are replaced with the backup copy. The old version is saved."}
             </p>
           </div>
           {working && <BackupProgress kind="restore" progress={phase.progress} />}
@@ -213,6 +223,17 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
           )}
         </form>
       )}
+      <ConfirmDeleteDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Replace items with the backup?"
+        description="Items you changed since this backup will be replaced with the older copy."
+        confirmLabel="Replace items"
+        onConfirm={() => {
+          setConfirming(false);
+          if (selected) void restore(selected);
+        }}
+      />
     </SettingsOverlay>
   );
 }

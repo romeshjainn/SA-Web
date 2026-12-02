@@ -144,14 +144,16 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
 
   function capture(value: string, isUrl: boolean) {
     const url = isUrl ? normalizeUrl(value) : undefined;
-    const chars = [...value];
+    const firstLine = value.split("\n", 1)[0].trim();
+    const chars = [...firstLine];
     const long = chars.length > 60;
+    const hasMore = long || firstLine !== value;
     const now = nowIso();
     const note: NoteItem = {
       id: newId("nt"),
       type: url ? "link" : "note",
-      title: url ? domainOf(url) : long ? `${chars.slice(0, 57).join("")}…` : value,
-      ...(!url && long ? { content: value } : {}),
+      title: url ? domainOf(url) : long ? `${chars.slice(0, 57).join("")}…` : firstLine,
+      ...(!url && hasMore ? { content: value } : {}),
       ...(url ? { url } : {}),
       ...(category ? { category } : {}),
       ...(view === "favorites" ? { favorite: true } : {}),
@@ -215,7 +217,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
             <p className="mt-0.5 text-sm text-muted-foreground">{summary}</p>
           </div>
           {!isEmpty && (
-            <Button className="h-11 px-3 md:h-9" onClick={() => openNew()} aria-label="New note">
+            <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openNew()} aria-label="New note">
               <Plus aria-hidden />
               <span className="hidden sm:inline">New note</span>
             </Button>

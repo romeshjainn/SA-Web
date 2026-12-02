@@ -90,6 +90,26 @@ describe("CredentialForm", () => {
     expect(document.activeElement).toBe(el("#credential-name"));
   });
 
+  it("suggests the name and category from the website without replacing a typed name", async () => {
+    const onSave = await renderCredentialForm();
+    await type(el("#credential-url"), "https://www.amazon.in/login");
+    expect(el("#credential-name").value).toBe("Amazon");
+    await type(el("#credential-name"), "My shop");
+    await type(el("#credential-url"), "flipkart.com");
+    expect(el("#credential-name").value).toBe("My shop");
+    await type(el("#credential-password"), "Zq8!mR2#vL9@pW4$");
+    await submit(CREDENTIAL_FORM_ID);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ name: "My shop", category: "shopping" });
+  });
+
+  it("pastes a password from the clipboard", async () => {
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { readText: async () => "Pasted-Pass-1!" } }));
+    await renderCredentialForm();
+    await act(async () => el<HTMLButtonElement>('[aria-label="Paste password"]').click());
+    expect(el("#credential-password").value).toBe("Pasted-Pass-1!");
+    vi.unstubAllGlobals();
+  });
+
   it("rejects unsafe website links and focuses the field", async () => {
     const onSave = await renderCredentialForm();
     await type(el("#credential-name"), "Bank");

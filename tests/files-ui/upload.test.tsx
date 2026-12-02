@@ -214,7 +214,7 @@ describe("FileDropzone", () => {
     let latest: DocumentFile[] = [saved];
     act(() => root.render(<DropzoneHost initial={[saved]} onFiles={(files) => (latest = files)} />));
 
-    const input = container.querySelector<HTMLInputElement>('input[type="file"]:not([capture])')!;
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]:not([capture]):not([accept="image/*"])')!;
     expect(input.accept).toContain("application/pdf");
     expect(container.textContent).toContain("up to 25 MB");
 
@@ -236,7 +236,7 @@ describe("FileDropzone", () => {
 
   it("shows a designed error with dismiss for rejected files", async () => {
     act(() => root.render(<DropzoneHost initial={[]} onFiles={() => undefined} />));
-    const input = container.querySelector<HTMLInputElement>('input[type="file"]:not([capture])')!;
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]:not([capture]):not([accept="image/*"])')!;
     setInputFiles(input, [makeFile(new Uint8Array(0), "empty.png", "image/png")]);
     await waitUntil(() => container.querySelector('[role="alert"]') !== null);
     expect(container.querySelector('[role="alert"]')!.textContent).toBe("This file is empty.");

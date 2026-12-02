@@ -12,7 +12,7 @@ export const credentialCategories: Record<CredentialCategory, CategoryMeta> = {
   work: { label: "Work", icon: Briefcase, tint: "bg-cat-card/10 text-cat-card" },
   shopping: { label: "Shopping", icon: ShoppingBag, tint: "bg-cat-vehicle/10 text-cat-vehicle" },
   email: { label: "Email", icon: Mail, tint: "bg-cat-contact/10 text-cat-contact" },
-  custom: { label: "Custom", icon: Tag, tint: "bg-cat-document/10 text-cat-document" },
+  custom: { label: "Other", icon: Tag, tint: "bg-cat-document/10 text-cat-document" },
 };
 
 export const categoryIds = Object.keys(credentialCategories) as CredentialCategory[];
@@ -36,7 +36,7 @@ export function safeHref(url: string | undefined) {
 }
 
 export function lastUsedLabel(iso?: string) {
-  if (!iso) return "Never used";
+  if (!iso) return "Not opened from Vault";
   const label = formatRelative(iso);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
@@ -50,6 +50,26 @@ export function platformKey(credential: Pick<Credential, "url" | "name">) {
   const parts = host.split(".");
   const size = parts.length > 2 && SECOND_LEVEL.test(parts[parts.length - 2]) ? 3 : 2;
   return parts.slice(-size).join(".");
+}
+
+export function siteNameFromUrl(url: string) {
+  const host = hostOf(url);
+  if (!/^[^\s.]+(\.[^\s.]+)+$/.test(host) || /^[\d.:]+$/.test(host)) return "";
+  const label = platformKey({ url, name: "" }).split(".")[0];
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+const CATEGORY_HINTS: [CredentialCategory, RegExp][] = [
+  ["email", /gmail|outlook|hotmail|protonmail|proton\.me|zoho\.com\/mail|(^|\.)mail\./],
+  ["banking", /bank|hdfc|icici|(^|\.)sbi\.|onlinesbi|kotak|paytm|phonepe|zerodha|groww|paypal/],
+  ["shopping", /amazon|flipkart|myntra|meesho|ajio|nykaa|swiggy|zomato|ebay/],
+  ["social", /facebook|instagram|twitter|(^|\.)x\.com|reddit|snapchat|pinterest|whatsapp|telegram|discord/],
+  ["work", /linkedin|slack|github|gitlab|atlassian|notion|figma|zoom\.us|office\.com|naukri/],
+];
+
+export function categoryFromUrl(url: string): CredentialCategory | undefined {
+  const value = url.trim().toLowerCase().replace(/^https?:\/\//, "");
+  return CATEGORY_HINTS.find(([, pattern]) => pattern.test(value))?.[0];
 }
 
 export type PlatformGroup = { key: string; name: string; credentials: Credential[] };

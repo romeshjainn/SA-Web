@@ -115,8 +115,8 @@ export function billingWarning({ creditLimit, outstanding, minimumDue }: Billing
   }
   if (minimumDue !== undefined && minimumDue > (outstanding ?? 0)) {
     return outstanding === undefined
-      ? "Minimum due is set but outstanding is empty. Add the outstanding amount from your statement."
-      : "Minimum due is more than the outstanding amount. Double-check both amounts.";
+      ? "Minimum due is set, but the amount you owe is empty. Add it from your statement."
+      : "Minimum due is more than the amount you owe. Double-check both.";
   }
   return null;
 }

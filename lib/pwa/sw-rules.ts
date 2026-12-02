@@ -2,8 +2,9 @@ export const SW_VERSION = "v1";
 export const CACHE_PREFIX = "vault-";
 export const SHELL_CACHE = CACHE_PREFIX + "shell-" + SW_VERSION;
 export const STATIC_CACHE = CACHE_PREFIX + "static-" + SW_VERSION;
+export const PAYLOAD_CACHE = CACHE_PREFIX + "shell-rsc-" + SW_VERSION;
 export const SHELL_CACHE_PREFIX = CACHE_PREFIX + "shell-";
-export const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE];
+export const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE, PAYLOAD_CACHE];
 export const MAX_SHELL_ENTRIES = 40;
 export const MAX_STATIC_ENTRIES = 300;
 
@@ -256,9 +257,9 @@ export function offlinePageHtml(pathname: string): string {
     '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d12">' +
     '<meta name="robots" content="noindex"><title>Offline · Vault</title><style>' +
     ":root{color-scheme:light dark;--bg:oklch(0.982 0.004 255);--fg:oklch(0.19 0.02 262);--card:oklch(1 0 0);" +
-    "--muted:oklch(0.5 0.016 260);--border:oklch(0.918 0.007 258);--primary:oklch(0.4 0.1 265);--primary-fg:oklch(0.985 0.004 250)}" +
+    "--muted:oklch(0.5 0.016 260);--border:oklch(0.918 0.007 258);--primary:oklch(0.47 0.18 277);--primary-fg:oklch(0.985 0.004 250)}" +
     "@media (prefers-color-scheme:dark){:root{--bg:oklch(0.16 0.01 260);--fg:oklch(0.96 0.005 250);--card:oklch(0.205 0.012 260);" +
-    "--muted:oklch(0.7 0.012 255);--border:oklch(1 0 0 / 9%);--primary:oklch(0.8 0.09 265);--primary-fg:oklch(0.18 0.035 265)}}" +
+    "--muted:oklch(0.7 0.012 255);--border:oklch(1 0 0 / 9%);--primary:oklch(0.8 0.11 280);--primary-fg:oklch(0.18 0.035 265)}}" +
     "*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));" +
     "background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}" +
     "main{width:100%;max-width:400px;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:24px;text-align:center}" +

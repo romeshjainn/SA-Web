@@ -85,7 +85,7 @@ function DeleteAccountOverlay({ onOpenChange, userId, engine, lock, onDeleted }:
           <p>To keep your account and only clear its contents, use Erase vault data in Data &amp; backup instead.</p>
         </div>
         {state.status === "error" && state.message && !state.fieldErrors && <FormMessage tone="error">{state.message}</FormMessage>}
-        <FormField id="delete-account-password" label="Sign-in password" error={errors.password}>
+        <FormField id="delete-account-password" label="Master password" hint="The password you use to sign in." error={errors.password}>
           <PasswordInput
             id="delete-account-password"
             name="password"

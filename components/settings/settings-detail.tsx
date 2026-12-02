@@ -50,12 +50,15 @@ function renderContent(id: string) {
         <>
           <AppUpdate />
           <SettingsGroup title="Vault" description="Your personal digital vault, encrypted on your devices.">
-            <SettingRow label="Encryption" description="Argon2id key derivation, AES-256-GCM for every item and file.">
-              <span className={mono}>v1</span>
-            </SettingRow>
-          </SettingsGroup>
-          <SettingsGroup title="Built with">
-            <ul className="flex flex-wrap gap-1.5 px-4 py-4 md:px-5">
+            <details className="group px-4 md:px-5">
+              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Technical details
+              </summary>
+              <SettingRow label="Encryption" description="Argon2id key derivation, AES-256-GCM for every item and file.">
+                <span className={mono}>v1</span>
+              </SettingRow>
+            <p className="pt-2 text-xs font-medium text-muted-foreground">Built with</p>
+            <ul className="flex flex-wrap gap-1.5 py-4">
               {credits.map((credit) => (
                 <li key={credit.name} className="rounded-md border bg-subtle px-2 py-1 text-xs">
                   <span className="font-medium">{credit.name}</span>{" "}
@@ -63,6 +66,7 @@ function renderContent(id: string) {
                 </li>
               ))}
             </ul>
+            </details>
           </SettingsGroup>
         </>
       );

@@ -122,7 +122,7 @@ describe("first sign-in", () => {
     await type("setup-password", "Initial-Pass-1");
     await type("setup-confirm", "Initial-Pass-1");
     await submit();
-    expect(container.textContent).toContain("different from the initial one");
+    expect(container.textContent).toContain("different from the temporary one");
   });
 
   it("shows server errors and can go back to an empty sign-in form", async () => {

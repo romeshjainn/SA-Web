@@ -3,35 +3,35 @@
 import { CircleAlert, CircleCheck, FileBadge, Gauge, Leaf, ListPlus, ShieldCheck, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, getExpiryStatus } from "@/lib/format";
 import { getLicence } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
-import { formatKm, getRenewals, getSpecFields, licenceCovers, renewalToneStyles, type Renewal } from "@/lib/vehicles";
+import { formatKm, getRenewals, getSpecFields, licenceCover, renewalToneStyles, type Renewal } from "@/lib/vehicles";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { DetailRows } from "@/components/vehicles/detail-rows";
 import { NeedsAttention } from "@/components/vehicles/needs-attention";
 import { VehicleDocuments } from "@/components/vehicles/vehicle-documents";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
-type VehicleOverviewProps = { vehicle: Vehicle } & React.ComponentProps<"div">;
+type VehicleOverviewProps = { vehicle: Vehicle; onEdit?: () => void } & React.ComponentProps<"div">;
 
 function RenewalMeta({ renewal }: { renewal?: Renewal }) {
   if (!renewal) return null;
   return <span className={cn(renewal.tone !== "valid" && renewalToneStyles[renewal.tone].text)}>{renewal.status}</span>;
 }
 
-export function VehicleOverview({ vehicle, className, ...props }: VehicleOverviewProps) {
+export function VehicleOverview({ vehicle, onEdit, className, ...props }: VehicleOverviewProps) {
   const vault = useVault();
   const licence = getLicence(vault);
   const { registration, ownership, insurance, puc, service } = vehicle;
   const renewals = getRenewals(vehicle);
   const find = (key: Renewal["key"]) => renewals.find((renewal) => renewal.key === key);
   const vehicleClass = registration.vehicleClass;
-  const covered = licence ? licenceCovers(licence.values.classes, vehicleClass) : false;
+  const cover = licenceCover(licence && { classes: licence.values.classes, expired: getExpiryStatus(licence.expiresOn)?.tone === "expired" }, vehicleClass);
 
   return (
     <div className={cn("space-y-6", className)} {...props}>
-      <NeedsAttention renewals={renewals} />
+      <NeedsAttention renewals={renewals} onEdit={onEdit} />
 
       <VehicleDocuments vehicle={vehicle} />
 
@@ -53,24 +53,20 @@ export function VehicleOverview({ vehicle, className, ...props }: VehicleOvervie
                 { label: "Chassis number", value: registration.chassisNumber, sensitive: true },
                 { label: "Engine number", value: registration.engineNumber, sensitive: true },
                 { label: "Registered owner", value: ownership.owner },
-                { label: "Ownership", value: ownership.serial },
+                { label: "Owner number", value: ownership.serial },
                 { label: "Purchased on", value: ownership.purchasedOn && formatDate(ownership.purchasedOn), mono: true },
                 { label: "Dealer", value: ownership.dealer },
-                { label: "Hypothecation", value: ownership.financer },
+                { label: "Vehicle loan (hypothecation)", value: ownership.financer },
               ]}
             />
             {vehicleClass && (
               <p className="mt-2 flex items-center gap-2 border-t pt-3 text-sm text-muted-foreground">
-                {covered ? (
+                {cover.tone === "good" ? (
                   <CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
                 ) : (
-                  <CircleAlert className="size-4 shrink-0 text-warning" aria-hidden />
+                  <CircleAlert className={cn("size-4 shrink-0", cover.tone === "warning" && "text-warning")} aria-hidden />
                 )}
-                {!licence
-                  ? "No driving licence saved in Documents"
-                  : covered
-                    ? `Your driving licence covers ${vehicleClass}`
-                    : `Your driving licence doesn't cover ${vehicleClass}`}
+                {cover.text}
               </p>
             )}
           </DetailAccordionSection>
@@ -83,7 +79,7 @@ export function VehicleOverview({ vehicle, className, ...props }: VehicleOvervie
                 { label: "Plan", value: insurance.plan },
                 { label: "Valid till", value: insurance.validTill && formatDate(insurance.validTill), mono: true },
                 { label: "No-claim bonus", value: insurance.ncb, mono: true },
-                { label: "IDV", value: insurance.idv, mono: true },
+                { label: "Insured value (IDV)", value: insurance.idv, mono: true },
                 { label: "Premium", value: insurance.premium, mono: true },
               ]}
             />

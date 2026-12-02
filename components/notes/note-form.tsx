@@ -118,7 +118,7 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
 
       {isLink && (
         <div className="space-y-2">
-          <FormField id={ids.url} label="Link" required hint={urlField.hint} error={errors.url}>
+          <FormField id={ids.url} label="Link" required hint="Paste a web address" error={errors.url}>
             {(control) => (
               <Input
                 {...control}
@@ -158,7 +158,7 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
 
       <FormField
         id={ids.content}
-        label={isLink ? "Why you saved it" : "Text"}
+        label={isLink ? "Why you saved it" : "Note"}
         optional
         hint={contentLength > NOTE_LIMITS.content * 0.9 ? `${contentLength.toLocaleString("en-IN")} / ${NOTE_LIMITS.content.toLocaleString("en-IN")} characters` : "Links you type become clickable"}
         error={errors.content}

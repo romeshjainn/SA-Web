@@ -9,13 +9,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { ChangeMasterPasswordDialog } from "@/components/settings/change-master-password-dialog";
 import { RegenerateRecoveryKeyDialog } from "@/components/settings/regenerate-recovery-key-dialog";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { graceLabel, minutesLabel } from "@/components/settings/settings-format";
 
-type Overlay = "master" | "recovery";
+type Overlay = "master" | "recovery" | "stay-unlocked";
 
 const triggerClass = "h-11! w-36 bg-card shadow-card md:h-9! dark:bg-card";
 
@@ -26,6 +27,13 @@ export function MasterPasswordSection() {
   const unlocked = session.status === "unlocked";
   const canStayUnlocked = session.autoLockMinutes === 0 && !session.lockOnHide;
   const offlineKeys = session.keyringSource === "cache";
+
+  function changeAutoLock(value: string) {
+    const minutes = Number(value);
+    const askToStay = minutes === 0 && session.autoLockMinutes !== 0 && !session.lockOnHide && unlocked;
+    session.setAutoLockMinutes(minutes);
+    if (askToStay) setOverlay("stay-unlocked");
+  }
 
   return (
     <>
@@ -81,9 +89,9 @@ export function MasterPasswordSection() {
         </SettingRow>
       </SettingsGroup>
 
-      <SettingsGroup title="Auto-lock" description="These settings apply only to this browser.">
+      <SettingsGroup title="Auto-lock" description="These settings apply only to this device.">
         <SettingRow label="Lock after inactivity" description="Lock Vault when there's no activity for this long.">
-          <Select value={String(session.autoLockMinutes)} onValueChange={(value) => session.setAutoLockMinutes(Number(value))}>
+          <Select value={String(session.autoLockMinutes)} onValueChange={changeAutoLock}>
             <SelectTrigger aria-label="Lock after inactivity" className={triggerClass}>
               <SelectValue />
             </SelectTrigger>
@@ -119,7 +127,7 @@ export function MasterPasswordSection() {
           label="Stay unlocked on this device"
           description={
             canStayUnlocked
-              ? "Skips your master password after a reload or restart. Anyone using this browser can open your vault."
+              ? "Skips your master password after a reload or restart. Anyone using this device can open your vault."
               : "To use this, set inactivity to Never and turn off Lock when hidden."
           }
         >
@@ -130,7 +138,7 @@ export function MasterPasswordSection() {
             onCheckedChange={session.setStayUnlocked}
           />
         </SettingRow>
-        <SettingRow label="Lock now" description="Clears decrypted data from memory in every open tab.">
+        <SettingRow label="Lock now" description="Lock Vault now in every open tab.">
           <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!unlocked} onClick={session.lock}>
             <LockKeyhole aria-hidden />
             Lock now
@@ -138,6 +146,18 @@ export function MasterPasswordSection() {
         </SettingRow>
       </SettingsGroup>
 
+      <ConfirmDeleteDialog
+        open={overlay === "stay-unlocked"}
+        onOpenChange={close}
+        title="Stay unlocked after a restart?"
+        description="Vault will open without your master password, even after you close and reopen it. Anyone using this device can see everything."
+        confirmLabel="Stay unlocked"
+        cancelLabel="Ask for my password"
+        onConfirm={() => {
+          session.setStayUnlocked(true);
+          setOverlay(null);
+        }}
+      />
       <ChangeMasterPasswordDialog open={overlay === "master"} onOpenChange={close} />
       <RegenerateRecoveryKeyDialog open={overlay === "recovery"} onOpenChange={close} />
     </>

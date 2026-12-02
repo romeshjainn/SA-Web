@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptics";
 import { useCopy } from "@/lib/use-copy";
 import { Button } from "@/components/ui/button";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
 
 type PasswordFieldProps = { password: string; onCopied: () => void };
 
-const iconButton = "size-10 shrink-0 text-muted-foreground hover:text-foreground md:size-8";
+const iconButton = "size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-8";
 
 export function PasswordField({ password, onCopied }: PasswordFieldProps) {
   const [revealed, setRevealed] = useState(false);
@@ -42,7 +43,9 @@ export function PasswordField({ password, onCopied }: PasswordFieldProps) {
           size="icon"
           aria-label="Copy password"
           onClick={async () => {
-            if (await copy(password, "password")) onCopied();
+            if (!(await copy(password, "password"))) return;
+            haptic("success");
+            onCopied();
           }}
           className={cn(iconButton, copied && "text-success hover:text-success")}
         >

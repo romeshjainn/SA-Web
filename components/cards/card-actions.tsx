@@ -31,18 +31,14 @@ export function CardActions({ face, name, onEdit, onDelete, className }: CardAct
       await navigator.share({ title: name, text }).catch(() => undefined);
       return;
     }
-    await copyText(text, "Card details");
+    await copyText(text, "Card summary");
   }
 
   return (
     <div className={cn("flex gap-2", className)}>
-      <Button variant="outline" className={action} aria-label={`Copy ${name} details`} onClick={() => copy(text, "Card details")}>
+      <Button variant="outline" className={action} aria-label={`Copy ${name} summary`} onClick={() => copy(text, "Card summary")}>
         {copied ? <Check className="text-success" aria-hidden /> : <ClipboardCopy aria-hidden />}
-        Copy
-      </Button>
-      <Button variant="outline" className={action} aria-label={`Share ${name} details`} onClick={share}>
-        <Share2 aria-hidden />
-        Share
+        Copy summary
       </Button>
       <Button variant="outline" className={action} aria-label={`Edit ${name}`} onClick={onEdit}>
         <Pencil aria-hidden />
@@ -55,6 +51,10 @@ export function CardActions({ face, name, onEdit, onDelete, className }: CardAct
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={share}>
+            <Share2 aria-hidden />
+            Share summary
+          </DropdownMenuItem>
           <DropdownMenuItem className="min-h-11 md:min-h-8" variant="destructive" onSelect={onDelete}>
             <Trash2 aria-hidden />
             Delete card

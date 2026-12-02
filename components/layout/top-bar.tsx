@@ -14,7 +14,7 @@ export function TopBar() {
     <header className="sticky top-0 z-20 border-b bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-1 px-4 md:h-16 md:gap-2 md:px-6 lg:px-8">
         <MobileNavSheet>
-          <Button variant="ghost" size="icon" className="-ml-2 size-10 lg:hidden" aria-label="Open navigation">
+          <Button variant="ghost" size="icon" className="-ml-2 hidden size-11 md:inline-flex lg:hidden" aria-label="Open navigation">
             <Menu className="size-5" aria-hidden />
           </Button>
         </MobileNavSheet>

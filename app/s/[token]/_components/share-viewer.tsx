@@ -201,7 +201,7 @@ export function ShareViewer({ token }: { token: string }) {
           <span className="font-mono text-xs tabular-nums">Link expires {formatDateTime(expiresAt)}</span>
           <Badge variant="outline" className="gap-1">
             {allowDownload ? <Download aria-hidden /> : <Eye aria-hidden />}
-            {allowDownload ? "Download allowed" : "View only"}
+            {allowDownload ? "Download button on" : "Download button off"}
           </Badge>
         </div>
       </div>

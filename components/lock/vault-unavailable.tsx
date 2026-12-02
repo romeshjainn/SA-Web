@@ -17,12 +17,12 @@ const CONTENT: Record<VaultLoadError, { icon: typeof WifiOff; title: string; des
   network: {
     icon: CloudOff,
     title: "Can't reach Vault",
-    description: "Your vault keys didn't load. Check your connection and try again.",
+    description: "Your vault didn't load. Check your connection and try again.",
   },
   corrupt: {
     icon: ShieldAlert,
-    title: "Your vault keys couldn't be read",
-    description: "Nothing was changed. Try again, and contact support if this keeps happening.",
+    title: "Your vault couldn't be opened",
+    description: "Nothing was changed. Try again in a moment.",
   },
   signed_out: {
     icon: LogIn,

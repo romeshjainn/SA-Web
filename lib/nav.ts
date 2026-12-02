@@ -1,4 +1,5 @@
 import {
+  CalendarClock,
   Car,
   Contact,
   CreditCard,
@@ -8,6 +9,7 @@ import {
   Landmark,
   LayoutGrid,
   NotebookPen,
+  ReceiptText,
   Settings,
   Share2,
   WalletCards,
@@ -29,34 +31,54 @@ export type NavGroup = {
 
 export const navGroups: NavGroup[] = [
   {
-    label: "Overview",
-    items: [{ label: "Dashboard", href: "/", icon: LayoutGrid, tint: "text-primary" }],
+    label: "Start",
+    items: [{ label: "Home", href: "/", icon: LayoutGrid, tint: "text-primary" }],
   },
   {
-    label: "Records",
+    label: "Documents & notes",
     items: [
       { label: "Documents", href: "/documents", icon: FileText, tint: "text-cat-document", addLabel: "Add document" },
-      { label: "Vehicle", href: "/vehicle", icon: Car, tint: "text-cat-vehicle", addLabel: "Add vehicle" },
+      { label: "Bills & Dates", href: "/notes/dates", icon: CalendarClock, tint: "text-cat-bill", addLabel: "Add bill or date" },
+      { label: "Vehicles", href: "/vehicle", icon: Car, tint: "text-cat-vehicle", addLabel: "Add vehicle" },
       { label: "Shared Documents", href: "/shared", icon: Share2, tint: "text-cat-identity" },
       { label: "Notes", href: "/notes", icon: NotebookPen, tint: "text-cat-note", addLabel: "Add note" },
     ],
   },
   {
-    label: "Finance",
+    label: "Money & cards",
     items: [
-      { label: "Money", href: "/money", icon: IndianRupee, tint: "text-cat-bank", addLabel: "Add wallet, cash or investment" },
+      { label: "Money", href: "/money", icon: IndianRupee, tint: "text-cat-bank", addLabel: "Add wallet or investment" },
       { label: "Bank Accounts", href: "/bank-accounts", icon: Landmark, tint: "text-cat-bank", addLabel: "Add bank account" },
       { label: "Debit Cards", href: "/debit-cards", icon: WalletCards, tint: "text-cat-card", addLabel: "Add debit card" },
       { label: "Credit Cards", href: "/credit-cards", icon: CreditCard, tint: "text-cat-card", addLabel: "Add credit card" },
     ],
   },
   {
-    label: "Access",
+    label: "Sign-in & contacts",
     items: [
       { label: "Passwords", href: "/passwords", icon: KeyRound, tint: "text-cat-password", addLabel: "Add password" },
       { label: "Emails & Mobile", href: "/emails-mobile", icon: Contact, tint: "text-cat-contact", addLabel: "Add email or mobile" },
     ],
   },
+];
+
+export type QuickAddItem = { label: string; href: string; icon: LucideIcon; tint: string };
+
+export const quickAddMain: QuickAddItem[] = [
+  { label: "Password", href: "/passwords?new=1", icon: KeyRound, tint: "text-cat-password" },
+  { label: "Document", href: "/documents?new=1", icon: FileText, tint: "text-cat-document" },
+  { label: "Bill", href: "/notes/dates?new=bill", icon: ReceiptText, tint: "text-cat-bill" },
+  { label: "Note", href: "/notes?new=1", icon: NotebookPen, tint: "text-cat-note" },
+  { label: "Credit card", href: "/credit-cards?new=1", icon: CreditCard, tint: "text-cat-card" },
+  { label: "Date", href: "/notes/dates?new=1", icon: CalendarClock, tint: "text-cat-bill" },
+];
+
+export const quickAddMore: QuickAddItem[] = [
+  { label: "Debit card", href: "/debit-cards?new=1", icon: WalletCards, tint: "text-cat-card" },
+  { label: "Bank account", href: "/bank-accounts?new=1", icon: Landmark, tint: "text-cat-bank" },
+  { label: "Vehicle", href: "/vehicle?new=1", icon: Car, tint: "text-cat-vehicle" },
+  { label: "Wallet or investment", href: "/money?new=1", icon: IndianRupee, tint: "text-cat-bank" },
+  { label: "Email or mobile number", href: "/emails-mobile?new=1", icon: Contact, tint: "text-cat-contact" },
 ];
 
 export const settingsItem: NavItem = { label: "Settings", href: "/settings", icon: Settings, tint: "text-primary" };
@@ -66,6 +88,7 @@ export const allNavItems: NavItem[] = [...navGroups.flatMap((group) => group.ite
 export const moduleNavItems: NavItem[] = navGroups.slice(1).flatMap((group) => group.items);
 
 export function isActivePath(pathname: string, href: string) {
+  if (href === "/notes" && pathname.startsWith("/notes/dates")) return false;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 

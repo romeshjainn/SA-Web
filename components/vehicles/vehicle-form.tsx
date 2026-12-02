@@ -311,7 +311,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
         validTill: values.insuranceValidTill,
       },
       puc: electric
-        ? undefined
+        ? v?.puc
         : {
             certificateNumber: values.pucNumber.toUpperCase(),
             centre: values.pucCentre,
@@ -411,8 +411,9 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
           },
         })}
         <FormField id={fuelId} label="Fuel">
+          {(control) => (
           <Select name="fuel" value={fuel} onValueChange={(value) => setFuel(value as FuelType)}>
-            <SelectTrigger id={fuelId} className={triggerClass}>
+            <SelectTrigger {...control} className={triggerClass}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -423,6 +424,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
               ))}
             </SelectContent>
           </Select>
+          )}
         </FormField>
         {field("insuranceValidTill", { label: "Insurance valid till", type: "date", half: true, optional: true })}
         {electric ? (
@@ -474,10 +476,10 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
               {field("chassisNumber", { label: "Chassis number", mono: true, optional: true, hint: chassisNumberField.hint, attrs: chassisNumberField.input })}
               {field("engineNumber", { label: "Engine / motor number", mono: true, optional: true, hint: engineNumberField.hint, attrs: engineNumberField.input })}
               {field("owner", { label: "Registered owner", half: true, optional: true, attrs: textAttrs("owner", { placeholder: "As on RC", autoComplete: "name" }) })}
-              {field("serial", { label: "Ownership", half: true, optional: true, attrs: textAttrs("serial", { placeholder: "1st owner" }) })}
+              {field("serial", { label: "Owner number", half: true, optional: true, attrs: textAttrs("serial", { placeholder: "1st owner" }) })}
               {field("purchasedOn", { label: "Purchased on", type: "date", half: true, optional: true, max: today })}
               {field("dealer", { label: "Dealer", half: true, optional: true, attrs: textAttrs("dealer", { placeholder: "Showroom, city" }) })}
-              {field("financer", { label: "Hypothecation / loan", optional: true, attrs: textAttrs("financer", { placeholder: "Bank and loan status" }) })}
+              {field("financer", { label: "Vehicle loan (hypothecation)", optional: true, attrs: textAttrs("financer", { placeholder: "Bank and loan status" }) })}
             </div>
           </MoreSection>
 
@@ -518,7 +520,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
                   </Select>
                 )}
               </FormField>
-              <FormField id={`${id}-idv`} label="IDV" optional error={errors.idv} hint="Insured declared value, on the policy">
+              <FormField id={`${id}-idv`} label="Insured value (IDV)" optional error={errors.idv} hint="Printed on your policy">
                 {(control) => <MoneyInput {...control} name="idv" value={idv} onValueChange={setIdv} placeholder="11,40,000" />}
               </FormField>
               <FormField id={`${id}-premium`} label="Premium" optional error={errors.premium} hint="Total paid for the year">

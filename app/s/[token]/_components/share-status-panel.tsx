@@ -58,7 +58,7 @@ const PROBLEMS: Record<ShareProblem, { icon: LucideIcon; title: string; descript
   },
   network_error: {
     icon: WifiOff,
-    title: "You're offline",
+    title: "Couldn't connect",
     description: "Check your internet connection, then try opening the link again.",
     retry: true,
   },

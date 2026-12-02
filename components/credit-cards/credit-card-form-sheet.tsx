@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { CreditCard as CardIcon, Gift, ListPlus, ReceiptText } from "lucide-react";
 import type { BankId, CardNetwork, CreditCard, CustomField } from "@/lib/types";
-import { banks, bankIds } from "@/lib/banks";
+import { BANK_TEXT_LIMITS, banks, bankIds } from "@/lib/banks";
 import { cardTiers, detectNetwork, formatCardNumber, validateCardBasics, validateCustomFields } from "@/lib/cards";
 import type { CardScan } from "@/lib/card-scan/parse";
 import { withOutstanding } from "@/lib/balances";
@@ -228,6 +228,13 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     minimumDue: parseMoney(draft.minimumDue),
   });
 
+  function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
+    const key = ERROR_ORDER.find((field) => fieldIds[field] === event.target.id);
+    if (!key || !(event.target instanceof HTMLInputElement) || !event.target.value) return;
+    const message = validate(draft, card, customFields)[key];
+    setErrors((current) => ({ ...current, [key]: message }));
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found = validate(draft, card, customFields);
@@ -245,8 +252,8 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     }
     const { bank } = draft;
     if (!bank) return;
-    const outstanding = parseMoney(draft.outstanding) ?? 0;
-    const bankName = draft.bankName || banks[bank].name;
+    const outstanding = parseMoney(draft.outstanding) ?? card?.outstanding ?? 0;
+    const bankName = draft.bankName.trim() || banks[bank].name;
 
     const next: CreditCard = {
       ...card,
@@ -275,13 +282,13 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
   }
 
   return (
-    <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-5">
+    <form id={FORM_ID} onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-5">
       {!card && <CardScanner onScan={applyScan} />}
 
       <div className="grid gap-4">
         <FormField id={fieldIds.bank} label="Issuing bank" required error={errors.bank}>
           {(control) => (
-            <Select value={draft.bank ?? ""} onValueChange={(value) => update({ bank: value as BankId, bankName: banks[value as BankId].name })}>
+            <Select value={draft.bank ?? ""} onValueChange={(value) => update({ bank: value as BankId, bankName: value === "other" ? "" : banks[value as BankId].name })}>
               <SelectTrigger {...control} className={triggerClass}>
                 <SelectValue placeholder="Choose a bank" />
               </SelectTrigger>
@@ -296,6 +303,22 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
             </Select>
           )}
         </FormField>
+
+        {draft.bank === "other" && (
+          <FormField id={`${id}-bank-name`} label="Bank name" optional>
+            {(control) => (
+              <Input
+                {...control}
+                value={draft.bankName}
+                onChange={(event) => update({ bankName: event.target.value })}
+                placeholder="e.g. Bank of Baroda"
+                maxLength={BANK_TEXT_LIMITS.bankName}
+                autoComplete="off"
+                className={inputClass}
+              />
+            )}
+          </FormField>
+        )}
 
         <FormField id={fieldIds.nickname} label="Nickname" optional error={errors.nickname} hint="Shown in lists, e.g. Travel card">
           {(control) => (
@@ -317,11 +340,28 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
               <MoneyInput {...control} value={draft.creditLimit} onValueChange={(creditLimit) => update({ creditLimit })} placeholder="5,00,000" />
             )}
           </FormField>
-          <FormField id={fieldIds.outstanding} label="Current outstanding" optional error={errors.outstanding}>
+          <FormField id={fieldIds.outstanding} label="Amount you owe" optional error={errors.outstanding}>
             {(control) => (
               <MoneyInput {...control} value={draft.outstanding} onValueChange={(outstanding) => update({ outstanding })} placeholder="0" />
             )}
           </FormField>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <DayField
+            id={fieldIds.statementDay}
+            label="Bill date"
+            value={draft.statementDay}
+            error={errors.statementDay}
+            onChange={(statementDay) => update({ statementDay })}
+          />
+          <DayField
+            id={fieldIds.dueDay}
+            label="Payment due day"
+            value={draft.dueDay}
+            error={errors.dueDay}
+            hint="Add both days to get payment reminders"
+            onChange={(dueDay) => update({ dueDay })}
+          />
         </div>
         {warning && (
           <p role="status" className="rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
@@ -370,18 +410,19 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
               idPrefix={id}
               cvv={draft.cvv}
               network={draft.network ?? detectNetwork(draft.number) ?? undefined}
+              detected={Boolean(detectNetwork(draft.number)) && (draft.network ?? detectNetwork(draft.number)) === detectNetwork(draft.number)}
               cvvError={errors.cvv}
               networkError={errors.network}
               onChange={(patch) => update(patch)}
             />
-            <FormField id={fieldIds.tier} label="Card variant" optional error={errors.tier}>
+            <FormField id={fieldIds.tier} label="Card type" optional error={errors.tier}>
               {(control) => (
                 <>
                   <Input
                     {...control}
                     value={draft.tier}
                     onChange={(event) => update({ tier: event.target.value })}
-                    placeholder="Regalia Gold"
+                    placeholder="e.g. Regalia Gold"
                     list={`${id}-tiers`}
                     maxLength={60}
                     className={inputClass}
@@ -408,25 +449,10 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
           value="billing"
           title="Billing"
           icon={ReceiptText}
-          meta={errors.statementDay || errors.dueDay || errors.minimumDue ? "Needs attention" : draft.autopay ? "Autopay on" : undefined}
+          meta={errors.minimumDue ? "Needs attention" : draft.autopay ? "Autopay on" : undefined}
         >
           <div className="space-y-4 pt-1">
             <div className="grid gap-4 sm:grid-cols-2">
-              <DayField
-                id={fieldIds.statementDay}
-                label="Statement day"
-                value={draft.statementDay}
-                error={errors.statementDay}
-                onChange={(statementDay) => update({ statementDay })}
-              />
-              <DayField
-                id={fieldIds.dueDay}
-                label="Payment due day"
-                value={draft.dueDay}
-                error={errors.dueDay}
-                hint="Shorter months use their last day"
-                onChange={(dueDay) => update({ dueDay })}
-              />
               <FormField id={fieldIds.minimumDue} label="Minimum due" optional error={errors.minimumDue}>
                 {(control) => (
                   <MoneyInput {...control} value={draft.minimumDue} onValueChange={(minimumDue) => update({ minimumDue })} placeholder="0" />

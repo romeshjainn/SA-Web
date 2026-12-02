@@ -119,7 +119,7 @@ export function SharedView({ initialId }: SharedViewProps) {
         <Button asChild className="h-11 md:h-9">
           <Link href="/documents">
             <Share2 aria-hidden />
-            Share documents
+            Choose documents
           </Link>
         </Button>
       </div>
@@ -157,7 +157,7 @@ export function SharedView({ initialId }: SharedViewProps) {
                 onKeyDown={onTabKeyDown}
                 className={cn(
                   "flex h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring sm:flex-none md:h-8",
-                  selected ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+                  selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {label}

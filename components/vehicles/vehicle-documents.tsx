@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, FilePlus2, Link2, Upload } from "lucide-react";
+import { Camera, ChevronRight, FilePlus2, Link2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { DocumentFile, Vehicle, VehicleDocument, VehicleDocumentKind } from "@/lib/types";
@@ -57,7 +57,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
   const others = documents.filter((document) => !(slots as VehicleDocumentKind[]).includes(document.kind));
 
   const vehicleRef = useRef(vehicle);
-  const slotKinds = useRef(new Map<string, VehicleDocumentKind[]>());
+  const slotKinds = useRef(new Map<string, VehicleDocumentKind>());
   const { remove } = useAttachmentActions();
 
   useEffect(() => {
@@ -77,10 +77,9 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
 
   const uploads = useUploadQueue({
     itemId: vehicle.id,
-    onUploaded: (file) => {
-      const queued = slotKinds.current.get(file.name);
-      const chosen = queued?.shift();
-      if (queued && queued.length === 0) slotKinds.current.delete(file.name);
+    onUploaded: (file, uploadId) => {
+      const chosen = slotKinds.current.get(uploadId);
+      slotKinds.current.delete(uploadId);
       const kind = chosen ?? guessDocumentKind(file.name);
       const added: VehicleDocument = {
         id: newId("vd"),
@@ -99,13 +98,13 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
 
   function addFiles(files: FileList | null, kind?: VehicleDocumentKind) {
     if (!files?.length) return;
-    if (kind) {
-      for (const file of Array.from(files)) {
-        const name = file.name || "Untitled file";
-        slotKinds.current.set(name, [...(slotKinds.current.get(name) ?? []), kind]);
-      }
-    }
-    uploads.add(files);
+    const ids = uploads.add(files);
+    if (kind) ids.forEach((id) => slotKinds.current.set(id, kind));
+  }
+
+  function dropUpload(id: string) {
+    slotKinds.current.delete(id);
+    uploads.cancel(id);
   }
 
   function replaceFile(document: VehicleDocument, file: DocumentFile) {
@@ -197,6 +196,20 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
             )}
           </span>
         </span>
+        <label className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border bg-card transition-colors duration-150 hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring md:hidden">
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            aria-label={`Take a photo of ${meta.label.toLowerCase()}`}
+            className="sr-only"
+            onChange={(event) => {
+              addFiles(event.target.files, kind);
+              event.target.value = "";
+            }}
+          />
+          <Camera className="size-4" aria-hidden />
+        </label>
         <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border bg-card px-3 text-sm font-medium transition-colors duration-150 hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring md:h-8">
           <input
             type="file"
@@ -240,7 +253,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
 
         {uploads.entries.map((entry) => (
           <li key={entry.id}>
-            <UploadRow entry={entry} variant="row" onCancel={uploads.cancel} onRetry={uploads.retry} onDismiss={uploads.dismiss} />
+            <UploadRow entry={entry} variant="row" onCancel={dropUpload} onRetry={uploads.retry} onDismiss={dropUpload} />
           </li>
         ))}
 

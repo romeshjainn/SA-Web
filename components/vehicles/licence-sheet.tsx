@@ -16,7 +16,7 @@ export function LicenceSheet({ licence }: LicenceSheetProps) {
   const [open, setOpen] = useState(false);
   const downloadFiles = useDownloadFiles();
   const status = getExpiryStatus(licence.expiresOn);
-  const tone = renewalToneStyles[status?.tone ?? "valid"];
+  const tone = renewalToneStyles[status?.tone ?? "missing"];
   const ending = lastFour(licence.number);
 
   return (

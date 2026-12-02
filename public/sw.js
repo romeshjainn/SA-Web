@@ -6,8 +6,9 @@ const SW_VERSION = "v1";
 const CACHE_PREFIX = "vault-";
 const SHELL_CACHE = CACHE_PREFIX + "shell-" + SW_VERSION;
 const STATIC_CACHE = CACHE_PREFIX + "static-" + SW_VERSION;
+const PAYLOAD_CACHE = CACHE_PREFIX + "shell-rsc-" + SW_VERSION;
 const SHELL_CACHE_PREFIX = CACHE_PREFIX + "shell-";
-const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE];
+const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE, PAYLOAD_CACHE];
 const MAX_SHELL_ENTRIES = 40;
 const MAX_STATIC_ENTRIES = 300;
 const NEVER_CACHE_PREFIXES = ["/api", "/s", "/login"];
@@ -239,9 +240,9 @@ function offlinePageHtml(pathname) {
         '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d12">' +
         '<meta name="robots" content="noindex"><title>Offline · Vault</title><style>' +
         ":root{color-scheme:light dark;--bg:oklch(0.982 0.004 255);--fg:oklch(0.19 0.02 262);--card:oklch(1 0 0);" +
-        "--muted:oklch(0.5 0.016 260);--border:oklch(0.918 0.007 258);--primary:oklch(0.4 0.1 265);--primary-fg:oklch(0.985 0.004 250)}" +
+        "--muted:oklch(0.5 0.016 260);--border:oklch(0.918 0.007 258);--primary:oklch(0.47 0.18 277);--primary-fg:oklch(0.985 0.004 250)}" +
         "@media (prefers-color-scheme:dark){:root{--bg:oklch(0.16 0.01 260);--fg:oklch(0.96 0.005 250);--card:oklch(0.205 0.012 260);" +
-        "--muted:oklch(0.7 0.012 255);--border:oklch(1 0 0 / 9%);--primary:oklch(0.8 0.09 265);--primary-fg:oklch(0.18 0.035 265)}}" +
+        "--muted:oklch(0.7 0.012 255);--border:oklch(1 0 0 / 9%);--primary:oklch(0.8 0.11 280);--primary-fg:oklch(0.18 0.035 265)}}" +
         "*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));" +
         "background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}" +
         "main{width:100%;max-width:400px;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:24px;text-align:center}" +
@@ -515,8 +516,31 @@ async function pinnedPayload(event, build) {
   return bundleMatch(state.confirmed, pagePayloadKey(event.request.url));
 }
 
+async function offlinePayload(event) {
+  if (!(await isShellEnabled())) return undefined;
+  const key = pagePayloadKey(event.request.url);
+  const client = await readOtaClient();
+  const state = await readOtaState();
+  if (client && client.id === event.clientId && state && state.confirmed && state.confirmed.id === client.build) {
+    const bundled = await bundleMatch(state.confirmed, key);
+    if (bundled) return bundled;
+  }
+  if (await caches.has(PAYLOAD_CACHE)) {
+    const saved = await (await caches.open(PAYLOAD_CACHE)).match(key);
+    if (saved) return saved;
+  }
+  return state ? bundleMatch(state.confirmed, key) : undefined;
+}
+
 async function handlePageTransition(event) {
-  const response = await fetch(event.request);
+  let response;
+  try {
+    response = await fetch(event.request);
+  } catch (error) {
+    const saved = await offlinePayload(event).catch(() => undefined);
+    if (saved) return saved;
+    throw error;
+  }
   const build = response.headers.get("x-vault-build");
   if (!build || !isPagePayload(response)) return response;
   return (await pinnedPayload(event, build).catch(() => undefined)) || response;
@@ -582,6 +606,9 @@ async function warmUrls(urls) {
       const response = await fetch(url, { credentials: "same-origin", redirect: "follow", cache: "no-cache" });
       if (isCacheableResponse(response, "navigation")) {
         await storeShell(url, response);
+        const key = pagePayloadKey(url);
+        const payload = await fetch(key, { credentials: "same-origin", redirect: "follow", cache: "no-cache", headers: { RSC: "1" } });
+        if (isPagePayload(payload) && (await isShellEnabled())) await storeResponse(PAYLOAD_CACHE, key, payload, MAX_SHELL_ENTRIES);
       }
     } catch {
       return;

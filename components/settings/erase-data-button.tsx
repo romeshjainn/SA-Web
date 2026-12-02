@@ -18,7 +18,7 @@ export function EraseDataButton({ items, files, onErase }: EraseDataButtonProps)
 
   return (
     <>
-      <Button variant="destructive" className="h-10 gap-1.5 md:h-8" disabled={items === 0} onClick={() => setOpen(true)}>
+      <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={items === 0} onClick={() => setOpen(true)}>
         <Trash2 aria-hidden />
         Erase vault
       </Button>

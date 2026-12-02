@@ -14,7 +14,7 @@ export function NotesTabs() {
   const due = dueReminders(reminders, useNow()).length;
   const tabs = [
     { href: "/notes", label: "Notes", count: 0 },
-    { href: IMPORTANT_DATES_HREF, label: "Important dates", count: due },
+    { href: IMPORTANT_DATES_HREF, label: "Bills & dates", count: due },
   ];
 
   return (

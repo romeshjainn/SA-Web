@@ -34,7 +34,7 @@ export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onT
 
   return (
     <section aria-labelledby={headingId} className="space-y-2.5">
-      <h3 id={headingId} className="text-sm font-semibold">
+      <h3 id={headingId} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 bg-background py-1.5 text-sm font-semibold md:top-16">
         {collapsible ? (
           <button
             type="button"
@@ -53,7 +53,7 @@ export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onT
         )}
       </h3>
       {open && (
-        <ul className={cn("divide-y rounded-xl border bg-card shadow-card", status === "overdue" && "border-destructive/30")}>
+        <ul className={cn("list-in divide-y rounded-xl border bg-card shadow-card", status === "overdue" && "border-destructive/30")}>
           {reminders.map((reminder) => (
             <ReminderRow
               key={reminder.id}

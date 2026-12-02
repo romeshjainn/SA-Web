@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import { CircleCheck } from "lucide-react";
 import type { CreditCard } from "@/lib/types";
-import { getBills, summarizeBills, type CardBill } from "@/lib/card-bills";
+import { getBills, isOpenBill, summarizeBills, type CardBill } from "@/lib/card-bills";
 import { plural } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
@@ -13,26 +14,41 @@ type BillListProps = {
   cards: CreditCard[];
   show: boolean;
   limit?: number;
+  openOnly?: boolean;
   onOpen?: (card: CreditCard) => void;
   onMarkPaid: (bill: CardBill) => void;
   onAddBill: (bill: CardBill) => void;
   children?: React.ReactNode;
 };
 
-export function BillList({ cards, show, limit = Number.MAX_SAFE_INTEGER, onOpen, onMarkPaid, onAddBill, children }: BillListProps) {
+export function BillList({ cards, show, limit = Number.MAX_SAFE_INTEGER, openOnly = false, onOpen, onMarkPaid, onAddBill, children }: BillListProps) {
   const id = useId();
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
 
   if (cards.length === 0) return null;
 
-  const bills = getBills(cards, today);
+  const all = getBills(cards, today);
+  const bills = openOnly ? all.filter(isOpenBill) : all;
+
+  if (bills.length === 0) {
+    return (
+      <section aria-label="Credit card bills" className="overflow-hidden rounded-xl border bg-card shadow-card">
+        <p className="flex min-h-14 items-center gap-2.5 px-4 py-3 text-sm md:px-5">
+          <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
+          No card bills to pay
+        </p>
+        {children}
+      </section>
+    );
+  }
+
   const { due, overdue, dueSoon, missingAmount } = summarizeBills(bills);
   const visible = expanded ? bills : bills.slice(0, limit);
   const pending = [
     overdue > 0 && { text: `${overdue} overdue`, tone: "text-destructive" },
-    dueSoon > 0 && { text: `${dueSoon} due soon`, tone: "text-warning" },
-    missingAmount > 0 && { text: `${plural(missingAmount, "amount")} to add`, tone: undefined },
+    dueSoon > 0 && { text: `${dueSoon} due soon`, tone: "text-urgent" },
+    missingAmount > 0 && { text: `${plural(missingAmount, "bill")} without an amount`, tone: undefined },
   ].filter((part) => part !== false);
   const settled = due === 0 && pending.length === 0;
 
@@ -53,7 +69,7 @@ export function BillList({ cards, show, limit = Number.MAX_SAFE_INTEGER, onOpen,
                 ))
               : settled
                 ? "Nothing to pay right now"
-                : "Nothing due in the next few days"}
+                : "Nothing due in the next 14 days"}
           </p>
         </div>
         {due > 0 && (
@@ -63,7 +79,7 @@ export function BillList({ cards, show, limit = Number.MAX_SAFE_INTEGER, onOpen,
           </p>
         )}
       </div>
-      <ul id={`${id}-list`} className="divide-y">
+      <ul id={`${id}-list`} className="list-in divide-y">
         {visible.map((bill) => (
           <BillRow key={bill.key} bill={bill} show={show} onOpen={onOpen} onMarkPaid={onMarkPaid} onAddBill={onAddBill} />
         ))}

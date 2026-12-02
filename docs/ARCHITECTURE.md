@@ -228,6 +228,10 @@ Lock disposes the memory copy; sign-out, revocation and `clearMirror` delete the
   - Every new persisted field is optional so older encrypted items keep decrypting.
 
 ## Attachments (`lib/files/`)
+While offline mode is on, every new file is encrypted and queued first in its own idb database `vault-uploads-<userId>`
+(`upload-store.ts`; separate so a rolled-back build can still open `vault-<userId>`). The sync engine uploads queued files after each pull.
+Outbox entries carry `attachmentIds`; an entry waits until none of its files are queued, other entries are not held up. Queued files count
+as pending changes, survive sign-out like the outbox, and are deleted only after upload, removal or a forced clear.
 Validate size (≤ 25 MiB) and magic bytes (PDF, PNG, JPEG, WEBP, GIF, HEIC) — never extension alone.
 Encrypt → `createSignedUploadUrl` → XHR PUT with progress → insert `attachments` row. Download → fetch
 ciphertext with progress → verify sha256 → decrypt → Blob/object URL (revoked on close). Retry with backoff.
@@ -288,6 +292,11 @@ Infra: `docs/OPERATIONS.md` (PITR, scheduled
 encrypted `pg_dump`, storage backup, restore drills, migration safety check `scripts/check-migrations.mjs`).
 
 ## Offline / PWA
+Offline start: `lib/vault/offline-identity.ts` keeps the user id in localStorage (`vault:offline-user`, only while offline mode is on) so
+the vault can still be unlocked with the cached keyring when the login token expired and the auth server can't be reached. A definite "no
+session" answer still signs out; sign-out and turning offline mode off remove it. Page transitions fall back to saved RSC payloads
+(`vault-shell-rsc-v1`, or the confirmed OTA bundle) without a reload; links with a query string still need a full page load.
+`<OfflineCopySync />` downloads missing files and reports whether app and files are saved; Settings shows "Ready" only then.
 `public/sw.js` caches static assets, plus app-shell HTML while offline mode is on (never `/api/*`, Supabase origin, `/s/*`, or any
 response with `Cache-Control: no-store`). Registered in production on the login and app layouts (not `/s`) so the installed app always
 has an offline page; disabling offline mode keeps the worker but deletes its caches and the item/attachment mirror after flushing the outbox.

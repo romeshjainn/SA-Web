@@ -4,6 +4,10 @@ export const strengthLabels = ["Very weak", "Weak", "Fair", "Strong", "Very stro
 
 export const PASSWORD_MAX_AGE_DAYS = 365;
 
+const LONG_PASSPHRASE = 20;
+const VERY_LONG_PASSPHRASE = 28;
+const PASSPHRASE_MIN_DISTINCT = 8;
+
 const DAY_MS = 86_400_000;
 
 const COMMON_WORDS = [
@@ -69,6 +73,10 @@ export function getStrength(password: string): StrengthResult {
   if (length >= 12 && classes >= 3) score++;
   if (length >= 16 && classes >= 3) score++;
   if (length >= 20 && classes === 4) score++;
+  if (classes < 3 && new Set(password).size >= PASSPHRASE_MIN_DISTINCT) {
+    if (length >= LONG_PASSPHRASE) score++;
+    if (length >= VERY_LONG_PASSPHRASE) score++;
+  }
 
   let feedback: string | null = null;
   if (length > 0 && length < 12) feedback = "Use at least 12 characters.";

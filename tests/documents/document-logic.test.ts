@@ -76,7 +76,7 @@ describe("type-specific fields", () => {
     expect(validateDocumentField(field("gender"), "Unknown", TODAY)).toMatch(/options/);
     const year = getDocumentType("certificate").fields.find((item) => item.key === "year")!;
     expect(validateDocumentField(year, "16", TODAY)).toMatch(/4-digit/);
-    expect(validateDocumentField(year, "2031", TODAY)).toMatch(/doesn't look right/);
+    expect(validateDocumentField(year, "2031", TODAY)).toMatch(/between 1900 and 2026/);
     expect(validateDocumentField(year, "2016", TODAY)).toBeNull();
     const part = getDocumentType("voter-id").fields.find((item) => item.key === "part")!;
     expect(validateDocumentField(part, "14a", TODAY)).toMatch(/digits/);
@@ -88,7 +88,7 @@ describe("expiry and reminders", () => {
   it("uses the default 60 day window and the document's own reminder", () => {
     expect(documentExpiryStatus(doc({ expiresOn: "2026-12-11" }), TODAY)).toMatchObject({ tone: "soon", label: "Expires in 12 days" });
     expect(documentExpiryStatus(doc({ expiresOn: "2026-12-11", reminderDays: 7 }), TODAY)?.tone).toBe("valid");
-    expect(documentExpiryStatus(doc({ expiresOn: "2027-04-01", reminderDays: 180 }), TODAY)?.tone).toBe("soon");
+    expect(documentExpiryStatus(doc({ expiresOn: "2027-04-01", reminderDays: 180 }), TODAY)?.tone).toBe("upcoming");
     expect(documentExpiryStatus(doc({ expiresOn: TODAY }), TODAY)?.label).toBe("Expires today");
     expect(documentExpiryStatus(doc({ expiresOn: "2026-11-26" }), TODAY)).toMatchObject({ tone: "expired", label: "Expired 3 days ago" });
     expect(documentExpiryStatus(doc({ expiresOn: undefined }), TODAY)).toBeNull();
@@ -118,7 +118,7 @@ describe("completeness", () => {
 describe("labels, search, tags and sorting", () => {
   it("shows the custom type label only for custom documents", () => {
     expect(documentTypeLabel({ type: "custom", customTypeLabel: " Insurance policy " })).toBe("Insurance policy");
-    expect(documentTypeLabel({ type: "custom", customTypeLabel: "" })).toBe("Custom");
+    expect(documentTypeLabel({ type: "custom", customTypeLabel: "" })).toBe("Other");
     expect(documentTypeLabel({ type: "pan", customTypeLabel: "Ignored" })).toBe("PAN");
   });
 

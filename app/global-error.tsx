@@ -23,8 +23,8 @@ function resolveDark() {
     stored = null;
   }
   if (stored === "light") return false;
-  if (stored === "system") return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return true;
+  if (stored === "dark") return true;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
 function errorDigest(error: unknown) {
@@ -63,10 +63,15 @@ export default function GlobalError({ error, retry }: GlobalErrorProps) {
               Reference <span className="font-mono tabular-nums">{digest}</span>
             </p>
           ) : null}
-          <Button className="mt-6 h-11 px-4 md:h-10" onClick={() => retry()}>
-            <RotateCcw aria-hidden />
-            Try again
-          </Button>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button className="h-11 px-4 md:h-10" onClick={() => retry()}>
+              <RotateCcw aria-hidden />
+              Try again
+            </Button>
+            <Button variant="outline" className="h-11 px-4 md:h-10" onClick={() => window.location.reload()}>
+              Reload
+            </Button>
+          </div>
         </main>
       </body>
     </html>

@@ -21,7 +21,7 @@ export function VehicleActions({ vehicle, onEdit, onDelete }: VehicleActionsProp
 
   return (
     <div className="flex gap-2">
-      <Button variant="outline" className="h-11 flex-1 px-4 md:h-9 md:flex-none md:px-3" onClick={onEdit}>
+      <Button variant="outline" className="h-11 px-4 md:h-9 md:px-3" onClick={onEdit}>
         <Pencil aria-hidden />
         Edit
       </Button>

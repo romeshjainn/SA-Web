@@ -188,13 +188,13 @@ async function waitForDialog(text: string) {
 }
 
 function rowTitles() {
-  return [...container.querySelectorAll("[data-slot=accordion-trigger] .truncate.text-sm.font-medium")].map((el) => el.textContent);
+  return [...container.querySelectorAll("[data-slot=document-title]")].map((el) => el.textContent);
 }
 
 describe("DocumentsView", () => {
   it("searches across number, tags and custom type, filters by smart chips and sorts", async () => {
     await mount();
-    expect(rowTitles()).toEqual(["PAN card", "Passport", "Star Health"]);
+    expect(rowTitles()).toEqual(["Passport", "PAN card", "Star Health"]);
     expect(container.textContent).toContain("Insurance policy");
 
     const search = byLabel(container, "Search documents") as HTMLInputElement;
@@ -209,12 +209,12 @@ describe("DocumentsView", () => {
     await click(byText(container, "button", "Clear filters"));
     expect(rowTitles()).toHaveLength(3);
 
-    await click(byText(container, "button", /^Expiring\s*1$/));
+    await click(byText(container, "button", /^Due soon\s*1$/));
     expect(rowTitles()).toEqual(["Passport"]);
-    await click(byText(container, "button", /^Incomplete/));
+    await click(byText(container, "button", /^Missing info/));
     expect(rowTitles()).toEqual(["Star Health"]);
     await click(byText(container, "button", /^All/));
-    expect(container.querySelector('[aria-label="Sort by recently updated"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Sort by most urgent"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Filter by tag"]')).not.toBeNull();
   });
 
@@ -266,7 +266,6 @@ describe("DocumentsView", () => {
     expect(document.activeElement).toBe(number);
 
     await type(number, "abcpe 1234f");
-    await click(byText(form, "button", /^Files/));
     await click(byLabel(form, "Move back.pdf earlier"));
     await click(byLabel(form, "Remove front.pdf"));
     expect(removed).toEqual([]);
@@ -320,7 +319,6 @@ describe("DocumentsView", () => {
   it("asks before discarding files uploaded into a form that is closed without saving", async () => {
     await mount({ startAdding: true });
     const form = await waitForDialog("Add document");
-    await click(byText(form, "button", /^Files/));
     expect(uploads.onUploaded).not.toBeNull();
     await act(async () => uploads.onUploaded!(file("f-new", "scan.pdf")));
     expect(form.textContent).toContain("scan.pdf");
@@ -339,5 +337,40 @@ describe("DocumentsView", () => {
     expect(removed).toEqual(["f-new"]);
     expect(toastMock).toHaveBeenCalledWith("Discarded 1 unsaved file");
     expect(routerMock.replace).toHaveBeenCalledWith("/documents", { scroll: false });
+  });
+
+  it("names a new document from its file and keeps a cleared holder cleared on edit", async () => {
+    await mount({ initialId: "d-policy" });
+    const sheet = await waitForDialog("Star Health");
+    await click(byText(sheet, "button", "Edit"));
+    const form = await waitForDialog("Edit Star Health");
+    await click(byText(form, "button", /^More details/));
+    await type(form.querySelector<HTMLInputElement>("input[id$='-holder']")!, "");
+    await click(byText(form, "button", "Save changes"));
+    await waitFor(() => !container.textContent?.includes("Insurance policy · Asha Rao"));
+    expect(container.textContent).toContain("Insurance policy");
+    await act(async () => root.unmount());
+    root = createRoot(container);
+
+    await mount({ startAdding: true });
+    const add = await waitForDialog("Add document");
+    await act(async () => uploads.onUploaded!(file("f-new", "rent_agreement.pdf")));
+    expect(add.querySelector<HTMLInputElement>("input[id$='-title']")!.value).toBe("Rent agreement");
+    expect(add.textContent).toContain("From gallery");
+  });
+
+  it("deletes several documents at once and can undo it", async () => {
+    await mount();
+    await click(byLabel(container, "Select documents"));
+    await click(byLabel(container, "Select Passport"));
+    await click(byLabel(container, "Select Star Health"));
+    await click(byLabel(container, "Delete selected documents"));
+    const confirm = document.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    expect(confirm.textContent).toContain("Delete 2 documents?");
+    await click(byText(confirm, "button", "Delete"));
+    expect(rowTitles()).toEqual(["PAN card"]);
+    const options = toastMock.success.mock.calls.at(-1)![1] as { action: { onClick: () => void } };
+    await act(async () => options.action.onClick());
+    expect(rowTitles()).toHaveLength(3);
   });
 });

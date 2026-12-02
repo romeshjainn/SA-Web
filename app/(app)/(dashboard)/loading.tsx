@@ -2,24 +2,8 @@ const pulse = "rounded-full bg-muted motion-safe:animate-pulse";
 
 export default function DashboardLoading() {
   return (
-    <div className="space-y-6 md:space-y-8" aria-busy="true" aria-label="Loading dashboard">
-      <div className="space-y-2">
-        <div className={`h-5 w-48 ${pulse}`} />
-        <div className={`h-3.5 w-64 max-w-full ${pulse}`} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((tile) => (
-          <div key={tile} className="space-y-3 rounded-xl border bg-card p-3 shadow-card md:p-4">
-            <div className="flex items-center gap-2">
-              <div className="size-6 rounded-md bg-muted motion-safe:animate-pulse" />
-              <div className={`h-3 w-20 ${pulse}`} />
-            </div>
-            <div className="h-7 w-12 rounded-md bg-muted motion-safe:animate-pulse" />
-            <div className={`h-2.5 w-24 ${pulse}`} />
-          </div>
-        ))}
-      </div>
+    <div className="space-y-6 md:space-y-8" aria-busy="true" aria-label="Loading home">
+      <div className="h-48 rounded-2xl bg-muted motion-safe:animate-pulse" />
 
       <div className="grid gap-3 lg:grid-cols-5 lg:items-start lg:gap-4">
         {[
@@ -49,11 +33,11 @@ export default function DashboardLoading() {
 
       <div className="space-y-2.5">
         <div className={`h-4 w-24 ${pulse}`} />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-5">
           {Array.from({ length: 9 }, (_, tile) => (
-            <div key={tile} className="flex min-h-14 items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 shadow-card">
+            <div key={tile} className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-card px-3 py-2.5 shadow-card sm:min-h-14">
               <div className="size-8 shrink-0 rounded-lg bg-muted motion-safe:animate-pulse" />
-              <div className={`h-3 flex-1 ${pulse}`} />
+              <div className={`h-3 w-14 ${pulse}`} />
             </div>
           ))}
         </div>

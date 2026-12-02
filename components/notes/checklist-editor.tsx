@@ -78,7 +78,7 @@ export function ChecklistEditor({ id, items, onChange, error }: ChecklistEditorP
                   aria-hidden
                   className={cn(
                     "flex size-4.5 items-center justify-center rounded-sm border transition-colors duration-150 motion-reduce:transition-none",
-                    item.done ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card group-hover/check:border-foreground/30"
+                    item.done ? "border-success bg-success text-background" : "border-input bg-card group-hover/check:border-foreground/30"
                   )}
                 >
                   {item.done && <Check className="size-3" strokeWidth={3} />}

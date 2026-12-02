@@ -39,6 +39,34 @@ export function withAvailableCredit(card: CreditCard, availableCredit: number | 
   return sameAmount(card.availableCredit, availableCredit) ? card : { ...card, availableCredit };
 }
 
+export function undoBankBalance(current: BankAccount, before: BankAccount): BankAccount {
+  return { ...current, balance: before.balance, balanceUpdatedOn: before.balanceUpdatedOn, balanceHistory: before.balanceHistory };
+}
+
+export function undoHoldingAmount(current: Holding, before: Holding): Holding {
+  return { ...current, amount: before.amount, balanceUpdatedOn: before.balanceUpdatedOn, balanceHistory: before.balanceHistory };
+}
+
+export function undoOutstanding(current: CreditCard, before: CreditCard): CreditCard {
+  const settled = current.outstanding <= 0 && before.outstanding > 0;
+  return {
+    ...current,
+    outstanding: before.outstanding,
+    availableCredit: before.availableCredit,
+    minimumDue: before.minimumDue,
+    balanceUpdatedOn: before.balanceUpdatedOn,
+    balanceHistory: before.balanceHistory,
+    ...(settled
+      ? {
+          statements: current.statements?.map((statement) => {
+            const old = before.statements?.find((item) => item.id === statement.id);
+            return old && !old.paidOn ? { ...statement, paidOn: undefined } : statement;
+          }),
+        }
+      : {}),
+  };
+}
+
 export function withHoldingAmount(holding: Holding, amount: number, at = nowIso()): Holding {
   if (sameAmount(holding.amount, amount)) return holding;
   return { ...holding, amount, ...track(holding, holding.amount, amount, at) };

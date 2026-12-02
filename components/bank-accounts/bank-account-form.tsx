@@ -87,19 +87,20 @@ function initialDraft(account: BankAccount | undefined, holder: string): Draft {
 function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" | "onSave">) {
   const { profile, contacts } = useVault();
   const details = usePersonalDetails();
-  const [bank, setBank] = useState<BankId>(account?.bank ?? "hdfc");
+  const [bank, setBank] = useState<BankId | undefined>(account?.bank);
   const [type, setType] = useState<BankAccountType>(account?.type ?? "Savings");
   const [draft, setDraft] = useState(() => initialDraft(account, profile.name));
   const [errors, setErrors] = useState<Errors>({});
+  const [bankError, setBankError] = useState<string | null>(null);
   const [mobileId, setMobileId] = useState(account?.mobileId ?? NONE);
   const [emailId, setEmailId] = useState(account?.emailId ?? NONE);
   const [customFields, setCustomFields] = useState<CustomField[]>(account?.customFields ?? []);
   const [sections, setSections] = useState<string[]>([]);
   useUnsavedChanges({ bank, type, draft, mobileId, emailId, customFields });
-  const meta = banks[bank];
+  const meta = banks[bank ?? "other"];
   const phones = contacts.filter((contact) => contact.kind === "phone");
   const emails = contacts.filter((contact) => contact.kind === "email");
-  const ifscWarning = !errors.ifsc && ifscMismatch(bank, draft.ifsc);
+  const ifscWarning = !errors.ifsc && bank && ifscMismatch(bank, draft.ifsc);
 
   function set(key: TextKey, value: string) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -116,9 +117,24 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
     };
   }
 
+  function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
+    const key = BANK_DRAFT_ORDER.find((field) => event.target.id === `bank-${field}`);
+    if (!key || !(event.target instanceof HTMLInputElement) || !event.target.value) return;
+    const message = validateBankAccountDraft(draft, bank ?? bankIds[0])[key];
+    setErrors((current) => ({ ...current, [key]: message }));
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const found: Errors = validateBankAccountDraft(draft, bank);
+    const found: Errors = validateBankAccountDraft(draft, bank ?? bankIds[0]);
+    if (!bank) {
+      flushSync(() => {
+        setBankError("Choose a bank");
+        setErrors(found);
+      });
+      focusField("bank-bank");
+      return;
+    }
     const custom = validateCustomFields(customFields);
     if (custom) found.customFields = custom.message;
     const first = BANK_DRAFT_ORDER.find((key) => found[key]);
@@ -160,19 +176,20 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
   }
 
   return (
-    <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form id={FORM_ID} onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id="bank-bank" label="Bank" required className="sm:col-span-2">
+        <FormField id="bank-bank" label="Bank" required error={bankError} className="sm:col-span-2">
           {(control) => (
             <Select
-              value={bank}
+              value={bank ?? ""}
               onValueChange={(value) => {
                 setBank(value as BankId);
+                setBankError(null);
                 if (value !== "other") setErrors((current) => ({ ...current, bankName: undefined }));
               }}
             >
               <SelectTrigger {...control} className={triggerClass}>
-                <SelectValue />
+                <SelectValue placeholder="Choose a bank" />
               </SelectTrigger>
               <SelectContent>
                 {bankIds.map((id) => (
@@ -243,7 +260,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
         </FormField>
         <FormField
           id="bank-ifsc"
-          label="IFSC"
+          label="IFSC (branch code)"
           optional
           error={errors.ifsc}
           hint={
@@ -288,7 +305,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
               <FormField id="bank-branch" label="Branch" optional error={errors.branch}>
                 {(control) => <Input {...text("branch", control, { max: BANK_TEXT_LIMITS.branch + 20 })} placeholder="Area, city" autoComplete="off" />}
               </FormField>
-              <FormField id="bank-micr" label="MICR" optional error={errors.micr} hint={micrField.hint}>
+              <FormField id="bank-micr" label="MICR (cheque code)" optional error={errors.micr} hint={micrField.hint}>
                 {(control) => (
                   <Input
                     {...micrField.input}

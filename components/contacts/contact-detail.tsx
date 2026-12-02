@@ -70,7 +70,7 @@ export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, 
               {onProfile && (
                 <p className="flex gap-1.5 px-1.5 pt-1 pb-1.5 text-xs text-muted-foreground">
                   <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-                  {contact.kind === "email" ? "Change your profile email first" : "Change your profile number first"}
+                  {contact.kind === "email" ? "Change your profile email first" : "Change your profile mobile number first"}
                 </p>
               )}
             </DropdownMenuContent>
@@ -99,7 +99,7 @@ export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, 
           </Link>
         )}
 
-        <RelatedItemsSection item={{ collection: "contacts", id: contact.id }} title="Used by" onNavigate={() => onOpenChange(false)} />
+        <RelatedItemsSection item={{ collection: "contacts", id: contact.id }} title="Used in" onNavigate={() => onOpenChange(false)} />
 
         <DetailAccordion>
           <DetailAccordionSection value="details" title="More details" icon={Info} meta={contact.note ? "Note" : undefined}>

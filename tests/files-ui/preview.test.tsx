@@ -129,7 +129,7 @@ function renderPreview(doc: VaultDocument) {
 async function confirmDialog() {
   await waitUntil(() => document.querySelector('[role="alertdialog"]') !== null);
   const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]')!;
-  click(buttonByLabel(dialog, "Delete"));
+  click(buttonByLabel(dialog, /^Delete/));
 }
 
 describe("DocumentPreview", () => {

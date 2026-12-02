@@ -36,7 +36,7 @@ export function NotesList({
     grouped && pinned.length > 0
       ? [
           { title: "Pinned", meta: "Always on top", notes: pinned },
-          { title: "Everything else", meta, notes: notes.filter((note) => !note.pinned) },
+          { title: "Other notes", meta, notes: notes.filter((note) => !note.pinned) },
         ]
       : [{ title, meta, notes }];
 

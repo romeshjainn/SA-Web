@@ -21,10 +21,10 @@ function SessionsAndActivity({ userId, engine, lock }: { userId: string; engine:
   const { state, refresh, retry, refreshing } = useSecurityOverview();
   return (
     <>
-      <SettingsGroup title="Sessions & devices" description="Everywhere your account is signed in. Sign out anything you don't recognise.">
+      <SettingsGroup title="Where you're signed in" description="Sign out anything you don't recognise.">
         <SessionsPanel overview={state} refreshing={refreshing} onRefresh={refresh} onRetry={retry} userId={userId} engine={engine} lock={lock} />
       </SettingsGroup>
-      <SettingsGroup title="Devices" description="Browsers that opened Vault with your account.">
+      <SettingsGroup title="Device history" description="Devices that have opened your vault.">
         <DevicesList userId={userId} />
       </SettingsGroup>
       <SettingsGroup title="Recent security activity" description="The last 20 sign-ins, sign-outs and security changes. Locations are approximate.">
@@ -45,17 +45,17 @@ export function SecuritySettings() {
     <>
       <MasterPasswordSection />
 
-      <SettingsGroup title="Account">
+      {session.userId && <SessionsAndActivity userId={session.userId} engine={engine} lock={lockAndWipe} />}
+
+      <SettingsGroup title="This device">
         <SettingRow label="Sign out" description="Locks Vault and signs you out on this device only.">
           <SignOutButton engine={engine} />
         </SettingRow>
       </SettingsGroup>
 
-      {session.userId && <SessionsAndActivity userId={session.userId} engine={engine} lock={lockAndWipe} />}
-
       <SettingsGroup title="Danger zone" tone="destructive">
         <SettingRow label="Delete account" description="Permanently delete your account, vault, files and share links.">
-          <Button variant="destructive" className="h-10 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
+          <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
             <Trash2 aria-hidden />
             Delete account
           </Button>

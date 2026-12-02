@@ -349,6 +349,8 @@ export function openLocalDb(userId: string): LocalDb {
               version: 1,
               ...(change.touch === true ? { touch: true } : {}),
             };
+        if (change.attachmentIds?.length && !deleted) entry.attachmentIds = change.attachmentIds;
+        else delete entry.attachmentIds;
         if (entry.failedCode === undefined) delete entry.failedCode;
         if (entry.touch === undefined) delete entry.touch;
         await tx.store.put(entry);

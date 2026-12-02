@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Credential } from "@/lib/types";
 import { nowIso, plural } from "@/lib/format";
 import { byId } from "@/lib/selectors";
+import { haptic } from "@/lib/haptics";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { getPasswordHealth, needsAttention } from "@/lib/password-health";
 import {
@@ -32,16 +33,19 @@ import { CredentialDetail } from "@/components/passwords/credential-detail";
 import { CredentialForm, CREDENTIAL_FORM_ID } from "@/components/passwords/credential-form";
 import { GeneratorDialog } from "@/components/passwords/generator-dialog";
 
+const MISSING_LINK_MS = 1500;
+const OVERLAY_EXIT_MS = 200;
+
 type PasswordsViewProps = { initialId?: string; startAdding?: boolean };
 
 function ListSection({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-2.5">
-      <div className="flex items-baseline justify-between gap-3">
+    <section className="space-y-1">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex items-baseline justify-between gap-3 bg-background py-2 md:top-16">
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
         {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
       </div>
-      <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-card">{children}</ul>
+      <ul className="list-in divide-y overflow-hidden rounded-xl border bg-card shadow-card">{children}</ul>
     </section>
   );
 }
@@ -58,6 +62,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   const [returnToDetail, setReturnToDetail] = useState(false);
   const [deletingId, setDeletingId] = useState<string | undefined>();
   const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [generated, setGenerated] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [prevLink, setPrevLink] = useState({ initialId, startAdding });
@@ -88,6 +93,15 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   }
 
   const router = useRouter();
+  useEffect(() => {
+    if (!pendingId) return;
+    const timer = window.setTimeout(() => {
+      setPendingId(undefined);
+      toast.error("That password isn't in your vault anymore");
+    }, MISSING_LINK_MS);
+    return () => window.clearTimeout(timer);
+  }, [pendingId]);
+
   const linkConsumed = Boolean(initialId || startAdding) && !detailOpen && !formOpen && !pendingId;
   useEffect(() => {
     if (linkConsumed) router.replace("/passwords", { scroll: false });
@@ -138,7 +152,16 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
 
   function handleFormOpenChange(open: boolean) {
     setFormOpen(open);
+    if (!open) setGenerated("");
     if (!open && returnToDetail) setDetailOpen(true);
+  }
+
+  function saveGenerated(password: string) {
+    setGeneratorOpen(false);
+    window.setTimeout(() => {
+      setGenerated(password);
+      openForm();
+    }, OVERLAY_EXIT_MS);
   }
 
   function togglePin(credential: Credential) {
@@ -153,6 +176,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
 
   function handleSave(credential: Credential) {
     actions.save("credentials", credential);
+    haptic("success");
     toast.success(editing ? `${credential.name} saved` : `${credential.name} added`);
     if (!editing) setSelectedId(credential.id);
     handleFormOpenChange(false);
@@ -250,13 +274,13 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
         open={formOpen}
         onOpenChange={handleFormOpenChange}
         title={editing ? `Edit ${editing.name}` : "Add password"}
-        description={editing ? "Update the login, password or notes." : "A name and password are enough. Add the rest any time."}
+        description={editing ? "Change only what you need." : "Enter the website and we'll suggest the name. Only a name and password are required."}
         formId={CREDENTIAL_FORM_ID}
-        submitLabel={editing ? "Save changes" : "Add password"}
+        submitLabel={editing ? "Save changes" : "Save password"}
       >
-        <CredentialForm key={editing?.id ?? "new"} credential={editing} contacts={contacts} credentials={credentials} onSave={handleSave} />
+        <CredentialForm key={editing?.id ?? `new-${generated}`} initialPassword={generated} credential={editing} contacts={contacts} credentials={credentials} onSave={handleSave} />
       </FormOverlay>
-      <GeneratorDialog open={generatorOpen} onOpenChange={setGeneratorOpen} />
+      <GeneratorDialog open={generatorOpen} onOpenChange={setGeneratorOpen} onSave={saveGenerated} />
       {shown && (
         <CredentialDetail
           credential={selected ?? shown}
@@ -272,7 +296,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
       <ConfirmDeleteDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => !open && setDeletingId(undefined)}
-        title={`Delete ${deleting?.name ?? "login"}?`}
+        title={`Delete ${deleting?.name ?? "password"}?`}
         description={`The login${deleting && (deleting.username || deleting.url) ? ` for ${deleting.username || hostOf(deleting.url)}` : ""} will be removed from your vault. Your account on the site isn't affected.`}
         confirmLabel="Delete login"
         onConfirm={handleDelete}
@@ -307,7 +331,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your logins</h2>
+            <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your passwords</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               <span className="tabular-nums">{credentials.length}</span> saved
               {health.weak > 0 && <span className="text-destructive"> · {health.weak} weak</span>}
@@ -318,9 +342,9 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
           <div className="flex gap-2">
             <Button variant="outline" className="h-11 bg-card px-3 md:h-9" onClick={() => setGeneratorOpen(true)}>
               <Wand2 aria-hidden />
-              Generator
+              Generate
             </Button>
-            <Button className="h-11 px-3 md:h-9" onClick={() => openForm()} aria-label="Add password">
+            <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()} aria-label="Add password">
               <Plus aria-hidden />
               <span className="hidden sm:inline">Add password</span>
             </Button>
@@ -341,7 +365,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
       {!filtering ? (
         <>
           {pinned.length > 0 && <PinnedStrip credentials={pinned} onOpen={openDetail} onPasswordCopied={touch} />}
-          <ListSection title="All logins" meta={sort === "name" ? "A–Z · same sites grouped" : "Recently used first · same sites grouped"}>
+          <ListSection title="All passwords" meta={sort === "name" ? "A–Z · same sites grouped" : "Recently used first · same sites grouped"}>
             {renderGrouped(credentials)}
           </ListSection>
         </>

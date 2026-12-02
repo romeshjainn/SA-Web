@@ -184,7 +184,7 @@ export function BankAccountDetails({
                   )}
                 </dd>
               </div>
-              <CopyField label="IFSC" value={account.ifsc} mono />
+              <CopyField label="IFSC (branch code)" value={account.ifsc} mono />
               <CopyField label="Account holder" value={account.holder} />
               {account.upiId && <CopyField label="UPI ID" value={account.upiId} mono />}
             </dl>
@@ -234,7 +234,7 @@ export function BankAccountDetails({
 
         <p className="flex items-center gap-1.5 rounded-b-xl border-t bg-subtle px-4 py-2.5 text-xs text-muted-foreground md:px-5">
           <Lock className="size-3.5" aria-hidden />
-          Stored only in your vault
+          Encrypted in your vault
         </p>
       </section>
 
@@ -247,7 +247,7 @@ export function BankAccountDetails({
 
       <DetailAccordion>
         {history.length > 0 && (
-          <DetailAccordionSection value="history" title="Previous updates" icon={History} meta={history.length}>
+          <DetailAccordionSection value="history" title="Balance history" icon={History} meta={history.length}>
             <BalanceHistory history={history} show={showBalance} />
           </DetailAccordionSection>
         )}
@@ -255,13 +255,12 @@ export function BankAccountDetails({
           <dl className="divide-y">
             <CopyField label="Branch" value={account.branch} />
             <CopyField label="Branch address" value={account.branchAddress} />
-            <CopyField label="MICR" value={account.micr} mono />
+            <CopyField label="MICR (cheque code)" value={account.micr} mono />
             <CopyField label="SWIFT / BIC" value={account.swift} mono />
           </dl>
         </DetailAccordionSection>
         <DetailAccordionSection value="info" title="Account info" icon={UserRound}>
           <dl className="divide-y">
-            <CopyField label="Account type" value={account.type} copyable={false} />
             <CopyField label={banks[account.bank].customerIdLabel} value={account.customerId} mono />
             <CopyField label="Nominee" value={account.nominee} copyable={false} />
             <CopyField label="Opened on" value={account.openedOn && formatDate(account.openedOn)} copyable={false} />

@@ -1,18 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Car, CircleAlert, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { haptic } from "@/lib/haptics";
 import type { Vehicle } from "@/lib/types";
-import { formatDate, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { getLicence } from "@/lib/selectors";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
-import { deleteVehicleDescription, getRenewals, needsAttention, vehicleName } from "@/lib/vehicles";
+import { deleteVehicleDescription, getRenewals, isMissingPaper, needsAttention, vehicleName } from "@/lib/vehicles";
 import { useRelations } from "@/components/relations/use-relations";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { EmptyState } from "@/components/common/empty-state";
-import { MaskedValue } from "@/components/common/masked-value";
 import { LicenceSheet } from "@/components/vehicles/licence-sheet";
 import { VehicleActions } from "@/components/vehicles/vehicle-actions";
 import { VehicleFormOverlay } from "@/components/vehicles/vehicle-form-overlay";
@@ -42,12 +43,20 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
     }
   }
 
+  const router = useRouter();
+  const addConsumed = startAdding && !formOpen;
+  useEffect(() => {
+    if (addConsumed) router.replace("/vehicle", { scroll: false });
+  }, [addConsumed, router]);
+
   const foundIndex = vehicles.findIndex((vehicle) => vehicle.id === activeId);
   const activeIndex = foundIndex === -1 ? 0 : foundIndex;
   const active = vehicles[activeIndex];
   useTrackAccess("vehicles", active?.id);
   const editing = vehicles.find((vehicle) => vehicle.id === editingId);
-  const attention = vehicles.flatMap(getRenewals).filter(needsAttention).length;
+  const renewals = vehicles.flatMap(getRenewals);
+  const attention = renewals.filter(needsAttention).length;
+  const missing = renewals.filter(isMissingPaper).length;
   const missingLink = Boolean(initialId) && activeId === initialId && foundIndex === -1;
   const deleteRelations = useRelations(deleteTarget ? { collection: "vehicles", id: deleteTarget.id } : null);
 
@@ -63,11 +72,17 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
     setFormOpen(true);
   }
 
+  function openEdit() {
+    setEditingId(active?.id);
+    setFormOpen(true);
+  }
+
   function handleSave(vehicle: Vehicle) {
     const isNew = !vehicles.some((item) => item.id === vehicle.id);
     actions.save("vehicles", vehicle);
     setActiveId(vehicle.id);
     setFormOpen(false);
+    haptic("success");
     toast.success(isNew ? `${vehicleName(vehicle)} added` : `${vehicleName(vehicle)} saved`);
   }
 
@@ -137,12 +152,12 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
             <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your garage</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {plural(vehicles.length, "vehicle")}
-              {attention > 0 ? ` · ${attention} ${attention === 1 ? "renewal needs" : "renewals need"} attention` : " · all papers in order"}
+              {attention > 0 ? ` · ${attention} ${attention === 1 ? "renewal needs" : "renewals need"} attention` : missing > 0 ? ` · ${plural(missing, "date")} not added` : " · all papers in order"}
             </p>
           </div>
           <div className="flex gap-2">
             {licence && <LicenceSheet licence={licence} />}
-            <Button className="h-11 px-3 md:h-9" onClick={openAdd}>
+            <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={openAdd}>
               <Plus aria-hidden />
               Add vehicle
             </Button>
@@ -153,27 +168,11 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
       </div>
 
       <div key={active.id} className="space-y-6 border-t pt-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 md:pt-8">
-        <section aria-label={`${vehicleName(active)} summary`} className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="min-w-0 space-y-2">
-            <div className="min-w-0">
-              <h2 className="truncate text-2xl font-semibold tracking-tight">{vehicleName(active)}</h2>
-              <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                {[active.nickname && `${active.make} ${active.model}`, active.variant, active.colour].filter(Boolean).join(" · ") || "No details added yet"}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <MaskedValue label="Registration number" value={active.registrationNumber} sensitive={false} size="lg" className="-ml-0.5" />
-              <span className="text-xs text-muted-foreground">
-                Updated <span className="font-mono tabular-nums">{formatDate(active.updatedAt)}</span>
-              </span>
-            </div>
-          </div>
+        <section aria-label={`${vehicleName(active)} summary`} className="flex items-center justify-between gap-3">
+          <h2 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{vehicleName(active)}</h2>
           <VehicleActions
             vehicle={active}
-            onEdit={() => {
-              setEditingId(active.id);
-              setFormOpen(true);
-            }}
+            onEdit={openEdit}
             onDelete={() => {
               setDeleteTarget(active);
               setDeleteOpen(true);
@@ -181,7 +180,7 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
           />
         </section>
 
-        <VehicleOverview vehicle={active} />
+        <VehicleOverview vehicle={active} onEdit={openEdit} />
       </div>
 
       {overlays}

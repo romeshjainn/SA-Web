@@ -119,9 +119,9 @@ describe("ContactsView", () => {
       await encryptedRow(key, "bankAccounts", account("a1", { emailId: "ct1" })),
     ];
     await mount(rows, <ContactsView initialId="ct1" />, key);
-    expect(container.textContent).toContain("Used by 3");
+    expect(container.textContent).toContain("Used in 3 items");
     const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("Used by");
+    expect(dialog.textContent).toContain("Used in");
     expect(dialog.textContent).toContain("Signs in with this");
     expect(dialog.textContent).toContain("Uses this for recovery");
     expect(dialog.textContent).toContain("Registered on this account");

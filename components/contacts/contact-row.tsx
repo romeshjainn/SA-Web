@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import type { Contact } from "@/lib/types";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/lib/use-copy";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ type ContactRowProps = { contact: Contact; usedBy: number; onOpen: () => void };
 
 export function ContactRow({ contact, usedBy, onOpen }: ContactRowProps) {
   const { copied, copy } = useCopy();
-  const usage = usedBy > 0 ? `Used by ${usedBy}` : "Not used yet";
+  const usage = usedBy > 0 ? `Used in ${plural(usedBy, "item")}` : "Not used yet";
   const noun = contactKinds[contact.kind].noun;
 
   return (
@@ -44,7 +45,7 @@ export function ContactRow({ contact, usedBy, onOpen }: ContactRowProps) {
         size="icon"
         aria-label={`Copy ${contact.label.toLowerCase()} ${noun}`}
         onClick={() => copy(contact.value, contactKinds[contact.kind].noun)}
-        className={cn("size-10 shrink-0 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}
+        className={cn("size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}
       >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       </Button>

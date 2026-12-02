@@ -325,12 +325,12 @@ describe("SharedView", () => {
     await renderView();
 
     expect(body()).toContain("1 active link");
-    expect(body()).toContain("7 views on active links");
+    expect(body()).toContain("7 views");
 
     click(document.body.querySelector('[aria-label="View share: Test Aadhaar"]')!);
     expect(body()).toContain("vault.example/s/TOKEN123");
     expect(body()).not.toContain("FRAGMENTKEY");
-    click(buttonByText("AccessView only"));
+    click(buttonByText("AccessDownload button off"));
     click(buttonByText("Activity2 events"));
     expect(body()).toContain("Firefox on Linux");
     expect(body()).toContain("Not set");

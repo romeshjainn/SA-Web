@@ -31,6 +31,29 @@ const defaultOptions: GeneratorOptions = {
   avoidAmbiguous: false,
 };
 
+const OPTIONS_KEY = "vault:password-generator";
+
+function readOptions(): GeneratorOptions {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "null") as Partial<GeneratorOptions> | null;
+    if (!saved || !Number.isInteger(saved.length) || saved.length! < MIN_LENGTH || saved.length! > MAX_LENGTH) return defaultOptions;
+    const sets = { ...defaultOptions.sets };
+    for (const { id } of charSetOptions) if (typeof saved.sets?.[id] === "boolean") sets[id] = saved.sets[id];
+    if (!Object.values(sets).some(Boolean)) return defaultOptions;
+    return { length: saved.length!, sets, avoidAmbiguous: saved.avoidAmbiguous === true };
+  } catch {
+    return defaultOptions;
+  }
+}
+
+function rememberOptions(options: GeneratorOptions) {
+  try {
+    localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
+  } catch {
+    return;
+  }
+}
+
 const SET_PATTERNS: Record<CharSet, RegExp> = { upper: /[A-Z]/, lower: /[a-z]/, numbers: /\d/, symbols: /[^A-Za-z0-9]/ };
 
 export function generatePassword({ length, sets, avoidAmbiguous }: GeneratorOptions = defaultOptions) {
@@ -52,7 +75,7 @@ function PasswordChars({ value }: { value: string }) {
       {Array.from(value).map((char, index) => (
         <span
           key={index}
-          className={cn(/\d/.test(char) && "text-primary", /[^A-Za-z0-9]/.test(char) && "text-cat-note")}
+          className={cn(/\d/.test(char) && "text-primary", /[^A-Za-z0-9]/.test(char) && "text-muted-foreground")}
         >
           {char}
         </span>
@@ -63,18 +86,20 @@ function PasswordChars({ value }: { value: string }) {
 
 type PasswordGeneratorProps = {
   onUse?: (password: string) => void;
+  useLabel?: string;
   className?: string;
 };
 
-export function PasswordGenerator({ onUse, className }: PasswordGeneratorProps) {
+export function PasswordGenerator({ onUse, useLabel = "Use this password", className }: PasswordGeneratorProps) {
   const lengthId = useId();
-  const [options, setOptions] = useState(defaultOptions);
-  const [password, setPassword] = useState(() => generatePassword(defaultOptions));
+  const [options, setOptions] = useState(readOptions);
+  const [password, setPassword] = useState(() => generatePassword(options));
   const { copied, copy } = useCopy();
   const enabledCount = Object.values(options.sets).filter(Boolean).length;
 
   function update(next: GeneratorOptions) {
     setOptions(next);
+    rememberOptions(next);
     setPassword(generatePassword(next));
   }
 
@@ -88,7 +113,6 @@ export function PasswordGenerator({ onUse, className }: PasswordGeneratorProps) 
         <div className="flex items-start gap-2 p-3">
           <p
             key={password}
-            aria-live="polite"
             className="min-h-12 min-w-0 flex-1 self-center font-mono text-base leading-6 break-all tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
           >
             <PasswordChars value={password} />
@@ -100,7 +124,7 @@ export function PasswordGenerator({ onUse, className }: PasswordGeneratorProps) 
               size="icon"
               aria-label="Generate new password"
               onClick={() => setPassword(generatePassword(options))}
-              className="size-10 text-muted-foreground hover:text-foreground md:size-8"
+              className="size-11 text-muted-foreground hover:text-foreground md:size-8"
             >
               <RefreshCw aria-hidden />
             </Button>
@@ -111,7 +135,7 @@ export function PasswordGenerator({ onUse, className }: PasswordGeneratorProps) 
               aria-label="Copy generated password"
               onClick={() => copy(password, "Password")}
               className={cn(
-                "size-10 text-muted-foreground hover:text-foreground md:size-8",
+                "size-11 text-muted-foreground hover:text-foreground md:size-8",
                 copied && "text-success hover:text-success"
               )}
             >
@@ -137,7 +161,7 @@ export function PasswordGenerator({ onUse, className }: PasswordGeneratorProps) 
             aria-label="Shorter"
             disabled={options.length <= MIN_LENGTH}
             onClick={() => setLength(options.length - 1)}
-            className="size-10 shrink-0 md:size-8"
+            className="size-11 shrink-0 md:size-8"
           >
             <Minus aria-hidden />
           </Button>
@@ -158,7 +182,7 @@ export function PasswordGenerator({ onUse, className }: PasswordGeneratorProps) 
             aria-label="Longer"
             disabled={options.length >= MAX_LENGTH}
             onClick={() => setLength(options.length + 1)}
-            className="size-10 shrink-0 md:size-8"
+            className="size-11 shrink-0 md:size-8"
           >
             <Plus aria-hidden />
           </Button>
@@ -195,7 +219,7 @@ export function PasswordGenerator({ onUse, className }: PasswordGeneratorProps) 
       {onUse && (
         <Button type="button" className="h-11 w-full md:h-9" onClick={() => onUse(password)}>
           <Check aria-hidden />
-          Use this password
+          {useLabel}
         </Button>
       )}
     </div>

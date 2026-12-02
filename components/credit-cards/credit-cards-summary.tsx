@@ -16,7 +16,7 @@ export function CreditCardsSummary({ cards, showAmounts }: CreditCardsSummaryPro
   return (
     <section aria-label="Summary" className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-card md:p-5">
       <div>
-        <p className="text-xs text-muted-foreground">Total outstanding</p>
+        <p className="text-xs text-muted-foreground">You owe</p>
         <p
           key={String(showAmounts)}
           className="mt-1 font-mono text-metric tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"

@@ -68,6 +68,7 @@ export function getCounts(state: VaultState): Record<string, number> {
     "/vehicle": state.vehicles.length,
     "/shared": state.shares.filter(isShareLive).length,
     "/notes": state.notes.length,
+    "/notes/dates": state.reminders.length,
     "/bank-accounts": state.bankAccounts.length,
     "/debit-cards": state.debitCards.length,
     "/credit-cards": state.creditCards.length,
@@ -79,7 +80,7 @@ export function getCounts(state: VaultState): Record<string, number> {
 export function totalItems(state: VaultState) {
   return Object.entries(getCounts(state))
     .filter(([href]) => href !== "/shared")
-    .reduce((sum, [, count]) => sum + count, state.holdings.length + state.reminders.length);
+    .reduce((sum, [, count]) => sum + count, state.holdings.length);
 }
 
 export type ExpiringItem = {
@@ -104,7 +105,7 @@ export function getExpiringItems(state: VaultState, windowDays = EXPIRY_WINDOW_D
     const status = getExpiryStatus(item.date);
     if (!status || status.days > window) return;
     const due: ExpiryStatus =
-      status.tone === "valid" ? { tone: "soon", days: status.days, label: `Expires in ${plural(status.days, "day")}` } : status;
+      status.tone === "valid" ? { tone: "upcoming", days: status.days, label: `Expires in ${plural(status.days, "day")}` } : status;
     items.push({ ...item, status: due });
   };
 

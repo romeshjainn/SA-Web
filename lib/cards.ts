@@ -1,6 +1,6 @@
 import type { BankAccount, BankId, CardNetwork, CreditCard, CustomField, DebitCard } from "@/lib/types";
 import { banks, bankNameOf } from "@/lib/banks";
-import { lastFour, todayIso } from "@/lib/format";
+import { daysUntil, expiryTone, lastFour, todayIso, type ExpiryTone } from "@/lib/format";
 import {
   cardNetworkLabels,
   detectCardNetwork,
@@ -57,7 +57,7 @@ export function isValidExpiry(expiry: string) {
   return normalizeCardExpiry(expiry) === expiry;
 }
 
-export type CardExpiry = { tone: "expired" | "soon" | "valid"; label: string };
+export type CardExpiry = { tone: ExpiryTone; label: string };
 
 export function getCardExpiry(expiry: string, today = todayIso()): CardExpiry | null {
   if (!isValidExpiry(expiry)) return null;
@@ -65,7 +65,8 @@ export function getCardExpiry(expiry: string, today = todayIso()): CardExpiry | 
   const [ty, tm] = today.split("-").map(Number);
   const monthsLeft = (2000 + year) * 12 + month - (ty * 12 + tm);
   if (monthsLeft < 0) return { tone: "expired", label: "Expired" };
-  if (monthsLeft <= 3) return { tone: "soon", label: monthsLeft === 0 ? "Expires this month" : `Expires in ${monthsLeft} mo` };
+  const tone = expiryTone(daysUntil(cardExpiryIso(expiry)!, today));
+  if (tone !== "valid") return { tone, label: monthsLeft === 0 ? "Expires this month" : monthsLeft === 1 ? "Expires next month" : `Expires in ${monthsLeft} months` };
   return { tone: "valid", label: `Valid till ${expiry}` };
 }
 

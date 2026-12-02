@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Link2, Plus, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { BankAccount, DebitCard } from "@/lib/types";
 import { debitCardFace, getCardExpiry } from "@/lib/cards";
-import { lastFour, plural } from "@/lib/format";
-import { byId } from "@/lib/selectors";
+import { expiryTextClass, lastFour, needsRenewal, plural } from "@/lib/format";
+import { accountLabel, byId } from "@/lib/selectors";
+import { haptic } from "@/lib/haptics";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { SelectableStrip } from "@/components/common/selectable-strip";
+import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { PaymentCard } from "@/components/cards/payment-card";
 import { DebitCardDetails } from "@/components/debit-cards/debit-card-details";
 import { DEBIT_CARD_FORM_ID, DebitCardForm } from "@/components/debit-cards/debit-card-form";
@@ -31,6 +34,7 @@ function nameOf(card: DebitCard, accounts: BankAccount[]) {
 
 export function DebitCardsView({ initialId, startAdding = false, accountId }: DebitCardsViewProps) {
   const { debitCards: cards, bankAccounts: accounts, actions } = useVault();
+  const router = useRouter();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [formOpen, setFormOpen] = useState(startAdding);
   const [formKey, setFormKey] = useState(0);
@@ -53,14 +57,18 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
     }
   }
 
+  useEffect(() => {
+    if (startAdding && !formOpen) router.replace("/debit-cards", { scroll: false });
+  }, [startAdding, formOpen, router]);
+
   const selected = byId(cards, selectedId) ?? cards[0];
   const settledId = useSettled(selected?.id);
   useTrackAccess("debitCards", settledId === selected?.id ? settledId : undefined);
   const expiries = cards.map((card) => getCardExpiry(card.expiry)?.tone);
-  const soon = expiries.filter((tone) => tone === "soon").length;
+  const soon = expiries.filter((tone) => tone !== "expired" && needsRenewal(tone)).length;
   const expired = expiries.filter((tone) => tone === "expired").length;
   const status = [
-    soon > 0 && `${soon} ${soon === 1 ? "needs" : "need"} renewal soon`,
+    soon > 0 && `${soon} ${soon === 1 ? "expires" : "expire"} soon`,
     expired > 0 && `${expired} expired`,
   ].filter(Boolean);
 
@@ -74,6 +82,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
     actions.save("debitCards", card);
     setSelectedId(card.id);
     setFormOpen(false);
+    haptic("success");
     toast.success(editing ? "Card saved" : "Card added");
   }
 
@@ -131,7 +140,8 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
 
   if (!selected) {
     return (
-      <>
+      <div className="space-y-4">
+        <CardKindSwitch />
         <EmptyState
           icon={WalletCards}
           title="No debit cards yet"
@@ -143,7 +153,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
           </Button>
         </EmptyState>
         {overlays}
-      </>
+      </div>
     );
   }
 
@@ -151,14 +161,15 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
 
   return (
     <div className="space-y-4">
+      <CardKindSwitch />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your cards</h2>
+          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your debit cards</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {plural(cards.length, "card")} · {status.length > 0 ? status.join(" · ") : "all valid"}
           </p>
         </div>
-        <Button className="h-11 px-3 md:h-9" onClick={() => openForm()}>
+        <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()}>
           <Plus aria-hidden />
           Add card
         </Button>
@@ -180,12 +191,12 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
             <span className="mt-2.5 flex items-center justify-between gap-2 px-1 text-xs">
               <span className={cn("truncate font-medium", !isSelected && "text-muted-foreground")}>{nameOf(card, accounts)}</span>
               {expiry && expiry.tone !== "valid" ? (
-                <span className={cn("shrink-0", expiry.tone === "soon" ? "text-warning" : "text-destructive")}>{expiry.label}</span>
+                <span className={cn("shrink-0", expiryTextClass[expiry.tone])}>{expiry.label}</span>
               ) : (
                 account && (
                   <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
                     <Link2 className="size-3.5 shrink-0" aria-hidden />
-                    <span className="truncate">{account.nickname}</span>
+                    <span className="truncate">{accountLabel(account)}</span>
                   </span>
                 )
               )}

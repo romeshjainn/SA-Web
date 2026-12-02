@@ -1,6 +1,6 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { Pin } from "lucide-react";
 import type { CredentialHealth } from "@/lib/password-health";
 import { lastUsedLabel, type PlatformGroup } from "@/lib/credentials";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -39,8 +39,8 @@ export function CredentialGroup({ group, health, open, onOpenChange, children }:
                 <span className="shrink-0 rounded-md bg-muted px-1.5 font-mono text-xs leading-5 text-muted-foreground tabular-nums">
                   {count}
                 </span>
-                {pinned && <Star className="size-3.5 shrink-0 fill-warning text-warning" role="img" aria-label="Has pinned account" />}
-                <HealthIndicator health={health} display="dots" group className="md:hidden" />
+                {pinned && <Pin className="size-3.5 shrink-0 text-primary" role="img" aria-label="Has pinned account" />}
+                <HealthIndicator health={health} display="compact" group className="md:hidden" />
               </span>
               <span className="block truncate text-xs font-normal text-muted-foreground">
                 {group.credentials.map((credential) => credential.username || "No username").join(", ")}

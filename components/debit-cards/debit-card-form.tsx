@@ -126,6 +126,13 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     return Object.fromEntries(Object.entries(found).filter(([, message]) => message)) as Errors;
   }
 
+  function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
+    const key = (Object.keys(fieldIds) as ErrorKey[]).find((field) => fieldIds[field] === event.target.id);
+    if (!key || !(event.target instanceof HTMLInputElement) || !event.target.value) return;
+    const message = validate()[key];
+    setErrors((current) => ({ ...current, [key]: message }));
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next = validate();
@@ -161,8 +168,8 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
   }
 
   return (
-    <form id={DEBIT_CARD_FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-5">
-      <PaymentCard card={face} revealed className="mx-auto max-w-sm" role="img" aria-label="Card preview" />
+    <form id={DEBIT_CARD_FORM_ID} onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-5">
+      <PaymentCard card={face} revealed={!card} className="mx-auto max-w-sm" role="img" aria-label="Card preview" />
 
       {!card && <CardScanner onScan={applyScan} />}
 
@@ -222,19 +229,20 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
               idPrefix={id}
               cvv={draft.cvv}
               network={draft.network}
+              detected={Boolean(draft.network) && draft.network === detectNetwork(draft.number)}
               cvvError={errors.cvv}
               networkError={errors.network}
               onChange={update}
             />
 
-            <FormField id={fieldIds.tier} label="Card variant" optional error={errors.tier}>
+            <FormField id={fieldIds.tier} label="Card type" optional error={errors.tier}>
               {(control) => (
                 <>
                   <Input
                     {...control}
                     value={draft.tier}
                     onChange={(event) => update({ tier: event.target.value })}
-                    placeholder="Platinum"
+                    placeholder="e.g. Platinum"
                     list={`${id}-tiers`}
                     maxLength={60}
                     className={inputClass}

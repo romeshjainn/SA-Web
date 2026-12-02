@@ -25,7 +25,7 @@ const PREFIX = "master-next";
 
 const STEPS: { id: ChangePasswordStep; label: string; pending: string }[] = [
   { id: "verifying", label: "Check your current master password", pending: "Checking…" },
-  { id: "encrypting", label: "Protect your vault key with the new password", pending: "Encrypting…" },
+  { id: "encrypting", label: "Secure your vault with the new password", pending: "Encrypting…" },
   { id: "saving", label: "Save the new keys to your account", pending: "Saving…" },
 ];
 

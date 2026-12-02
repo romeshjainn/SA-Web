@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { BankAccount, DebitCard } from "@/lib/types";
 import { bankFace, bankInitials } from "@/lib/banks";
 import { getCardExpiry, networkLabels, type CardFace } from "@/lib/cards";
-import { formatInr } from "@/lib/format";
+import { expiryTextClass, formatInr } from "@/lib/format";
 import { accountLabel } from "@/lib/selectors";
 import { Badge } from "@/components/ui/badge";
 import { BankMark } from "@/components/cards/bank-mark";
@@ -24,8 +24,6 @@ type DebitCardDetailsProps = {
   onEdit: () => void;
   onDelete: () => void;
 };
-
-const toneClass = { expired: "text-destructive", soon: "text-warning", valid: "text-muted-foreground" } as const;
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -65,7 +63,7 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
                 {expiry && expiry.tone !== "valid" && (
                   <Badge
                     variant="outline"
-                    className={cn("shrink-0", expiry.tone === "soon" ? "border-warning/30 text-warning" : "border-destructive/30 text-destructive")}
+                    className={cn("shrink-0", expiryTextClass[expiry.tone])}
                   >
                     {expiry.label}
                   </Badge>
@@ -86,7 +84,6 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
           <div className="grid grid-cols-2 gap-x-4 border-t sm:border-t-0">
             <Row label="Expiry">
               <p className="font-mono text-sm tabular-nums">{card.expiry}</p>
-              {expiry && <p className={cn("text-xs", toneClass[expiry.tone])}>{expiry.label}</p>}
             </Row>
             <Row label="CVV">
               <CvvValue value={card.cvv} />
@@ -124,7 +121,7 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
         <DetailAccordionSection value="card" title="Card details" icon={CreditCard} meta={networkLabels[card.network]}>
           <dl className="grid grid-cols-3 gap-x-4">
             <CopyField label="Network" value={networkLabels[card.network]} copyable={false} />
-            <CopyField label="Variant" value={card.tier} copyable={false} />
+            <CopyField label="Card type" value={card.tier} copyable={false} />
             <CopyField label="Contactless" value={card.contactless ? "On" : "Off"} copyable={false} />
           </dl>
         </DetailAccordionSection>

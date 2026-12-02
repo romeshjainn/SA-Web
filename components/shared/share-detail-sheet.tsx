@@ -104,7 +104,7 @@ export function ShareDetailSheet({ view, documents, now, open, onOpenChange, onR
         active ? (
           <Button variant="destructive" className="h-11 flex-1 md:h-9" onClick={onRevoke}>
             <Ban aria-hidden />
-            {meta.revokePending ? "Retry revoke" : "Revoke access"}
+            {meta.revokePending ? "Try revoking again" : "Revoke access"}
           </Button>
         ) : undefined
       }
@@ -189,11 +189,11 @@ export function ShareDetailSheet({ view, documents, now, open, onOpenChange, onR
         </section>
 
         <DetailAccordion>
-          <DetailAccordionSection value="access" title="Access" icon={ShieldCheck} meta={link.allowDownload ? "Download" : "View only"}>
+          <DetailAccordionSection value="access" title="Access" icon={ShieldCheck} meta={link.allowDownload ? "Download button on" : "Download button off"}>
             <dl className="divide-y">
               {[
                 { label: "View documents", allowed: true },
-                { label: "Download included files", allowed: link.allowDownload },
+                { label: "Download button", allowed: link.allowDownload },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between gap-4 py-2.5">
                   <dt className="text-sm text-muted-foreground">{item.label}</dt>

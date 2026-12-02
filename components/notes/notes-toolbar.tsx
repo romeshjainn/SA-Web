@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownUp, ChevronDown, Hash, Search, X } from "lucide-react";
+import { Archive, ArrowDownUp, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   noteSortIds,
@@ -37,6 +37,7 @@ type NotesToolbarProps = {
   onCategoryChange: (category: string | null) => void;
 };
 
+const QUICK_VIEWS = noteViewIds.filter((id) => id !== "archived");
 const FILTER_PANEL_ID = "notes-filter-panel";
 
 export function NotesToolbar({
@@ -70,7 +71,7 @@ export function NotesToolbar({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const hasOrganisers = tags.length > 0 || categories.length > 0;
+  const activeCount = [type !== "all", sort !== "updated", view === "archived"].filter(Boolean).length;
 
   return (
     <div className="space-y-2">
@@ -81,7 +82,7 @@ export function NotesToolbar({
           ref={searchRef}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Search text, checklists, links and tags"
+          placeholder="Search notes"
           aria-label="Search notes"
           autoComplete="off"
           enterKeyHint="search"
@@ -106,7 +107,7 @@ export function NotesToolbar({
 
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
         <div role="radiogroup" aria-label="Show" className="flex w-max gap-1 rounded-lg bg-muted p-1">
-          {noteViewIds.map((id) => {
+          {QUICK_VIEWS.map((id) => {
             const active = view === id;
             return (
               <button
@@ -116,7 +117,7 @@ export function NotesToolbar({
                 aria-checked={active}
                 onClick={() => onViewChange(id)}
                 className={cn(
-                  "flex h-10 items-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2.5",
+                  "flex h-11 items-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-2.5",
                   active ? "bg-card font-medium text-foreground shadow-card" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -129,47 +130,23 @@ export function NotesToolbar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={type} onValueChange={(value) => onTypeChange(value as NoteTypeFilter)}>
-          <SelectTrigger aria-label="Filter by type" className="h-11! bg-card text-base md:h-9! md:text-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All types</SelectItem>
-            {noteTypeIds.map((id) => (
-              <SelectItem key={id} value={id}>
-                {noteTypes[id].plural}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select value={sort} onValueChange={(value) => onSortChange(value as NoteSort)}>
-          <SelectTrigger aria-label="Sort by" className="h-11! bg-card text-base md:h-9! md:text-sm">
-            <ArrowDownUp className="text-muted-foreground" aria-hidden />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {noteSortIds.map((id) => (
-              <SelectItem key={id} value={id}>
-                {noteSorts[id].label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {hasOrganisers && (
-          <Button
-            variant="outline"
-            aria-expanded={panelOpen}
-            aria-controls={FILTER_PANEL_ID}
-            onClick={() => setPanelOpen((open) => !open)}
-            className="h-11 gap-1.5 bg-card px-3 text-muted-foreground hover:text-foreground md:h-9"
-          >
-            <Hash aria-hidden />
-            {categories.length > 0 ? "Tags & categories" : "Tags"}
-            <ChevronDown className={cn("transition-transform duration-150 motion-reduce:transition-none", panelOpen && "rotate-180")} aria-hidden />
-          </Button>
-        )}
+        <Button
+          variant="outline"
+          aria-expanded={panelOpen}
+          aria-controls={FILTER_PANEL_ID}
+          onClick={() => setPanelOpen((open) => !open)}
+          className="h-11 gap-1.5 bg-card px-3 md:h-9"
+        >
+          <SlidersHorizontal aria-hidden />
+          Filter
+          {activeCount > 0 && (
+            <span className="rounded-full bg-primary/10 px-1.5 font-mono text-xs leading-5 text-primary tabular-nums">
+              {activeCount}
+              <span className="sr-only"> on</span>
+            </span>
+          )}
+          <ChevronDown className={cn("transition-transform duration-150 motion-reduce:transition-none", panelOpen && "rotate-180")} aria-hidden />
+        </Button>
 
         {activeCategory && (
           <Button
@@ -183,6 +160,13 @@ export function NotesToolbar({
           </Button>
         )}
 
+        {view === "archived" && (
+          <Button variant="secondary" onClick={() => onViewChange("all")} aria-label="Stop showing archived notes" className="h-11 gap-1 px-3 md:h-9">
+            Archived
+            <X aria-hidden />
+          </Button>
+        )}
+
         {activeTag && (
           <Button variant="secondary" onClick={() => onTagChange(null)} aria-label={`Remove tag filter ${activeTag}`} className="h-11 gap-1 px-3 md:h-9">
             #{activeTag}
@@ -191,8 +175,48 @@ export function NotesToolbar({
         )}
       </div>
 
-      {panelOpen && hasOrganisers && (
-        <div id={FILTER_PANEL_ID} className="space-y-2 rounded-xl border bg-card p-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">
+      {panelOpen && (
+        <div id={FILTER_PANEL_ID} className="space-y-3 rounded-xl border bg-card p-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">
+          <div className="flex flex-wrap gap-2">
+            <Select value={type} onValueChange={(value) => onTypeChange(value as NoteTypeFilter)}>
+              <SelectTrigger aria-label="Filter by type" className="h-11! bg-card text-base md:h-9! md:text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All types</SelectItem>
+                {noteTypeIds.map((id) => (
+                  <SelectItem key={id} value={id}>
+                    {noteTypes[id].plural}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={sort} onValueChange={(value) => onSortChange(value as NoteSort)}>
+              <SelectTrigger aria-label="Sort by" className="h-11! bg-card text-base md:h-9! md:text-sm">
+                <ArrowDownUp className="text-muted-foreground" aria-hidden />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {noteSortIds.map((id) => (
+                  <SelectItem key={id} value={id}>
+                    {noteSorts[id].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant={view === "archived" ? "secondary" : "outline"}
+              aria-pressed={view === "archived"}
+              onClick={() => onViewChange(view === "archived" ? "all" : "archived")}
+              className="h-11 gap-1.5 px-3 md:h-9"
+            >
+              <Archive aria-hidden />
+              Archived
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">{viewCounts.archived}</span>
+            </Button>
+          </div>
           {categories.length > 0 && (
             <FilterGroup
               label="Categories"

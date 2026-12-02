@@ -6,6 +6,7 @@ import { TopBar } from "@/components/layout/top-bar";
 import { VaultContent } from "@/components/layout/vault-content";
 import { SmsSyncProvider } from "@/components/money/sms-sync-provider";
 import { ShareInboxSync } from "@/components/notes/share-inbox-sync";
+import { OfflineCopySync } from "@/components/offline/offline-copy-sync";
 import { PwaController } from "@/components/offline/pwa-controller";
 import { OtaController } from "@/components/ota/ota-controller";
 import { ImportantDateNotifications } from "@/components/important-dates/important-date-notifications";
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <OtaController />
       <VaultGate>
         <VaultProvider>
+          <OfflineCopySync />
           <ReminderSync />
           <ShareInboxSync />
           <ImportantDateNotifications />

@@ -16,8 +16,8 @@ import { useVaultSession } from "@/lib/vault/session-provider";
 import { PersonalDetailsContext } from "@/lib/personal/context";
 import { buildPersonalDetails } from "@/lib/personal/details";
 import { createShareLink, revokeShareLink, ShareRequestError } from "@/lib/sharing/client";
-import { deleteAttachment } from "@/lib/files/attachments";
-import { attachmentCacheFromSyncEngine } from "@/lib/files/cache";
+import { deleteAttachment, storeEncryptedAttachment } from "@/lib/files/attachments";
+import { attachmentCacheFromSyncEngine, uploadQueueFromSyncEngine } from "@/lib/files/cache";
 import { createShareAttachmentFetcher } from "@/components/shared/share-attachments";
 import {
   createVaultStore,
@@ -138,6 +138,7 @@ function useDefaultDeps(): VaultProviderDeps {
           offlineEnabled: getOfflineEnabled(),
           persistMirror: true,
           recentKeyring: (since) => recentKeyringLoad(userId, since),
+          uploadQueued: (upload) => storeEncryptedAttachment({ ...upload, userId, supabase }),
         }),
       createServices: (engine) => ({
         createShareLink: ({ documents, expiresAt, allowDownload, maxViews, password }) =>
@@ -164,6 +165,7 @@ function useDefaultDeps(): VaultProviderDeps {
             userId,
             attachmentId,
             cache: isSyncEngine(engine) ? attachmentCacheFromSyncEngine(engine) : null,
+            queue: isSyncEngine(engine) ? uploadQueueFromSyncEngine(engine) : null,
           }),
         pendingDeletes: isSyncEngine(engine)
           ? { read: () => engine.pendingAttachmentDeletes(), write: (ids) => engine.setPendingAttachmentDeletes(ids) }

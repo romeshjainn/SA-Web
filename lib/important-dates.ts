@@ -1,6 +1,7 @@
-import type { Reminder } from "@/lib/types";
-import { daysUntil, formatDate, formatTime, localDateIso, plural } from "@/lib/format";
+import type { Reminder, ReminderRepeat } from "@/lib/types";
+import { daysUntil, expiryTextClass, expiryTone, formatDate, formatTime, localDateIso, plural, relativeDay } from "@/lib/format";
 import { isIsoDate, isYearlessDate, validateBirthday, validateDate } from "@/lib/validation/date";
+import { moneyToInput, parseMoney, validateMoney } from "@/lib/validation/money";
 import { validateNotes, validateTitle } from "@/lib/validation/text";
 import { domainOf } from "@/lib/notes";
 import type { ReminderPlan } from "@/lib/reminders/plan";
@@ -10,6 +11,9 @@ export const DEFAULT_REMINDER_TIME = "09:00";
 export const REMINDER_SOURCE = "important-date";
 export const MAX_REMINDER_LINKS = 10;
 export const MAX_SCHEDULED_REMINDERS = 200;
+
+export const BILL_AMOUNT_MAX = 100_000_000;
+export const ALERT_OPTIONS = [7, 3, 1, 0] as const;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -24,14 +28,41 @@ export const reminderStatuses: Record<ReminderStatus, string> = {
 
 export const reminderStatusIds = Object.keys(reminderStatuses) as ReminderStatus[];
 
+export const DUE_SOON_FILTER_DAYS = 14;
+
+export type ReminderFilter = "all" | "soon" | "overdue" | "bills" | "birthdays";
+
+export const reminderFilters: Record<ReminderFilter, string> = {
+  all: "All",
+  soon: "Due soon",
+  overdue: "Overdue",
+  bills: "Bills",
+  birthdays: "Birthdays",
+};
+
+export function inReminderFilter(reminder: Reminder, filter: ReminderFilter, now: Date) {
+  if (filter === "bills") return Boolean(reminder.bill);
+  if (filter === "birthdays") return Boolean(reminder.birthday);
+  if (filter === "all") return true;
+  const status = reminderStatus(reminder, now);
+  if (filter === "overdue") return status === "overdue";
+  if (status !== "today" && status !== "upcoming") return false;
+  return daysUntil(reminderDate(reminder, now), localDateIso(now)) <= DUE_SOON_FILTER_DAYS;
+}
+
+export function upcomingReminders(reminders: Reminder[], now: Date, days: number) {
+  const { overdue, today, upcoming } = groupReminders(reminders, now);
+  return [...overdue, ...today, ...upcoming.filter((reminder) => daysUntil(reminderDate(reminder, now), localDateIso(now)) <= days)];
+}
+
 export const reminderToneClass: Record<ReminderStatus, string> = {
   overdue: "text-destructive",
-  today: "text-warning",
+  today: "text-urgent",
   upcoming: "text-muted-foreground",
   completed: "text-muted-foreground",
 };
 
-export type ReminderGroups =Record<ReminderStatus, Reminder[]>;
+export type ReminderGroups = Record<ReminderStatus, Reminder[]>;
 
 export function reminderHref(id: string) {
   return `${IMPORTANT_DATES_HREF}?id=${encodeURIComponent(id)}`;
@@ -103,15 +134,25 @@ export function reminderWhen({ date, birthday, time }: Pick<Reminder, "date" | "
 }
 
 export function reminderDistance(reminder: Pick<Reminder, "date" | "birthday">, now: Date) {
-  const days = daysUntil(reminderDate(reminder, now), localDateIso(now));
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  if (days === -1) return "Yesterday";
-  return days > 0 ? `In ${plural(days, "day")}` : `${plural(-days, "day")} ago`;
+  return relativeDay(daysUntil(reminderDate(reminder, now), localDateIso(now)));
+}
+
+export function reminderTone(reminder: Reminder, now: Date) {
+  const status = reminderStatus(reminder, now);
+  if (status === "completed") return "text-success";
+  if (status === "overdue") return "text-destructive";
+  return expiryTextClass[expiryTone(daysUntil(reminderDate(reminder, now), localDateIso(now)))];
 }
 
 export function attachmentCount(reminder: Reminder) {
   return reminder.files.length + reminder.urls.length;
+}
+
+export function nextRepeatDate(date: string, { every, day }: NonNullable<Reminder["repeat"]>) {
+  const [year, month] = date.split("-").map(Number);
+  const next = every === "monthly" ? new Date(Date.UTC(year, month, 1)) : new Date(Date.UTC(year + 1, month - 1, 1));
+  const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }
 
 export function withCompleted(reminder: Reminder, completedAt: string | null, updatedAt: string): Reminder {
@@ -120,6 +161,9 @@ export function withCompleted(reminder: Reminder, completedAt: string | null, up
     const today = completedAt && localDateIso(new Date(completedAt));
     if (today && reminderDate(reminder, new Date(completedAt)) === today) next.date = birthdayInYear(reminder.birthday, Number(today.slice(0, 4)) + 1);
     delete next.completedAt;
+  } else if (completedAt && reminder.repeat && !reminder.completedAt) {
+    next.date = nextRepeatDate(reminder.date, reminder.repeat);
+    delete next.completedAt;
   } else if (completedAt) next.completedAt = completedAt;
   else delete next.completedAt;
   return next;
@@ -127,12 +171,27 @@ export function withCompleted(reminder: Reminder, completedAt: string | null, up
 
 function plannedDates(reminder: Reminder, now: Date) {
   const date = reminderDate(reminder, now);
+  if (reminder.repeat) return [date, nextRepeatDate(date, reminder.repeat)];
   if (!reminder.birthday || reminderDueAt({ date, time: reminder.time }).getTime() > now.getTime()) return [date];
   return [date, birthdayInYear(reminder.birthday, Number(date.slice(0, 4)) + 1)];
 }
 
-function notificationBody(reminder: Reminder, date: string) {
-  if (!reminder.birthday) return `Due ${reminderWhen(reminder)}`;
+function alertAt({ date, time }: Pick<Reminder, "date" | "time">, daysBefore: number) {
+  const at = reminderDueAt({ date, time });
+  at.setDate(at.getDate() - daysBefore);
+  return at.getTime();
+}
+
+function alertOffsets(alertDays: number[] | undefined) {
+  return alertDays && alertDays.length > 0 ? [...new Set(alertDays)] : [0];
+}
+
+function notificationBody(reminder: Reminder, date: string, daysBefore: number) {
+  if (!reminder.birthday) {
+    const when = daysBefore === 0 ? "today" : daysBefore === 1 ? "tomorrow" : `in ${plural(daysBefore, "day")}`;
+    return daysBefore === 0 ? `Due ${reminderWhen({ ...reminder, date })}` : `Due ${when}, ${reminderWhen({ ...reminder, date })}`;
+  }
+  if (daysBefore > 0) return daysBefore === 1 ? "Birthday tomorrow" : `Birthday in ${plural(daysBefore, "day")}`;
   const age = birthdayAge(reminder.birthday, date);
   return age ? `Birthday today, turning ${age}` : "Birthday today";
 }
@@ -142,18 +201,20 @@ export function planReminderNotifications(reminders: Reminder[], now: Date): Rem
   for (const reminder of reminders) {
     if (reminder.completedAt || !reminder.notify) continue;
     for (const date of plannedDates(reminder, now)) {
-      const at = reminderDueAt({ date, time: reminder.time }).getTime();
-      const group = `${reminder.id}:${at}`;
-      plan.activeGroups.add(group);
-      if (at <= now.getTime()) continue;
-      plan.planned.push({
-        key: `${REMINDER_SOURCE}:${group}`,
-        group,
-        title: reminder.title,
-        body: notificationBody(reminder, date),
-        at,
-        path: reminderHref(reminder.id),
-      });
+      for (const daysBefore of alertOffsets(reminder.alertDays)) {
+        const at = alertAt({ date, time: reminder.time }, daysBefore);
+        const group = `${reminder.id}:${at}`;
+        plan.activeGroups.add(group);
+        if (at <= now.getTime()) continue;
+        plan.planned.push({
+          key: `${REMINDER_SOURCE}:${group}`,
+          group,
+          title: reminder.title,
+          body: notificationBody(reminder, date, daysBefore),
+          at,
+          path: reminderHref(reminder.id),
+        });
+      }
     }
   }
   plan.planned.sort((a, b) => a.at - b.at);
@@ -161,9 +222,22 @@ export function planReminderNotifications(reminders: Reminder[], now: Date): Rem
   return plan;
 }
 
-export type ReminderDraft = Pick<Reminder, "title" | "date" | "files" | "urls" | "notify"> & { isBirthday?: boolean; time: string; note: string };
+export type ReminderDraft = Pick<Reminder, "title" | "date" | "files" | "urls" | "notify"> & {
+  isBirthday?: boolean;
+  isBill?: boolean;
+  amount?: string;
+  repeat?: ReminderRepeat | "none";
+  alertDays?: number[];
+  time: string;
+  note: string;
+};
 
-export type ReminderErrors = Partial<Record<"title" | "date" | "time" | "note", string | null>>;
+export function missesNotification({ date, time, isBirthday, repeat, alertDays }: Pick<ReminderDraft, "date" | "time" | "isBirthday" | "repeat" | "alertDays">, now: Date) {
+  if (isBirthday || (repeat && repeat !== "none")) return false;
+  return alertAt({ date, time: time || undefined }, Math.min(...alertOffsets(alertDays))) <= now.getTime();
+}
+
+export type ReminderErrors = Partial<Record<"title" | "date" | "time" | "note" | "amount", string | null>>;
 
 export function validateReminder(draft: ReminderDraft): ReminderErrors {
   return {
@@ -175,11 +249,31 @@ export function validateReminder(draft: ReminderDraft): ReminderErrors {
         : validateDate(draft.date, { required: true }),
     time: draft.time && !TIME.test(draft.time) ? "Enter a valid time" : null,
     note: validateNotes(draft.note),
+    amount: draft.isBill ? validateMoney(draft.amount ?? "", { max: BILL_AMOUNT_MAX }) ?? null : null,
+  };
+}
+
+export function reminderDraft(reminder: Reminder | undefined, startAsBill = false): ReminderDraft {
+  return {
+    title: reminder?.title ?? "",
+    isBirthday: Boolean(reminder?.birthday),
+    isBill: reminder ? Boolean(reminder.bill) : startAsBill,
+    amount: reminder?.bill?.amount === undefined ? "" : moneyToInput(reminder.bill.amount),
+    repeat: reminder?.repeat?.every ?? (reminder || !startAsBill ? "none" : "monthly"),
+    alertDays: reminder ? (reminder.alertDays ?? [0]) : startAsBill ? [3, 1, 0] : [0],
+    date: reminder?.birthday ?? reminder?.date ?? "",
+    time: reminder?.time ?? "",
+    note: reminder?.note ?? "",
+    files: reminder?.files ?? [],
+    urls: reminder?.urls ?? [],
+    notify: reminder?.notify ?? true,
   };
 }
 
 export function applyReminderDraft(base: Reminder | undefined, draft: ReminderDraft, { id, now }: { id: string; now: string }): Reminder {
   const date = draft.date.trim();
+  const amount = draft.isBill ? parseMoney(draft.amount ?? "") : undefined;
+  const keepsDay = base?.repeat && base.repeat.every === draft.repeat && base.date === date;
   return {
     id: base?.id ?? id,
     title: draft.title.trim(),
@@ -191,6 +285,11 @@ export function applyReminderDraft(base: Reminder | undefined, draft: ReminderDr
     files: draft.files,
     urls: draft.urls,
     notify: draft.notify,
+    ...(draft.isBill ? { bill: amount === undefined ? {} : { amount } } : {}),
+    ...(draft.repeat && draft.repeat !== "none" && !draft.isBirthday
+      ? { repeat: { every: draft.repeat, day: keepsDay ? base.repeat!.day : Number(date.slice(8, 10)) } }
+      : {}),
+    ...(draft.alertDays && draft.alertDays.length > 0 ? { alertDays: draft.alertDays } : {}),
     ...(base?.completedAt && !draft.isBirthday ? { completedAt: base.completedAt } : {}),
     createdAt: base?.createdAt ?? now,
     updatedAt: now,

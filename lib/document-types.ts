@@ -6,11 +6,13 @@ import {
   FileText,
   Fingerprint,
   Globe,
+  HeartPulse,
+  Umbrella,
   Vote,
   type LucideIcon,
 } from "lucide-react";
 import type { DocumentFieldSpec, DocumentTypeId, VaultDocument } from "@/lib/types";
-import { EXPIRY_WINDOW_DAYS, daysUntil, formatDate, plural, todayIso, type ExpiryStatus } from "@/lib/format";
+import { EXPIRY_WINDOW_DAYS, daysUntil, expiryStatusFor, formatDate, needsRenewal, plural, todayIso, type ExpiryStatus } from "@/lib/format";
 import {
   aadhaarField,
   drivingLicenceField,
@@ -94,7 +96,7 @@ export const documentTypes: DocumentTypeConfig[] = [
     fields: [
       { key: "fatherName", label: "Father's name", placeholder: "As printed on card" },
       { key: "dob", label: "Date of birth", type: "date", half: true },
-      { key: "category", label: "Holder type", type: "select", options: ["Individual", "HUF", "Company", "Firm", "Trust"], half: true },
+      { key: "category", label: "PAN holder type", type: "select", options: ["Individual", "HUF", "Company", "Firm", "Trust"], half: true },
     ],
   },
   {
@@ -145,7 +147,7 @@ export const documentTypes: DocumentTypeConfig[] = [
     icon: Vote,
     accent: "bg-doc-voter/10 text-doc-voter",
     tint: "text-doc-voter",
-    numberLabel: "EPIC number",
+    numberLabel: "Voter ID number (EPIC)",
     numberPlaceholder: "ABC1234567",
     numberFormat: "upper",
     issuerLabel: "Issued by",
@@ -197,8 +199,38 @@ export const documentTypes: DocumentTypeConfig[] = [
     ],
   },
   {
+    id: "medical",
+    label: "Medical record",
+    description: "Prescription, report or health card",
+    icon: HeartPulse,
+    accent: "bg-cat-medical/10 text-cat-medical",
+    tint: "text-cat-medical",
+    numberLabel: "Record number",
+    numberPlaceholder: "e.g. MRN 10293",
+    issuerLabel: "Hospital or doctor",
+    issuerPlaceholder: "City Hospital",
+    expires: true,
+    numberRequired: false,
+    fields: [],
+  },
+  {
+    id: "insurance",
+    label: "Insurance",
+    description: "Health, life, home or travel policy",
+    icon: Umbrella,
+    accent: "bg-cat-insurance/10 text-cat-insurance",
+    tint: "text-cat-insurance",
+    numberLabel: "Policy number",
+    numberPlaceholder: "e.g. 12345678",
+    issuerLabel: "Insurance company",
+    issuerPlaceholder: "e.g. LIC",
+    expires: true,
+    numberRequired: false,
+    fields: [{ key: "cover", label: "Cover amount", placeholder: "e.g. 5,00,000", mono: true }],
+  },
+  {
     id: "custom",
-    label: "Custom",
+    label: "Other",
     description: "Any other document, with your own fields",
     icon: FileText,
     accent: "bg-cat-document/10 text-cat-document",
@@ -278,7 +310,7 @@ export function validateDocumentField(field: DocumentFieldSpec, value: string, t
   if (field.key === "year") {
     if (!/^\d{4}$/.test(text)) return "Enter a 4-digit year, like 2016";
     const year = Number(text);
-    return year < 1900 || year > Number(today.slice(0, 4)) ? "That year doesn't look right" : null;
+    return year < 1900 || year > Number(today.slice(0, 4)) ? `Enter a year between 1900 and ${today.slice(0, 4)}` : null;
   }
   if (field.type === "select") return field.options?.includes(text) ? null : "Choose one of the options";
   if (field.inputMode === "numeric" && !/^\d+$/.test(text)) return "Use digits only";
@@ -294,9 +326,9 @@ export function documentExpiryStatus(doc: Pick<VaultDocument, "expiresOn" | "rem
   if (!doc.expiresOn) return null;
   const days = daysUntil(doc.expiresOn, today);
   if (Number.isNaN(days)) return null;
-  if (days < 0) return { tone: "expired", days, label: days === -1 ? "Expired yesterday" : `Expired ${plural(-days, "day")} ago` };
-  if (days <= reminderWindow(doc)) return { tone: "soon", days, label: days === 0 ? "Expires today" : `Expires in ${plural(days, "day")}` };
-  return { tone: "valid", days, label: `Valid till ${formatDate(doc.expiresOn)}` };
+  const windowDays = reminderWindow(doc);
+  if (days > windowDays) return { tone: "valid", days, label: `Valid till ${formatDate(doc.expiresOn)}` };
+  return expiryStatusFor(days, doc.expiresOn, windowDays);
 }
 
 export function reminderLabel(doc: Pick<VaultDocument, "expiresOn" | "reminderDays">) {
@@ -313,9 +345,21 @@ export function missingParts(doc: Pick<VaultDocument, "type" | "number" | "expir
   const config = getDocumentType(doc.type);
   const missing: MissingPart[] = [];
   if (config.numberRequired && !doc.number?.trim()) missing.push("number");
-  if (config.expires && config.id !== "custom" && !doc.expiresOn) missing.push("expiry");
+  if (config.expires && config.id !== "custom" && config.id !== "medical" && !doc.expiresOn) missing.push("expiry");
   if (!doc.files?.length) missing.push("file");
   return missing;
+}
+
+export function needsDocumentRenewal(doc: Pick<VaultDocument, "expiresOn" | "reminderDays">) {
+  return needsRenewal(documentExpiryStatus(doc)?.tone);
+}
+
+const CAMERA_NAME = /^(img|image|photo|picture|pxl|dsc|dcim|scan|screenshot|whatsapp image|document|file)?[\s_-]*[\d\s_.:-]*(at\b.*)?$/i;
+
+export function titleFromFileName(name: string) {
+  const base = name.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (base.length < 3 || CAMERA_NAME.test(base)) return "";
+  return (base.charAt(0).toUpperCase() + base.slice(1)).slice(0, 80).trim();
 }
 
 export function describeMissing(parts: MissingPart[]) {
@@ -325,14 +369,19 @@ export function describeMissing(parts: MissingPart[]) {
   return `Missing ${list}`;
 }
 
-export type DocumentSort = "recent" | "name" | "expiry";
+export type DocumentSort = "urgency" | "recent" | "name" | "expiry";
 
-export const documentSortLabels: Record<DocumentSort, string> = { recent: "Recently updated", name: "Name", expiry: "Expiry date" };
+export const documentSortLabels: Record<DocumentSort, string> = { urgency: "Most urgent", recent: "Recently updated", name: "Name", expiry: "Expiry date" };
 
-export function sortDocuments<T extends Pick<VaultDocument, "title" | "updatedAt" | "expiresOn">>(docs: T[], sort: DocumentSort): T[] {
+export function sortDocuments<T extends Pick<VaultDocument, "title" | "updatedAt" | "expiresOn" | "reminderDays">>(docs: T[], sort: DocumentSort): T[] {
   const byName = (a: T, b: T) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true });
   const sorted = [...docs];
+  const recent = (a: T, b: T) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || byName(a, b);
   if (sort === "name") return sorted.sort(byName);
+  if (sort === "urgency") {
+    const days = new Map(sorted.map((doc) => [doc, needsDocumentRenewal(doc) ? documentExpiryStatus(doc)!.days : Number.MAX_SAFE_INTEGER]));
+    return sorted.sort((a, b) => days.get(a)! - days.get(b)! || recent(a, b));
+  }
   if (sort === "expiry")
     return sorted.sort((a, b) => {
       if (a.expiresOn && b.expiresOn) return a.expiresOn.localeCompare(b.expiresOn) || byName(a, b);
@@ -340,7 +389,7 @@ export function sortDocuments<T extends Pick<VaultDocument, "title" | "updatedAt
       if (b.expiresOn) return 1;
       return byName(a, b);
     });
-  return sorted.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || byName(a, b));
+  return sorted.sort(recent);
 }
 
 export function documentTags(doc: Pick<VaultDocument, "tags">): string[] {

@@ -15,6 +15,7 @@ import {
   type CardBill,
   type StatementInput,
 } from "@/lib/card-bills";
+import { haptic } from "@/lib/haptics";
 import { byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
 import { BillForm } from "@/components/credit-cards/bill-form";
@@ -29,6 +30,7 @@ export function useBillActions() {
 
   function commit(before: CreditCard, next: CreditCard, message: string) {
     actions.save("creditCards", next);
+    haptic("success");
     toast.success(message, { action: { label: "Undo", onClick: () => actions.save("creditCards", before) } });
   }
 
@@ -43,7 +45,7 @@ export function useBillActions() {
     const next = entry
       ? withOutstanding(markStatementPaid(current, entry.id), outstandingAfterPayment(current, entry.amount))
       : withOutstanding(current, 0);
-    commit(current, next, `${current.nickname} marked as paid`);
+    commit(current, next, entry ? `${current.nickname} marked as paid` : `${current.nickname}: amount owed cleared`);
   }
 
   function handleSave(input: StatementInput) {

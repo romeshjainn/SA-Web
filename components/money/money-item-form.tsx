@@ -60,9 +60,8 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
     setErrors((current) => ({ ...current, [field]: null }));
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const found: Errors = {
+  function check(): Errors {
+    return {
       bank: needsBank && !bank ? "Choose a bank" : null,
       bankName:
         needsBank && bank === "other"
@@ -73,6 +72,16 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
       limit: isCard ? validateMoney(draft.limit, { max: CREDIT_LIMIT_MAX }) : null,
       invested: isInvestment ? validateMoney(draft.invested) : null,
     };
+  }
+
+  function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
+    const field = FIELDS.find((key) => event.target.id === `money-${key}`);
+    if (field && event.target instanceof HTMLInputElement && event.target.value) setErrors((current) => ({ ...current, [field]: check()[field] }));
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const found = check();
     const first = FIELDS.find((field) => found[field]);
     const amount = parseMoney(draft.amount);
     if (first || amount === undefined) {
@@ -143,7 +152,7 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
   }
 
   return (
-    <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form id={FORM_ID} onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-4">
       {!holding && kinds.length > 1 && (
         <div className="space-y-1.5">
           <Label id="money-kind-label" className="text-xs font-medium text-muted-foreground">
@@ -251,7 +260,7 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
       {holding?.balanceHistory && holding.balanceHistory.length > 0 && (
         <section aria-labelledby="money-history" className="border-t pt-4">
           <h3 id="money-history" className="text-xs font-medium text-muted-foreground">
-            Previous updates
+            Balance history
           </h3>
           <BalanceHistory history={holding.balanceHistory} show />
         </section>

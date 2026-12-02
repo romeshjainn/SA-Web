@@ -2,6 +2,8 @@ import type { OwnerShare, OwnerShareActivity } from "@/lib/sharing/client";
 import type { Share, ShareActivity, ShareLink } from "@/lib/types";
 
 export const URGENT_MS = 86_400_000;
+export const CLOSING_MS = 2 * 3_600_000;
+export const URGENT_FRACTION = 0.2;
 export const MISSING_GRACE_MS = 120_000;
 export const SERVER_LIST_LIMIT = 200;
 
@@ -185,7 +187,9 @@ export function pendingRevokes(views: ShareView[]): string[] {
 }
 
 export function isUrgentAt(view: ShareView, now: number) {
-  return view.share.status === "active" && Date.parse(view.share.link.expiresAt) - now < URGENT_MS;
+  if (view.share.status !== "active") return false;
+  const left = Date.parse(view.share.link.expiresAt) - now;
+  return left < CLOSING_MS || (left < URGENT_MS && remainingFractionAt(view.share.link, now) < URGENT_FRACTION);
 }
 
 export function remainingFractionAt(link: ShareLink, now: number) {

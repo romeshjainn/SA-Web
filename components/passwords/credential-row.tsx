@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Star, User } from "lucide-react";
+import { KeyRound, Pin, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Credential } from "@/lib/types";
 import type { CredentialHealth } from "@/lib/password-health";
@@ -26,7 +26,7 @@ export function CredentialRow({ credential, health, onOpen, onPasswordCopied, me
   return (
     <li
       className={cn(
-        "group relative flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-muted/50 md:px-4",
+        "group relative flex items-center gap-3 px-3 py-2.5 press hover:bg-muted/50 md:px-4",
         account ? "min-h-14 pl-16 md:pl-17" : "min-h-16"
       )}
     >
@@ -40,8 +40,8 @@ export function CredentialRow({ credential, health, onOpen, onPasswordCopied, me
           >
             {account ? credential.username || "No username" : credential.name}
           </button>
-          {credential.favorite && <Star className="size-3.5 shrink-0 fill-warning text-warning" role="img" aria-label="Pinned" />}
-          <HealthIndicator health={health} display="dots" className="md:hidden" />
+          {credential.favorite && <Pin className="size-3.5 shrink-0 text-primary" role="img" aria-label="Pinned" />}
+          <HealthIndicator health={health} display="compact" className="md:hidden" />
         </div>
         <p className="truncate text-xs text-muted-foreground">
           {secondary || host || "No username"}

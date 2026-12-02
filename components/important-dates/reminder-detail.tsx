@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { DetailOverlay } from "@/components/common/detail-overlay";
+import { Amount } from "@/components/money/amount";
+import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { LinkPreview } from "@/components/notes/link-preview";
 import { LinkedText } from "@/components/notes/linked-text";
 import { ReminderFile } from "@/components/important-dates/reminder-file";
@@ -27,6 +29,7 @@ type ReminderDetailProps = {
 
 export function ReminderDetail({ reminder: current, now, open, onOpenChange, onToggle, onNotifyChange, onEdit, onDelete }: ReminderDetailProps) {
   const [shown, setShown] = useState(current);
+  const [showAmounts] = useShowAmounts();
   if (current && current !== shown) setShown(current);
 
   const reminder = current ?? shown;
@@ -55,7 +58,7 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
             <>
               <Button variant={done ? "outline" : "default"} className="h-11 flex-1 md:h-9" onClick={() => onToggle(reminder)}>
                 {done ? <RotateCcw aria-hidden /> : <Check aria-hidden />}
-                {done ? "Mark not done" : "Mark done"}
+                {done ? "Mark not done" : reminder.bill ? "Mark paid" : "Mark done"}
               </Button>
               <Button variant="outline" size="icon" className="size-11 md:size-9" aria-label={`Edit ${reminder.title}`} onClick={() => onEdit(reminder)}>
                 <Pencil aria-hidden />
@@ -92,6 +95,25 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
               </time>
             </span>
           </p>
+        )}
+
+        {(reminder.bill?.amount !== undefined || reminder.repeat) && (
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            {reminder.bill?.amount !== undefined && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Amount</dt>
+                <dd className="mt-0.5 font-medium">
+                  <Amount value={reminder.bill.amount} show={showAmounts} />
+                </dd>
+              </div>
+            )}
+            {reminder.repeat && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Repeats</dt>
+                <dd className="mt-0.5 font-medium">{reminder.repeat.every === "monthly" ? "Every month" : "Every year"}</dd>
+              </div>
+            )}
+          </dl>
         )}
 
         {reminder.note && <LinkedText text={reminder.note} className="text-sm" />}

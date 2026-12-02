@@ -55,7 +55,9 @@ export function PasswordsToolbar({ query, onQueryChange, filter, onFilterChange,
             ref={searchRef}
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Search by site, username or email"
+            placeholder="Search logins…"
+            autoComplete="off"
+            enterKeyHint="search"
             aria-label="Search passwords"
             className="h-11 bg-card pr-11 pl-9 md:pr-9 text-base md:h-9 md:text-sm [&::-webkit-search-cancel-button]:hidden"
           />
@@ -106,8 +108,8 @@ export function PasswordsToolbar({ query, onQueryChange, filter, onFilterChange,
               aria-pressed={active}
               onClick={() => onFilterChange(chip.id)}
               className={cn(
-                "flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
-                active ? "border-foreground/15 bg-foreground text-background" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                "flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
+                active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               {Icon && <Icon className="size-3.5" aria-hidden />}

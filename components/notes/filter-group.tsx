@@ -22,8 +22,8 @@ export function FilterGroup({ label, items, active, onChange, render }: FilterGr
               aria-pressed={selected}
               onClick={() => onChange(selected ? null : item)}
               className={cn(
-                "inline-flex h-10 items-center rounded-md px-2.5 text-xs whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2",
-                selected ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                "inline-flex h-11 items-center rounded-md px-2.5 text-xs whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2",
+                selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               {render(item)}

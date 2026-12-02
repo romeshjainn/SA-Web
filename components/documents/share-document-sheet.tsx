@@ -18,6 +18,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
+import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import type { Share, VaultDocument } from "@/lib/types";
 import { getDocumentType } from "@/lib/document-types";
@@ -46,6 +47,7 @@ import {
   HOUR_MS,
   SHARE_RECIPIENT_MAX,
   defaultFileIds,
+  documentCountIssue,
   firstInvalidField,
   isShareableFile,
   parseMaxViews,
@@ -128,7 +130,7 @@ function LinkRow({ view, onRevoke }: { view: ShareView; onRevoke: () => void }) 
             <span className="sr-only">views</span>
           </span>
           {view.meta.hasPassword && <KeyRound className="size-3" aria-label="Password protected" />}
-          {link.allowDownload && <Download className="size-3" aria-label="Download allowed" />}
+          {link.allowDownload && <Download className="size-3" aria-label="Download button on" />}
         </p>
       </div>
       {canCopy && (
@@ -171,7 +173,7 @@ function ShareResult({ generated, onAnother }: { generated: Generated; onAnother
     { label: "Password", value: generated.hasPassword ? "Required" : "Not set" },
     { label: "View limit", value: generated.maxViews === null ? "No limit" : plural(generated.maxViews, "view"), mono: generated.maxViews !== null },
     { label: "Files", value: generated.fileCount === 0 ? "Details only" : plural(generated.fileCount, "file") },
-    { label: "Downloads", value: generated.allowDownload ? "Allowed" : "View only" },
+    { label: "Downloads", value: generated.allowDownload ? "Download button on" : "Download button off" },
   ];
 
   return (
@@ -237,6 +239,8 @@ function ShareResult({ generated, onAnother }: { generated: Generated; onAnother
   );
 }
 
+const FORM_ID = "share-document-form";
+
 export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, onRevoke }: ShareDocumentSheetProps) {
   const { actions } = useVault();
   const session = useVaultSession();
@@ -277,7 +281,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
     recipient: allErrors.recipient,
     password: allErrors.password,
     maxViews: allErrors.maxViews,
-    files: allErrors.files,
+    files: documentCountIssue(documents.length) ?? allErrors.files,
   };
 
   const protection = [password ? "Password" : null, parseMaxViews(maxViews) !== null ? plural(Number(maxViews), "view") : null]
@@ -298,6 +302,10 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
     event.preventDefault();
     if (busy || !session.userId) return;
     setSubmitted(true);
+    if (documentCountIssue(documents.length)) {
+      formRef.current?.querySelector<HTMLElement>(`#${FIELD_IDS.files}`)?.focus();
+      return;
+    }
     const startedAt = currentTime();
     const issues = validateShareForm(values, startedAt);
     const invalid = firstInvalidField(issues);
@@ -369,6 +377,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
       setPassword("");
       setSubmitted(false);
       onCreated?.(share);
+      haptic("success");
       toast.success(multiple ? `Share link created for ${documents.length} documents` : "Share link created");
       void refresh();
     } catch (cause) {
@@ -394,16 +403,34 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
         </span>
       }
       footer={
-        <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy} className="h-11 w-full bg-card md:h-9">
-          Done
-        </Button>
+        <div className="w-full space-y-2">
+          {error && !generated && (
+            <p role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
+          )}
+          <p className="sr-only" aria-live="polite">
+            {busy ? progressLabel(progress) : ""}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy} className="h-11 flex-1 bg-card md:h-9">
+              {generated ? "Done" : "Close"}
+            </Button>
+            {!generated && (
+              <Button type="submit" form={FORM_ID} disabled={busy} className="h-11 flex-1 md:h-9">
+                {busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <Link2 aria-hidden />}
+                {busy ? progressLabel(progress) : "Create link"}
+              </Button>
+            )}
+          </div>
+        </div>
       }
     >
       <div className="space-y-6">
         {generated ? (
           <ShareResult generated={generated} onAnother={resetForAnother} />
         ) : (
-          <form ref={formRef} noValidate onSubmit={create} className="space-y-6" aria-busy={busy || undefined}>
+          <form ref={formRef} id={FORM_ID} noValidate onSubmit={create} className="space-y-6" aria-busy={busy || undefined}>
             <fieldset className="space-y-2.5" disabled={busy}>
               <legend className="text-sm font-semibold">What&apos;s included</legend>
               <ul id={FIELD_IDS.files} tabIndex={-1} className="divide-y rounded-xl border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -460,7 +487,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
                   );
                 })}
               </ul>
-              {errors.files && <p className="text-xs text-destructive">{errors.files}</p>}
+              {errors.files && <p role="alert" className="text-xs text-destructive">{errors.files}</p>}
               {unavailable > 0 && (
                 <p className="text-xs text-warning">
                   {plural(unavailable, "file")} {unavailable === 1 ? "hasn't" : "haven't"} finished uploading to your vault, so{" "}
@@ -490,7 +517,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
                     key={item.value}
                     value={item.value}
                     aria-label={item.label}
-                    className="h-11 w-full font-mono text-xs tabular-nums data-[state=on]:bg-foreground data-[state=on]:text-background md:h-9"
+                    className="h-11 w-full font-mono text-xs tabular-nums data-[state=on]:bg-primary data-[state=on]:text-primary-foreground md:h-9"
                   >
                     {item.short}
                   </ToggleGroupItem>
@@ -525,7 +552,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
             <fieldset className="space-y-5" disabled={busy}>
               <FormField
                 id={FIELD_IDS.recipient}
-                label="Shared with"
+                label="Who is this for?"
                 optional
                 hint="Only for your records. It isn't sent with the link."
                 error={errors.recipient}
@@ -546,9 +573,9 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
 
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <Label htmlFor="allow-download">Allow download</Label>
+                  <Label htmlFor="allow-download">Show download button</Label>
                   <p id="allow-download-hint" className="mt-1 text-xs text-muted-foreground">
-                    {fileCount === 0 ? "No files are included, so there's nothing to download." : "Recipients can save the included files."}
+                    {fileCount === 0 ? "No files are included, so there's nothing to download." : "Turning this off only hides the button. People can still save what they see."}
                   </p>
                 </div>
                 <Switch
@@ -623,21 +650,6 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
                 )}
               </div>
             </fieldset>
-
-            <div className="space-y-2">
-              <Button type="submit" disabled={busy} className="h-11 w-full md:h-9">
-                {busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <Link2 aria-hidden />}
-                {busy ? progressLabel(progress) : "Create link"}
-              </Button>
-              <p className="sr-only" aria-live="polite">
-                {busy ? progressLabel(progress) : ""}
-              </p>
-              {error && (
-                <p role="alert" className="text-xs text-destructive">
-                  {error}
-                </p>
-              )}
-            </div>
           </form>
         )}
 

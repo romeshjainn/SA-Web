@@ -31,22 +31,28 @@ export function QuickCapture({ onCapture }: QuickCaptureProps) {
       <label htmlFor="quick-capture" className="sr-only">
         Jot a note or paste a link
       </label>
-      <input
+      <textarea
         id="quick-capture"
+        rows={1}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.currentTarget.form?.requestSubmit();
+        }}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder="Jot a note or paste a link…"
         maxLength={NOTE_LIMITS.content}
         enterKeyHint="done"
         autoComplete="off"
-        className="h-10 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground md:h-9 md:text-sm"
+        className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base outline-none placeholder:text-muted-foreground md:min-h-9 md:py-2 md:text-sm"
       />
       {trimmed && (
         <span className="hidden text-xs text-muted-foreground sm:inline" aria-live="polite">
           {isUrl ? "Saves as link" : "Saves as note"}
         </span>
       )}
-      <Button type="submit" disabled={!trimmed} className="h-10 shrink-0 px-3 md:h-8">
+      <Button type="submit" disabled={!trimmed} className="h-11 shrink-0 px-3 md:h-8">
         <CornerDownLeft aria-hidden />
         Save
       </Button>

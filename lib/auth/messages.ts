@@ -6,15 +6,15 @@ export const AUTH_MESSAGES = {
   weakPassword: "Choose a stronger password that isn't commonly used.",
   alreadySet: "A password has already been set. Go back and sign in with it.",
   notConfigured: "Sign-in isn't set up on this server yet.",
-  misconfigured: "Vault's server isn't set up correctly. Check the server log for the cause.",
+  misconfigured: "Vault has a setup problem, so you can't sign in right now. Try again later.",
   signInReset:
-    "Sign-in was reset on this server. If you reset it, enter the initial password from your server settings. Don't enter your vault password.",
+    "Sign-in was reset on this server. If you reset it, enter the temporary password from your server settings. Don't enter your vault password.",
   unavailable: "Vault can't reach the server right now. Check your connection and try again.",
 } as const;
 
 export type AuthNoticeCode = "signed-out" | "password-updated" | "session-ended" | "signed-out-everywhere";
 
-export type AuthNotice = { tone: "success" | "error"; message: string };
+export type AuthNotice = { tone: "success" | "error" | "info"; message: string };
 
 const NOTICES: Record<AuthNoticeCode, AuthNotice> = {
   "signed-out": { tone: "success", message: "You've signed out. Your vault is locked on this device." },
@@ -23,7 +23,7 @@ const NOTICES: Record<AuthNoticeCode, AuthNotice> = {
     message: "Password changed — sign in again. Every session, including this one, was signed out.",
   },
   "session-ended": {
-    tone: "error",
+    tone: "info",
     message: "Session ended. You were signed out, possibly from another device, and your vault was locked. Sign in again to continue.",
   },
   "signed-out-everywhere": { tone: "success", message: "You've signed out everywhere. Every device needs to sign in again." },

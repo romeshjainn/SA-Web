@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CreditCard as CardIcon, Eye, EyeOff, Plus } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import { creditCardFace } from "@/lib/cards";
 import { cardEntry } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { getBills, isOpenBill, withBillingDays } from "@/lib/card-bills";
+import { haptic } from "@/lib/haptics";
 import { useToday } from "@/lib/use-today";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
@@ -21,6 +23,7 @@ import { CreditCardCarousel } from "@/components/credit-cards/credit-card-carous
 import { CreditCardDetails } from "@/components/credit-cards/credit-card-details";
 import { CreditCardFormSheet } from "@/components/credit-cards/credit-card-form-sheet";
 import { CreditCardsSummary } from "@/components/credit-cards/credit-cards-summary";
+import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { BillList } from "@/components/credit-cards/bill-list";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { MoneySection } from "@/components/money/money-section";
@@ -30,6 +33,7 @@ type CreditCardsViewProps = { initialId?: string; startAdding?: boolean };
 
 export function CreditCardsView({ initialId, startAdding = false }: CreditCardsViewProps) {
   const { creditCards: cards, bankAccounts, actions } = useVault();
+  const router = useRouter();
   const billing = useBillActions();
   const reduceMotion = useReducedMotion();
   const cardsSection = useRef<HTMLElement>(null);
@@ -58,6 +62,10 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
       setFormOpen(true);
     }
   }
+
+  useEffect(() => {
+    if (startAdding && !formOpen) router.replace("/credit-cards", { scroll: false });
+  }, [startAdding, formOpen, router]);
 
   const selected = byId(cards, selectedId) ?? cards[0];
   const settledId = useSettled(selected?.id);
@@ -95,6 +103,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
     actions.save("creditCards", editing ? withBillingDays(editing, card) : card);
     select(card.id);
     setFormOpen(false);
+    haptic("success");
     toast.success(editing ? `${card.nickname} saved` : `${card.nickname} added`);
   }
 
@@ -130,7 +139,8 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   if (!selected) {
     return (
-      <>
+      <div className="space-y-4">
+        <CardKindSwitch />
         <EmptyState
           icon={CardIcon}
           title="No credit cards yet"
@@ -142,13 +152,14 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           </Button>
         </EmptyState>
         {overlays}
-      </>
+      </div>
     );
   }
 
   return (
     <>
       <div className="space-y-6 md:space-y-8">
+        <CardKindSwitch />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your credit cards</h2>
@@ -165,14 +176,13 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           <div className="flex gap-2">
             <Button
               variant="outline"
-              aria-pressed={showAmounts}
               onClick={toggleAmounts}
               className="h-11 px-3 md:h-9"
             >
               {showAmounts ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
               {showAmounts ? "Hide amounts" : "Show amounts"}
             </Button>
-            <Button className="h-11 px-3 md:h-9" onClick={() => openForm()}>
+            <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()}>
               <Plus aria-hidden />
               <span className="sr-only sm:not-sr-only">Add card</span>
             </Button>
@@ -205,7 +215,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
             <CreditCardsSummary cards={cards} showAmounts={showAmounts} />
             <MoneySection
               id="outstanding-by-card"
-              label="Outstanding by card"
+              label="You owe by card"
               icon={CardIcon}
               tint="text-cat-card"
               entries={cards.map(cardEntry)}

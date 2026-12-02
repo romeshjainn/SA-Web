@@ -89,7 +89,7 @@ export function VehicleDocumentForm({ id, vehicle, document, onSave }: VehicleDo
           error={errors.expiresOn}
           hint={
             kindSyncsRenewal(kind)
-              ? `If this is later than the saved date, it also moves the ${renewalLabels[kind]} reminder for ${vehicle.nickname || vehicle.model || "this vehicle"}.`
+              ? `A later date also updates the ${renewalLabels[kind]} reminder.`
               : "Shown as expiring 60 days before"
           }
         >

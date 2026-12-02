@@ -253,8 +253,9 @@ export function DocumentPreview({ files, tint, empty }: DocumentPreviewProps) {
       <ConfirmDeleteDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={`Delete ${pendingDelete?.name ?? "file"}?`}
-        description={`It will be permanently removed from ${owner?.title ?? "this document"}. This can't be undone.`}
+        title={`Delete ${pendingDelete?.name ?? "file"} for good?`}
+        description={`This file will be removed from ${owner?.title ?? "this document"}. You can't undo this.`}
+        confirmLabel="Delete file"
         onConfirm={() => void confirmDelete()}
       />
     </div>

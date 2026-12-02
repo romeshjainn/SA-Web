@@ -204,6 +204,8 @@ describe("time helpers and stats", () => {
     const [later] = mergeShares([local({ id: OTHER }, { id: OTHER, expiresAt: toLocalIso(NOW + 48 * HOUR) })], null, NOW);
     expect(isUrgentAt(soon, NOW)).toBe(true);
     expect(isUrgentAt(later, NOW)).toBe(false);
+    const [fresh] = mergeShares([local({}, { createdAt: toLocalIso(NOW), expiresAt: toLocalIso(NOW + 23 * HOUR) })], null, NOW);
+    expect(isUrgentAt(fresh, NOW)).toBe(false);
     expect(remainingFractionAt(soon.share.link, NOW)).toBeCloseTo(1 / 3);
     expect(shareStatsOf([soon, later], NOW)).toEqual({ active: 2, urgent: 1, views: 0 });
     expect([later, soon].sort(compareViews)[0]).toBe(soon);

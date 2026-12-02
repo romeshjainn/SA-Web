@@ -14,7 +14,7 @@ import {
 
 export const contactKinds: Record<ContactKind, { label: string; short: string; noun: string; group: string; icon: LucideIcon; field: FieldMeta }> = {
   email: { label: "Email", short: "email", noun: "email address", group: "Emails", icon: Mail, field: emailField },
-  phone: { label: "Phone", short: "number", noun: "mobile number", group: "Mobile numbers", icon: Smartphone, field: phoneField },
+  phone: { label: "Mobile number", short: "mobile number", noun: "mobile number", group: "Mobile numbers", icon: Smartphone, field: phoneField },
 };
 
 export const CONTACT_LABEL_MAX = 40;

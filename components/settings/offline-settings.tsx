@@ -5,12 +5,13 @@ import { CloudOff, HardDrive, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { plural } from "@/lib/format";
-import { allNavItems } from "@/lib/nav";
+import { OTA_SHELL_URLS } from "@/lib/ota/shell-urls";
 import { disableOfflineShell, isServiceWorkerSupported, registerServiceWorker, warmAppShell } from "@/lib/pwa/register";
 import { useInstallState } from "@/lib/pwa/install";
 import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { createClient } from "@/lib/supabase/client";
 import { isSessionEndedCode, syncErrorMessage } from "@/lib/sync/errors";
+import { getOfflineCopy, getServerOfflineCopy, subscribeOfflineCopy } from "@/lib/sync/offline-copy";
 import { getOfflineEnabled, setOfflineEnabled, subscribeOfflineEnabled } from "@/lib/sync/offline-flag";
 import { recordSecurityEvent } from "@/lib/sync/security-events";
 import { estimateStorage, requestPersistentStorage, type StorageEstimateResult } from "@/lib/sync/storage";
@@ -25,12 +26,9 @@ import { InstallAppButton } from "@/components/offline/install-app-button";
 import { OfflineFilesRow } from "@/components/offline/offline-files-row";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
-import { settingsSections } from "@/components/settings/settings-sections";
 import { formatBytes } from "@/components/settings/settings-format";
 import { useSyncEngine, useSyncStatus } from "@/components/settings/use-sync-engine";
 import { OFFLINE_TONES as TONES, offlineReadiness, syncSummary } from "@/components/settings/offline-status";
-
-const SHELL_URLS = [...new Set([...allNavItems.map((item) => item.href), ...settingsSections.map((section) => `/settings/${section.id}`)])];
 
 type Busy = "toggle" | "persist" | "sync" | "clear" | "discard" | null;
 
@@ -41,12 +39,13 @@ export function OfflineSettings() {
   const online = useOnlineStatus();
   const installState = useInstallState();
   const enabled = useSyncExternalStore(subscribeOfflineEnabled, getOfflineEnabled, () => false);
+  const copy = useSyncExternalStore(subscribeOfflineCopy, getOfflineCopy, getServerOfflineCopy);
   const [estimate, setEstimate] = useState<StorageEstimateResult | null | undefined>(undefined);
   const [busy, setBusy] = useState<Busy>(null);
   const [forceClear, setForceClear] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const readiness = offlineReadiness(enabled, status, online);
+  const readiness = offlineReadiness(enabled, status, online, copy);
   const userId = session.userId;
 
   const [estimateVersion, setEstimateVersion] = useState(0);
@@ -75,7 +74,7 @@ export function OfflineSettings() {
         const registration = await registerServiceWorker();
         if (registration) {
           const ready = await navigator.serviceWorker.ready.catch(() => registration);
-          warmAppShell(ready, SHELL_URLS);
+          warmAppShell(ready, OTA_SHELL_URLS);
         }
         toast.success("Offline access on", {
           description: registration ? "Vault is saving an encrypted copy on this device." : "Your data is saved here, but this browser can't open Vault offline.",

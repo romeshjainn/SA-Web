@@ -94,7 +94,7 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
     <FormOverlay
       open={open}
       onOpenChange={onOpenChange}
-      title={contact ? `Edit ${meta.short}` : "Add email or number"}
+      title={contact ? `Edit ${meta.short}` : "Add email or mobile number"}
       description={contact ? contact.label : "Save it once and reuse it across your vault."}
       formId={FORM_ID}
       submitLabel={contact ? "Save changes" : `Add ${meta.short}`}

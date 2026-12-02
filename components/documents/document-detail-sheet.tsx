@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CalendarClock, ChevronRight, CircleDashed, Download, IdCard, Link2, ListPlus, MoreHorizontal, Pencil, Share2, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronRight, CircleCheck, CircleDashed, Clock, Download, IdCard, Link2, ListPlus, MoreHorizontal, Pencil, Share2, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
 import {
@@ -14,7 +14,7 @@ import {
   missingParts,
   reminderLabel,
 } from "@/lib/document-types";
-import { expiryToneClass, formatDate, formatDateTime, plural } from "@/lib/format";
+import { needsRenewal, expiryToneClass, formatDate, formatDateTime, plural } from "@/lib/format";
 import { isShareLive, sharesForDocument } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
 import { Badge } from "@/components/ui/badge";
@@ -87,7 +87,8 @@ export function DocumentDetailSheet({
   const typeLabel = documentTypeLabel(doc);
   const missing = missingParts(doc);
   const tags = documentTags(doc);
-  const needsAttention = status?.tone === "soon" || status?.tone === "expired";
+  const needsAttention = needsRenewal(status?.tone);
+  const StatusIcon = status?.tone === "expired" ? AlertTriangle : Clock;
   const liveShares = sharesForDocument({ shares }, doc.id).filter(isShareLive);
   const latestExpiry = liveShares.reduce<string | undefined>(
     (latest, share) => (!latest || share.link.expiresAt > latest ? share.link.expiresAt : latest),
@@ -124,13 +125,13 @@ export function DocumentDetailSheet({
             <Icon className="size-5" aria-hidden />
           </span>
           <div className="ml-auto flex items-center gap-1">
-            {status && !needsAttention && <Badge className={expiryToneClass[status.tone]}>{status.label}</Badge>}
+            {status && !needsAttention && <Badge className={expiryToneClass[status.tone]}><CircleCheck aria-hidden />{status.label}</Badge>}
             {onToggleFavorite && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className={cn("size-10 shrink-0 md:size-8", doc.favorite ? "text-warning hover:text-warning" : "text-muted-foreground")}
+                className={cn("size-11 shrink-0 md:size-8", doc.favorite ? "text-primary hover:text-primary" : "text-muted-foreground")}
                 aria-label="Favorite"
                 aria-pressed={Boolean(doc.favorite)}
                 onClick={onToggleFavorite}
@@ -187,13 +188,13 @@ export function DocumentDetailSheet({
       <div className="space-y-5">
         {status && needsAttention && (
           <div className={cn("flex items-start gap-3 rounded-lg px-3.5 py-3", expiryToneClass[status.tone])}>
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <StatusIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-medium">{status.tone === "expired" ? "This document has expired" : status.label}</p>
               <p className="mt-0.5 text-xs opacity-90">Renewed it already? Update the new expiry date.</p>
             </div>
             {onEdit && (
-              <Button size="sm" variant="outline" className="h-10 shrink-0 bg-card md:h-8" onClick={onEdit}>
+              <Button size="sm" variant="outline" className="h-11 shrink-0 bg-card md:h-8" onClick={onEdit}>
                 Update
               </Button>
             )}
@@ -205,11 +206,11 @@ export function DocumentDetailSheet({
             <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <p className="min-w-0 flex-1 text-sm">
               <span className="font-medium">{describeMissing(missing)}</span>
-              <span className="block text-xs text-muted-foreground">Complete it so it&apos;s ready when you need it.</span>
+              <span className="block text-xs text-muted-foreground">Add it so it&apos;s ready when you need it.</span>
             </p>
             {onEdit && (
-              <Button size="sm" variant="outline" className="h-10 shrink-0 bg-card md:h-8" onClick={onEdit}>
-                {missing.length === 1 ? `Add ${missingPartLabel[missing[0]]}` : "Complete"}
+              <Button size="sm" variant="outline" className="h-11 shrink-0 bg-card md:h-8" onClick={onEdit}>
+                {missing.length === 1 ? `Add ${missingPartLabel[missing[0]]}` : "Add missing info"}
               </Button>
             )}
           </div>
@@ -246,11 +247,11 @@ export function DocumentDetailSheet({
           }
         />
 
-        <DetailAccordion>
+        <DetailAccordion defaultValue={["details", "validity"]}>
           <DetailAccordionSection value="details" title="Details" icon={IdCard}>
             <DetailList items={details} />
           </DetailAccordionSection>
-          <DetailAccordionSection value="validity" title="Issue and validity" icon={CalendarClock}>
+          <DetailAccordionSection value="validity" title="Dates and issuer" icon={CalendarClock}>
             <DetailList items={validity} />
           </DetailAccordionSection>
           {custom.length > 0 && (

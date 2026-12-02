@@ -267,7 +267,8 @@ describe("NotesView list", () => {
     expect(container.textContent).toContain("Nothing pinned yet");
     await click(buttonByText(container, "Show all notes"));
 
-    const archived = [...container.querySelectorAll('[role="radio"]')].find((el) => el.textContent?.startsWith("Archived"))!;
+    await click(container.querySelector('[aria-controls="notes-filter-panel"]'));
+    const archived = [...container.querySelectorAll("#notes-filter-panel button")].find((el) => el.textContent?.startsWith("Archived"))!;
     await click(archived);
     expect(cardTitles()).toEqual(["Old lease"]);
     await click(container.querySelector('[aria-label="Restore Old lease"]'));

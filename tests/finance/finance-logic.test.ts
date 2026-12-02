@@ -72,7 +72,7 @@ describe("card helpers", () => {
   it("labels expired and expiring cards", () => {
     expect(getCardExpiry("10/26", TODAY)).toEqual({ tone: "expired", label: "Expired" });
     expect(getCardExpiry("11/26", TODAY)?.label).toBe("Expires this month");
-    expect(getCardExpiry("01/27", TODAY)?.tone).toBe("soon");
+    expect(getCardExpiry("12/26", TODAY)?.tone).toBe("upcoming");
     expect(getCardExpiry("12/29", TODAY)?.tone).toBe("valid");
     expect(getCardExpiry("garbage", TODAY)).toBeNull();
   });
@@ -139,8 +139,8 @@ describe("credit card billing warning", () => {
   });
 
   it("warns when minimum due exceeds outstanding", () => {
-    expect(billingWarning({ creditLimit: 1000, outstanding: 100, minimumDue: 200 })).toMatch(/more than the outstanding/);
-    expect(billingWarning({ creditLimit: 1000, minimumDue: 200 })).toMatch(/outstanding is empty/);
+    expect(billingWarning({ creditLimit: 1000, outstanding: 100, minimumDue: 200 })).toMatch(/more than the amount you owe/);
+    expect(billingWarning({ creditLimit: 1000, minimumDue: 200 })).toMatch(/amount you owe is empty/);
   });
 
   it("is quiet for consistent or empty amounts", () => {

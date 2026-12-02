@@ -38,7 +38,7 @@ async function setUpOnePassword(prev: AuthFormState, formData: FormData): Promis
 function setupErrors(initialPassword: string, password: string, confirmPassword: string): Record<string, string> | null {
   const issue = masterPasswordIssue(password);
   if (issue) return { password: issue };
-  if (password === initialPassword) return { password: "Choose a password that's different from the initial one." };
+  if (password === initialPassword) return { password: "Choose a password that's different from the temporary one." };
   if (confirmPassword !== password) return { confirmPassword: "Passwords don't match." };
   return null;
 }
@@ -95,12 +95,12 @@ export function SetupPasswordForm({ initialPassword, next, onBack }: SetupPasswo
   }
 
   return (
-    <AuthCard title="Choose your password" description="Replace the initial password with your own. It signs you in and unlocks your vault, and Vault can't reset it.">
+    <AuthCard title="Choose your password" description="Replace the temporary password with your own. It signs you in and unlocks your vault, and Vault can't reset it.">
       <form ref={formRef} action={formAction} onSubmit={validateBeforeSubmit} className="space-y-4" noValidate>
         {state.status === "error" && state.message && <FormMessage tone="error">{state.message}</FormMessage>}
         <input type="hidden" name="initialPassword" value={initialPassword} />
         <input type="hidden" name="next" value={next} />
-        <FormField id="setup-password" label="New password" hint={`At least ${MASTER_PASSWORD_MIN_LENGTH} characters. A long passphrase is easiest to remember.`} error={errors.password}>
+        <FormField id="setup-password" label="New master password" hint={`At least ${MASTER_PASSWORD_MIN_LENGTH} characters. A long passphrase is easiest to remember.`} error={errors.password}>
           <PasswordInput
             id="setup-password"
             name="password"
@@ -118,7 +118,7 @@ export function SetupPasswordForm({ initialPassword, next, onBack }: SetupPasswo
           />
           <StrengthMeter password={password} className="pt-1" />
         </FormField>
-        <FormField id="setup-confirm" label="Confirm password" error={errors.confirmPassword}>
+        <FormField id="setup-confirm" label="Confirm master password" error={errors.confirmPassword}>
           <PasswordInput
             id="setup-confirm"
             name="confirmPassword"

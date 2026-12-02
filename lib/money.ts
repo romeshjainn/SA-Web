@@ -68,7 +68,7 @@ export const addKinds: Record<AddKind, AddKindMeta> = {
   cash: { label: "Cash", amountLabel: "Current amount", placeholder: "", icon: Banknote, tint: "text-cat-vehicle" },
   "mutual-fund": { label: "Mutual fund", amountLabel: "Current value", placeholder: "Fund name", icon: ChartPie, tint: "text-cat-card" },
   stock: { label: "Stock", amountLabel: "Current value", placeholder: "Company name", icon: TrendingUp, tint: "text-cat-identity" },
-  "credit-card": { label: "Credit card", amountLabel: "Current outstanding", placeholder: "Travel card", icon: CreditCardIcon, tint: "text-cat-card" },
+  "credit-card": { label: "Credit card", amountLabel: "Amount you owe", placeholder: "Travel card", icon: CreditCardIcon, tint: "text-cat-card" },
 };
 
 export function sumMoney(amounts: (number | undefined)[]) {
@@ -135,7 +135,7 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
     category("cash", "Cash", ["cash"], held("cash")),
     category("investments", "Investments", ["mutual-fund", "stock"], held("mutual-fund", "stock")),
   ];
-  const cards = category("cards", "Credit card outstanding", ["credit-card"], state.creditCards.map(cardEntry));
+  const cards = category("cards", "You owe on cards", ["credit-card"], state.creditCards.map(cardEntry));
   const categories = [...assets, cards];
   const entries = categories.flatMap((item) => item.entries);
   const total = sumMoney(assets.map((item) => item.total));

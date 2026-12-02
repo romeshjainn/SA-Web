@@ -20,6 +20,7 @@ type BillRowProps = {
 const toneIcon: Record<BillTone, LucideIcon> = {
   overdue: AlertCircle,
   urgent: Clock,
+  soon: Clock,
   generated: ReceiptText,
   upcoming: Clock,
   autopay: Repeat,
@@ -31,7 +32,8 @@ const tile = cva("flex size-11 shrink-0 flex-col items-center justify-center rou
   variants: {
     tone: {
       overdue: "border-destructive/30 bg-destructive/10 text-destructive",
-      urgent: "border-warning/30 bg-warning/10 text-warning",
+      urgent: "border-urgent/30 bg-urgent/10 text-urgent",
+      soon: "border-warning/30 bg-warning/10 text-warning",
       generated: "",
       upcoming: "",
       autopay: "",

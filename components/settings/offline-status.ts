@@ -1,11 +1,23 @@
 import { formatRelative } from "@/lib/format";
 import { isSessionEndedCode, syncErrorMessage } from "@/lib/sync/errors";
+import type { OfflineCopy } from "@/lib/sync/offline-copy";
 import type { SyncStatus } from "@/lib/sync/types";
 
 export type Readiness = { label: string; tone: "muted" | "progress" | "ready" | "error"; description: string };
 
-export function offlineReadiness(enabled: boolean, status: SyncStatus | null, online: boolean): Readiness {
+export function offlineReadiness(enabled: boolean, status: SyncStatus | null, online: boolean, copy: OfflineCopy): Readiness {
   if (!enabled) return { label: "Off", tone: "muted", description: "Vault needs a connection on this device." };
+  if (status?.offlineReady && !copy.appSaved) {
+    return online
+      ? { label: "Preparing", tone: "progress", description: "Saving the app on this device. Keep Vault open." }
+      : { label: "Not ready", tone: "error", description: "Connect so Vault can finish saving the app on this device." };
+  }
+  if (status?.offlineReady && online && copy.filesFailed) {
+    return { label: "Files missing", tone: "error", description: "Vault opens without a connection, but some files aren't saved. Download them below." };
+  }
+  if (status?.offlineReady && online && !copy.filesSaved) {
+    return { label: "Preparing", tone: "progress", description: "Saving your files on this device. Keep Vault open." };
+  }
   if (status?.offlineReady) {
     return { label: "Ready", tone: "ready", description: "Your encrypted vault is saved on this device and opens without a connection." };
   }

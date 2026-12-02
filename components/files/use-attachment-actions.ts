@@ -18,21 +18,21 @@ export class VaultLockedError extends Error {
 type ReplaceOptions = { itemId?: string | null; signal?: AbortSignal; onProgress?: ProgressHandler };
 
 export function useAttachmentActions() {
-  const { userId, vaultKey, supabase } = useFilesContext();
+  const { userId, vaultKey, supabase, queue } = useFilesContext();
 
   const remove = useCallback(
     async (file: DocumentFile): Promise<void> => {
       if (!storedFileRef(file)) return;
       if (!userId) throw new VaultLockedError();
-      await deleteAttachment({ attachmentId: file.id, userId, supabase });
+      await deleteAttachment({ attachmentId: file.id, userId, supabase, queue });
     },
-    [userId, supabase],
+    [userId, supabase, queue],
   );
 
   const replace = useCallback(
     async (previous: DocumentFile, next: File, options: ReplaceOptions = {}): Promise<DocumentFile> => {
       if (!userId || !vaultKey) throw new VaultLockedError();
-      const params = { file: next, userId, vaultKey, supabase, itemId: options.itemId ?? null, signal: options.signal, onProgress: options.onProgress };
+      const params = { file: next, userId, vaultKey, supabase, queue, itemId: options.itemId ?? null, signal: options.signal, onProgress: options.onProgress };
       try {
         if (!storedFileRef(previous)) return documentFileFromAttachment(await uploadAttachment(params));
         const { attachment } = await replaceAttachment({ ...params, previousId: previous.id });
@@ -42,7 +42,7 @@ export function useAttachmentActions() {
         throw error;
       }
     },
-    [userId, vaultKey, supabase],
+    [userId, vaultKey, supabase, queue],
   );
 
   return { remove, replace };

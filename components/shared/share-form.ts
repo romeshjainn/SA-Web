@@ -1,6 +1,7 @@
 import type { DocumentFile, VaultDocument } from "@/lib/types";
 import { validateLength } from "@/lib/validation";
 import {
+  SHARE_MAX_DOCUMENTS,
   SHARE_MAX_EXPIRY_MS,
   SHARE_MAX_FILES,
   SHARE_MAX_VIEWS,
@@ -21,7 +22,7 @@ export const EXPIRY_PRESETS: { value: ExpiryPresetId; label: string; short: stri
   { value: "24h", label: "24 hours", short: "24h", hours: 24 },
   { value: "7d", label: "7 days", short: "7d", hours: 168 },
   { value: "30d", label: "30 days", short: "30d", hours: 720 },
-  { value: "custom", label: "Custom date", short: "Date", hours: 0 },
+  { value: "custom", label: "Custom date", short: "Pick date", hours: 0 },
 ];
 
 export type ShareFormValues = {
@@ -96,6 +97,10 @@ export function isShareableFile(file: DocumentFile) {
 
 export function defaultFileIds(documents: VaultDocument[]) {
   return documents.flatMap((doc) => doc.files.filter(isShareableFile).map((file) => file.id));
+}
+
+export function documentCountIssue(count: number): string | null {
+  return count > SHARE_MAX_DOCUMENTS ? `Choose up to ${SHARE_MAX_DOCUMENTS} documents for one link. You picked ${count}.` : null;
 }
 
 export function validateShareForm(values: ShareFormValues, now: number): ShareFormErrors {

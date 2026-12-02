@@ -11,7 +11,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { EXPIRY_WINDOW_DAYS, daysUntil, formatDate, formatNumber, plural, todayIso, type ExpiryTone } from "@/lib/format";
+import { daysUntil, expiryTone, formatDate, formatNumber, plural, todayIso, needsRenewal, type ExpiryTone } from "@/lib/format";
 import {
   formatMoneyInput,
   formatRegistration,
@@ -130,34 +130,42 @@ export type Renewal = {
   status: string;
 };
 
-function describe(date: string | undefined, overdue: string): Pick<Renewal, "tone" | "status"> {
+function describe(date: string | undefined, kind: "expiry" | "service"): Pick<Renewal, "tone" | "status"> {
+  const service = kind === "service";
   if (!date) return { tone: "missing", status: "Not added" };
   const days = daysUntil(date);
-  if (days < 0) return { tone: "expired", status: `${overdue} ${plural(Math.abs(days), "day")} ago` };
-  if (days <= EXPIRY_WINDOW_DAYS) return { tone: "soon", status: days === 0 ? "Due today" : `${plural(days, "day")} left` };
-  return { tone: "valid", status: `Valid till ${formatDate(date)}` };
+  if (days < 0) return { tone: "expired", status: service ? `Overdue by ${plural(-days, "day")}` : `Expired ${plural(-days, "day")} ago` };
+  const tone = expiryTone(days);
+  if (tone !== "valid") return { tone, status: days === 0 ? (service ? "Due today" : "Expires today") : `${plural(days, "day")} left` };
+  return { tone: "valid", status: `${service ? "Due" : "Valid till"} ${formatDate(date)}` };
 }
 
 export function getRenewals(vehicle: Vehicle): Renewal[] {
   const { insurance, puc, registration, service } = vehicle;
 
   return [
-    { key: "insurance", label: "Insurance", icon: ShieldCheck, date: insurance.validTill || undefined, detail: insurance.provider || undefined, ...describe(insurance.validTill, "Expired") },
+    { key: "insurance", label: "Insurance", icon: ShieldCheck, date: insurance.validTill || undefined, detail: insurance.provider || undefined, ...describe(insurance.validTill, "expiry") },
     vehicle.fuel === "Electric"
       ? { key: "puc", label: "PUC", icon: Leaf, detail: "Electric vehicles are exempt", tone: "exempt", status: "Not required" }
-      : { key: "puc", label: "PUC", icon: Leaf, date: puc?.validTill || undefined, detail: puc?.centre || undefined, ...describe(puc?.validTill, "Expired") },
-    { key: "registration", label: "Registration", icon: FileBadge, date: registration.validTill || undefined, detail: registration.rto || undefined, ...describe(registration.validTill, "Expired") },
-    { key: "service", label: "Next service", icon: CalendarCheck, date: service.nextServiceOn || undefined, detail: service.workshop || undefined, ...describe(service.nextServiceOn, "Overdue by") },
+      : { key: "puc", label: "PUC", icon: Leaf, date: puc?.validTill || undefined, detail: puc?.centre || undefined, ...describe(puc?.validTill, "expiry") },
+    { key: "registration", label: "Registration", icon: FileBadge, date: registration.validTill || undefined, detail: registration.rto || undefined, ...describe(registration.validTill, "expiry") },
+    { key: "service", label: "Next service", icon: CalendarCheck, date: service.nextServiceOn || undefined, detail: service.workshop || undefined, ...describe(service.nextServiceOn, "service") },
   ];
 }
 
 export function needsAttention(renewal: Renewal) {
-  return renewal.tone === "expired" || renewal.tone === "soon";
+  return renewal.tone !== "exempt" && renewal.tone !== "missing" && needsRenewal(renewal.tone);
+}
+
+export function isMissingPaper(renewal: Renewal) {
+  return renewal.tone === "missing" && renewal.key !== "service";
 }
 
 export const renewalToneStyles: Record<RenewalTone, { dot: string; text: string }> = {
   expired: { dot: "bg-destructive", text: "text-destructive" },
+  urgent: { dot: "bg-urgent", text: "text-urgent" },
   soon: { dot: "bg-warning", text: "text-warning" },
+  upcoming: { dot: "bg-info", text: "text-info" },
   valid: { dot: "bg-success", text: "text-muted-foreground" },
   exempt: { dot: "bg-muted-foreground/40", text: "text-muted-foreground" },
   missing: { dot: "bg-muted-foreground/40", text: "text-muted-foreground" },
@@ -165,6 +173,20 @@ export const renewalToneStyles: Record<RenewalTone, { dot: string; text: string 
 
 export function formatKm(km: number) {
   return `${formatNumber(km)} km`;
+}
+
+export function urgentRenewal(renewals: Renewal[]) {
+  return renewals.filter((renewal) => renewal.date && needsAttention(renewal)).sort((a, b) => a.date!.localeCompare(b.date!))[0];
+}
+
+export type LicenceCover = { tone: "good" | "warning" | "neutral"; text: string };
+
+export function licenceCover(licence: { classes?: string; expired: boolean } | undefined, vehicleClass: string): LicenceCover {
+  if (!licence) return { tone: "neutral", text: "No driving licence saved in Documents" };
+  if (!licence.classes?.trim()) return { tone: "neutral", text: "Vehicle classes not added to your driving licence" };
+  if (!licenceCovers(licence.classes, vehicleClass)) return { tone: "warning", text: `Your driving licence doesn't list ${vehicleClass}` };
+  if (licence.expired) return { tone: "warning", text: `Your driving licence lists ${vehicleClass}, but it has expired` };
+  return { tone: "good", text: `Your driving licence covers ${vehicleClass}` };
 }
 
 export function licenceCovers(classes: string | undefined, vehicleClass: string) {
@@ -416,7 +438,9 @@ export function vehicleDateForKind(vehicle: Vehicle, kind: VehicleDocumentKind) 
 
 export function documentExpiry(vehicle: Vehicle, document: Pick<VehicleDocument, "kind" | "expiresOn">) {
   if (!kindHasExpiry(document.kind)) return undefined;
-  return document.expiresOn || vehicleDateForKind(vehicle, document.kind);
+  const vehicleDate = vehicleDateForKind(vehicle, document.kind);
+  if (!document.expiresOn || !vehicleDate) return document.expiresOn || vehicleDate;
+  return vehicleDate > document.expiresOn ? vehicleDate : document.expiresOn;
 }
 
 export function withKindExpiry(vehicle: Vehicle, kind: VehicleDocumentKind, date: string | undefined): Vehicle {

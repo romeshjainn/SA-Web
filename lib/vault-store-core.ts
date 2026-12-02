@@ -478,6 +478,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
     emit();
 
     const record = records.get(id);
+    const attachmentIds = record ? attachmentsOfRecord(record) : [];
     const payload: Payload | null = record
       ? { v: PAYLOAD_VERSION, data: record.data, createdAt: record.meta.createdAt, ...(record.meta.accessedAt ? { accessedAt: record.meta.accessedAt } : {}) }
       : null;
@@ -492,6 +493,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
           deleted: payload === null,
           clientUpdatedAt,
           ...(options.touch ? { touch: true } : {}),
+          ...(attachmentIds.length ? { attachmentIds } : {}),
         });
         if (localError === WRITE_FAILED) {
           localError = null;

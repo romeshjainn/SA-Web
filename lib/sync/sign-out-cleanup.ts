@@ -7,6 +7,7 @@ import { createLogger } from "@/lib/security/logger";
 import { cancelAllNotifications } from "@/lib/reminders/native";
 import { clearDeviceKey } from "@/lib/vault/device-key-store";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
+import { forgetOfflineUser } from "@/lib/vault/offline-identity";
 
 export const SIGN_OUT_FLUSH_TIMEOUT_MS = 5_000;
 
@@ -77,6 +78,7 @@ export async function clearLocalDataOnSignOut(options: SignOutCleanupOptions): P
   void flusher.stop().catch(() => undefined);
 
   setOfflineEnabled(false);
+  forgetOfflineUser();
   await clearKeyring(userId).catch(() => undefined);
   await disableShell().catch(() => undefined);
   return result;

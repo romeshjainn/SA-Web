@@ -1,43 +1,34 @@
+import { CalendarClock, Copy, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { healthIssues, type CredentialHealth } from "@/lib/password-health";
 
-type HealthIndicatorProps = { health?: Pick<CredentialHealth, "weak" | "reused" | "old">; display: "dots" | "text"; group?: boolean; className?: string };
+type HealthIndicatorProps = { health?: Pick<CredentialHealth, "weak" | "reused" | "old">; display: "compact" | "text"; group?: boolean; className?: string };
 
 const issueMeta = {
-  weak: { label: "Weak password", groupLabel: "Has a weak password", dot: "bg-destructive", text: "text-destructive" },
-  reused: { label: "Reused password", groupLabel: "Has a reused password", dot: "bg-warning", text: "text-warning" },
-  old: { label: "Password over a year old", groupLabel: "Has a password over a year old", dot: "bg-muted-foreground", text: "text-muted-foreground" },
+  weak: { label: "Weak", groupLabel: "Has a weak password", icon: ShieldAlert, text: "text-destructive" },
+  reused: { label: "Reused", groupLabel: "Has a reused password", icon: Copy, text: "text-warning" },
+  old: { label: "Old", groupLabel: "Has a password over a year old", icon: CalendarClock, text: "text-muted-foreground" },
 };
-
-const shortLabel = { weak: "Weak", reused: "Reused", old: "Old" };
 
 export function HealthIndicator({ health, display, group = false, className }: HealthIndicatorProps) {
   const issues = healthIssues(health);
   if (issues.length === 0) return null;
-
-  if (display === "dots") {
-    return (
-      <span className={cn("flex shrink-0 items-center gap-1", className)}>
-        {issues.map((issue) => (
-          <span
-            key={issue}
-            role="img"
-            aria-label={group ? issueMeta[issue].groupLabel : issueMeta[issue].label}
-            className={cn("size-1.5 rounded-full", issueMeta[issue].dot)}
-          />
-        ))}
-      </span>
-    );
-  }
+  const visible = display === "compact" ? issues.slice(0, 1) : issues;
+  const rest = issues.slice(visible.length);
 
   return (
-    <span className={cn("flex flex-wrap items-center gap-x-2 text-xs", className)}>
-      {issues.map((issue) => (
-        <span key={issue} className={cn("flex items-center gap-1", issueMeta[issue].text)}>
-          <span className="size-1.5 rounded-full bg-current" aria-hidden />
-          {shortLabel[issue]}
-        </span>
-      ))}
+    <span className={cn("flex shrink-0 flex-wrap items-center gap-x-2 text-xs font-medium", className)}>
+      {visible.map((issue) => {
+        const { icon: Icon, label, groupLabel, text } = issueMeta[issue];
+        return (
+          <span key={issue} className={cn("flex items-center gap-1", text)}>
+            <Icon className="size-3.5 shrink-0" aria-hidden />
+            <span aria-hidden={group || undefined}>{label}</span>
+            {group && <span className="sr-only">{groupLabel}</span>}
+          </span>
+        );
+      })}
+      {rest.length > 0 && <span className="sr-only">Also {rest.map((issue) => issueMeta[issue].label.toLowerCase()).join(" and ")}</span>}
     </span>
   );
 }

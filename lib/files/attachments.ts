@@ -15,6 +15,7 @@ import {
   UploadError,
 } from "./errors";
 import { withRetry, type RetryOptions } from "./retry";
+import type { QueuedUpload } from "./upload-store";
 import { validateAttachmentFile, validateSize } from "./sniff";
 import { defaultTransport, TransportError, type AttachmentTransport } from "./transport";
 import type { AttachmentBlobCache, AttachmentRef, DecryptedAttachment, ProgressHandler } from "./types";
@@ -35,7 +36,13 @@ type CommonParams = {
   retry?: TransferRetryOptions;
 };
 
+export type UploadQueue = {
+  put(upload: QueuedUpload): Promise<boolean>;
+  remove(attachmentId: string): Promise<boolean>;
+};
+
 export type UploadAttachmentParams = CommonParams & {
+  queue?: UploadQueue | null;
   file: Blob & { name?: string };
   vaultKey: CryptoKey;
   itemId?: string | null;
@@ -65,7 +72,7 @@ export type DownloadAttachmentParams = DownloadCiphertextParams & {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 
-export type DeleteAttachmentParams = CommonParams & { attachmentId: string };
+export type DeleteAttachmentParams = CommonParams & { attachmentId: string; queue?: UploadQueue | null };
 
 export type ReplaceAttachmentParams = UploadAttachmentParams & { previousId: string };
 
@@ -261,14 +268,17 @@ export async function uploadAttachment(params: UploadAttachmentParams): Promise<
   }
   params.onProgress?.({ phase: "encrypting", loaded: validated.size, total: validated.size });
 
-  await storeEncryptedAttachment({
-    ...params,
+  const stored = {
     id,
+    itemId: params.itemId ?? null,
     sizeBytes: validated.size,
     sha256: encrypted.sha256,
     wrappedKey: encrypted.wrappedKey,
     ciphertext: encrypted.ciphertext,
-  });
+  };
+  if (signal?.aborted) throw new UploadError("aborted");
+  const queued = await params.queue?.put({ ...stored, queuedAt: new Date().toISOString() });
+  if (!queued) await storeEncryptedAttachment({ ...params, ...stored });
 
   return {
     id,
@@ -389,6 +399,7 @@ export async function downloadAttachment(params: DownloadAttachmentParams): Prom
 
 export async function deleteAttachment(params: DeleteAttachmentParams): Promise<void> {
   const { attachmentId, userId } = params;
+  if (params.queue && (await params.queue.remove(attachmentId))) return;
   try {
     await withRetry(async () => {
       const { error, status } = await params.supabase

@@ -1,107 +1,60 @@
 "use client";
 
-import { CalendarClock, CreditCard, Layers, Plus, ShieldAlert, Vault } from "lucide-react";
+import { Plus, Vault } from "lucide-react";
 import { useItemMeta, useVault } from "@/lib/vault-store";
-import { getCounts, getExpiringItems, getPasswordStats, getRecentItems, totalItems } from "@/lib/selectors";
-import { EXPIRY_WINDOW_DAYS, plural } from "@/lib/format";
-import { getBills, summarizeBills } from "@/lib/card-bills";
+import { useVaultSession } from "@/lib/vault/session-provider";
+import { getCounts, getExpiringItems, getRecentItems, totalItems } from "@/lib/selectors";
+import { getBills, isOpenBill } from "@/lib/card-bills";
+import { upcomingReminders } from "@/lib/important-dates";
+import { securityScore } from "@/lib/security-score";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
-import { StatTile } from "@/components/dashboard/stat-tile";
 import { AttentionList } from "@/components/dashboard/attention-list";
-import { RecentList } from "@/components/dashboard/recent-list";
+import { CategoryGrid } from "@/components/dashboard/category-grid";
+import { DUE_WINDOW_DAYS, DueRemindersCard } from "@/components/dashboard/due-reminders-card";
+import { HomeHero } from "@/components/dashboard/home-hero";
 import { MoneySummaryCard } from "@/components/dashboard/money-summary-card";
+import { RecentList } from "@/components/dashboard/recent-list";
 import { ReminderPrompt } from "@/components/dashboard/reminder-prompt";
 import { BillList } from "@/components/credit-cards/bill-list";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
+import { useNow } from "@/components/important-dates/use-now";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
-import { DueRemindersCard } from "@/components/dashboard/due-reminders-card";
-import { CategoryGrid } from "@/components/dashboard/category-grid";
-
-function statusLine(attention: number, atRisk: number, bills: number) {
-  const parts = [
-    bills > 0 && `${plural(bills, "card bill")} ${bills === 1 ? "needs" : "need"} attention`,
-    attention > 0 && `${plural(attention, "item")} ${attention === 1 ? "needs" : "need"} attention`,
-    atRisk > 0 && `${plural(atRisk, "password")} at risk`,
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Everything in your vault is in order.";
-}
 
 export function DashboardView() {
   const state = useVault();
+  const session = useVaultSession();
   const meta = useItemMeta();
+  const now = useNow();
   const [show, toggleShow] = useShowAmounts();
   const billing = useBillActions();
-  const bills = summarizeBills(getBills(state.creditCards, useToday()));
-  const counts = getCounts(state);
-  const total = totalItems(state);
+  const cardBills = getBills(state.creditCards, useToday()).filter(
+    (bill) => isOpenBill(bill) && bill.daysLeft !== undefined && bill.daysLeft <= DUE_WINDOW_DAYS
+  );
+  const reminders = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS);
+  const reminderBills = reminders.filter((reminder) => reminder.bill).length;
   const expiring = getExpiringItems(state);
-  const expiredCount = expiring.filter((item) => item.status.tone === "expired").length;
-  const nextDue = expiring.find((item) => item.status.tone === "soon");
-  const passwords = getPasswordStats(state);
+  const expired = expiring.filter((item) => item.status.tone === "expired").length;
+  const empty = totalItems(state) === 0;
   const recent = getRecentItems(state, meta);
-  const sections = Object.entries(counts).filter(([href, count]) => href !== "/shared" && count > 0).length;
-  const firstName = state.profile.name.split(/\s+/)[0];
-
-  const expiringMeta = [
-    expiredCount > 0 && `${expiredCount} expired`,
-    nextDue && `next in ${plural(nextDue.status.days, "day")}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <div className="space-y-6 md:space-y-8">
-      <div>
-        <h2 className="text-lg font-semibold tracking-tight md:text-xl">Welcome back{firstName ? `, ${firstName}` : ""}</h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {total === 0 ? "Your vault is empty." : statusLine(expiring.length, passwords.atRisk, bills.attention)}
-        </p>
-      </div>
+      <HomeHero
+        firstName={state.profile.name.split(/\s+/)[0]}
+        empty={empty}
+        summary={{ bills: cardBills.length + reminderBills, dates: reminders.length - reminderBills, renewals: expiring.length, expired }}
+        security={securityScore({
+          credentials: state.credentials,
+          hasRecoveryKey: session.hasRecoveryKey,
+          autoLockMinutes: session.autoLockMinutes,
+          stayUnlocked: session.stayUnlocked,
+        })}
+      />
 
-      <BillList cards={state.creditCards} show={show} limit={5} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill}>
-        <ReminderPrompt />
-      </BillList>
-
-      <DueRemindersCard />
-
-      <MoneySummaryCard show={show} onToggle={toggleShow} />
-
-      <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Total items" value={total} meta={`Across ${plural(sections, "section")}`} icon={Layers} />
-        <StatTile
-          label="Expiring soon"
-          value={expiring.length}
-          meta={expiringMeta || `Nothing due in ${EXPIRY_WINDOW_DAYS} days`}
-          metaTone={expiredCount > 0 ? "destructive" : expiring.length > 0 ? "warning" : "default"}
-          icon={CalendarClock}
-        />
-        <StatTile
-          label="Payment cards"
-          value={state.debitCards.length + state.creditCards.length}
-          meta={`${state.debitCards.length} debit · ${state.creditCards.length} credit`}
-          icon={CreditCard}
-        />
-        <StatTile
-          label="Passwords at risk"
-          value={passwords.atRisk}
-          meta={
-            passwords.atRisk > 0
-              ? `${passwords.weak} weak · ${passwords.reused} reused${passwords.old > 0 ? ` · ${passwords.old} old` : ""}`
-              : passwords.old > 0
-                ? `${plural(passwords.old, "password")} over a year old`
-                : "All passwords look healthy"
-          }
-          metaTone={passwords.atRisk > 0 ? "warning" : "default"}
-          icon={ShieldAlert}
-        />
-      </section>
-
-      <CategoryGrid counts={counts} />
-
-      {total === 0 ? (
+      {empty ? (
         <EmptyState icon={Vault} title="Nothing stored yet" description="Add your first document, card or password to see it here.">
           <QuickAddMenu align="center">
             <Button className="h-11 gap-1.5 px-4 md:h-9">
@@ -111,25 +64,25 @@ export function DashboardView() {
           </QuickAddMenu>
         </EmptyState>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-5 lg:items-start lg:gap-4">
-          <AttentionList items={expiring} className="lg:col-span-3" />
-          {recent.length > 0 && <RecentList items={recent} className="lg:col-span-2" />}
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-4">
+          <div id="home-bills" className="min-w-0 scroll-mt-20 space-y-4">
+            <DueRemindersCard />
+            <BillList cards={state.creditCards} show={show} limit={3} openOnly onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill}>
+              <ReminderPrompt />
+            </BillList>
+          </div>
+          <div className="min-w-0 space-y-6 lg:space-y-4">
+            <AttentionList id="home-renewals" items={expiring} limit={4} className="scroll-mt-20" />
+            <MoneySummaryCard show={show} onToggle={toggleShow} />
+          </div>
         </div>
       )}
 
-      {billing.overlay}
+      <CategoryGrid counts={getCounts(state)} />
 
-      <div className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden">
-        <QuickAddMenu side="top" align="end">
-          <button
-            type="button"
-            aria-label="Quick add"
-            className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card outline-none transition-colors duration-150 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            <Plus className="size-5" aria-hidden />
-          </button>
-        </QuickAddMenu>
-      </div>
+      {recent.length > 0 && <RecentList items={recent} />}
+
+      {billing.overlay}
     </div>
   );
 }

@@ -87,7 +87,7 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
     return (
       <AuthCard
         title="Confirm you saved it"
-        description={`Enter group ${groupNumber} of ${groups.length} from your recovery key, counting from the left.`}
+        description={`Enter group ${groupNumber} of ${groups.length} from your recovery key.`}
       >
         <form onSubmit={handleConfirm} className="space-y-4" noValidate>
           <FormField id="recovery-confirm" label={`Group ${groupNumber}`} error={error ?? undefined}>
@@ -111,7 +111,7 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
             />
           </FormField>
           <div className="flex flex-col gap-2">
-            <Button type="submit" className="h-11 w-full md:h-9">
+            <Button type="submit" disabled={!answer.trim()} className="h-11 w-full md:h-9">
               Finish
             </Button>
             <Button
@@ -139,7 +139,8 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
           <p className="sr-only">{recoveryKey}</p>
           <ol aria-hidden className="grid grid-cols-4 gap-x-2 gap-y-2.5 font-mono text-sm tracking-wide tabular-nums select-all">
             {groups.map((group, index) => (
-              <li key={index} className="text-center">
+              <li key={index} className="flex flex-col items-center">
+                <span className="text-xs tracking-normal text-muted-foreground select-none">{index + 1}</span>
                 {group}
               </li>
             ))}
@@ -161,7 +162,7 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
           </Button>
         </div>
         <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
-          Print it or store it in a password manager you trust. Anyone with this key and access to your account can reset
+          If you copy it, paste it somewhere safe within 30 seconds. After that it&apos;s cleared from the clipboard. Print it or store it in a password manager you trust. Anyone with this key and access to your account can reset
           your master password.
         </p>
         <Button type="button" className="h-11 w-full md:h-9" onClick={() => setPhase("confirm")}>

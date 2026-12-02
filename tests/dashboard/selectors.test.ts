@@ -27,7 +27,7 @@ describe("getExpiringItems", () => {
     const items = getExpiringItems(state);
     expect(ids(items)).toEqual(["d-expired", "d-later"]);
     expect(items[0].status.tone).toBe("expired");
-    expect(items[1]).toMatchObject({ status: { tone: "soon", days: 42 }, href: "/documents?id=d-later" });
+    expect(items[1]).toMatchObject({ status: { tone: "upcoming", days: 42 }, href: "/documents?id=d-later" });
   });
 
   it("uses a document's own reminder window when set", () => {
@@ -41,7 +41,7 @@ describe("getExpiringItems", () => {
     const items = getExpiringItems(state);
     expect(ids(items)).toEqual(["d-zero", "d-90"]);
     const far = items.find((item) => item.id === "d-90")!;
-    expect(far.status).toEqual({ tone: "soon", days: 75, label: "Expires in 75 days" });
+    expect(far.status).toEqual({ tone: "upcoming", days: 75, label: "Expires in 75 days" });
   });
 
   it("ignores invalid reminder values and falls back to the default window", () => {

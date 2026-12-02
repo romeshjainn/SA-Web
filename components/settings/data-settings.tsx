@@ -55,7 +55,7 @@ function StorageUsage({ items }: { items: number }) {
         <p className="text-sm text-muted-foreground">Storage usage couldn&apos;t be loaded. Check your connection.</p>
         <Button
           variant="outline"
-          className="h-10 gap-1.5 md:h-8"
+          className="h-11 gap-1.5 md:h-8"
           onClick={() => {
             setUsage({ status: "loading" });
             setAttempt((value) => value + 1);
@@ -82,7 +82,7 @@ function StorageUsage({ items }: { items: number }) {
       </div>
       <div className="flex gap-0.5" role="img" aria-label={`${used} of ${total} used`}>
         {Array.from({ length: SEGMENTS }, (_, index) => (
-          <span key={index} className={cn("h-1.5 flex-1 rounded-xs", index < filled ? "bg-cat-contact" : "bg-muted")} />
+          <span key={index} className={cn("h-1.5 flex-1 rounded-xs", index < filled ? "bg-primary" : "bg-muted")} />
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
@@ -112,39 +112,32 @@ export function DataSettings() {
 
       <SettingsGroup title="Backup & restore" description="Backups are encrypted on this device. Vault never sees what's inside.">
         <SettingRow label="Export backup" description="Download an encrypted .vaultbackup file with every item and file.">
-          <Button variant="outline" className="h-10 gap-1.5 md:h-8" disabled={!unlocked} onClick={() => setOverlay("export")}>
+          <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!unlocked} onClick={() => setOverlay("export")}>
             <Download aria-hidden />
             Export
           </Button>
         </SettingRow>
         <SettingRow label="Restore from backup" description="Bring items and files back from a .vaultbackup file.">
-          <Button variant="outline" className="h-10 gap-1.5 md:h-8" disabled={!unlocked} onClick={() => setOverlay("restore")}>
+          <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!unlocked} onClick={() => setOverlay("restore")}>
             <Upload aria-hidden />
             Restore
           </Button>
         </SettingRow>
       </SettingsGroup>
 
-      <SettingsGroup title="Server backups" description="What protects your data beyond the files you export.">
-        <SettingRow
-          label="Your exports"
-          description="Only the .vaultbackup files you download are guaranteed backups. Vault doesn't keep copies of them."
-        />
-        <SettingRow
-          label="Hosting backups"
-          description="Database and file-storage backups depend on how this Vault server is run. Their status can't be checked from the app, so keep your own export too."
-        />
-      </SettingsGroup>
+      <p className="px-1 text-xs/5 text-muted-foreground">
+        Only the backup files you download are guaranteed. Vault doesn&apos;t keep copies of them, so store one somewhere safe.
+      </p>
 
       <SettingsGroup title="Danger zone" tone="destructive">
         <SettingRow
           label="Erase vault data"
-          description="Delete every item from your vault on all devices. Your account, master password and recovery key stay."
+          description="Delete your vault items on all devices. Your profile, emails and numbers, account and master password stay."
         >
           <EraseDataButton items={erasable} files={files} onErase={vault.actions.eraseAll} />
         </SettingRow>
         <SettingRow label="Delete account" description="Delete your account and everything in it. You can't sign in again afterwards.">
-          <Button variant="destructive" className="h-10 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
+          <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
             <Trash2 aria-hidden />
             Delete account
           </Button>

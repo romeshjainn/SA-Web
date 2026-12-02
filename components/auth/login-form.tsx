@@ -85,7 +85,7 @@ export function LoginForm() {
         {notice && <FormMessage tone={notice.tone}>{notice.message}</FormMessage>}
         {state.status === "error" && state.message && <FormMessage tone="error">{state.message}</FormMessage>}
         <input type="hidden" name="next" value={next} />
-        <FormField id="login-password" label="Password" error={errors.password}>
+        <FormField id="login-password" label="Master password" hint="First time? Use your temporary password." error={errors.password}>
           <PasswordInput
             ref={inputRef}
             id="login-password"

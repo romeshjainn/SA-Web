@@ -111,7 +111,7 @@ export function setAutoLockMinutes(minutes: number) {
   if (!AUTO_LOCK_MINUTE_OPTIONS.includes(minutes as (typeof AUTO_LOCK_MINUTE_OPTIONS)[number])) {
     throw new RangeError("Unsupported auto-lock duration");
   }
-  if (minutes === 0 && readLockPreferences().autoLockMinutes !== 0) setStayUnlocked(true);
+  if (minutes === 0 && readLockPreferences().autoLockMinutes !== 0) setStayUnlocked(false);
   write(AUTO_LOCK_MINUTES_KEY, String(minutes));
 }
 

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export type DocumentFilter = DocumentTypeId | "all" | "favorites" | "attention" | "incomplete";
+export type DocumentFilter = DocumentTypeId | "all" | "favorites" | "expired" | "attention" | "incomplete";
 
 export const ALL_TAGS = "__all";
 
@@ -29,12 +29,13 @@ type DocumentToolbarProps = {
 };
 
 const smartFilters: { id: DocumentFilter; label: string }[] = [
+  { id: "attention", label: "Due soon" },
+  { id: "expired", label: "Expired" },
   { id: "favorites", label: "Favorites" },
-  { id: "attention", label: "Expiring" },
-  { id: "incomplete", label: "Incomplete" },
+  { id: "incomplete", label: "Missing info" },
 ];
 
-const controlClass = "h-10! w-auto min-w-0 gap-1.5 bg-card text-sm md:h-8!";
+const controlClass = "h-11! w-auto min-w-0 gap-1.5 bg-card text-sm md:h-8!";
 
 export function DocumentToolbar({
   query,
@@ -66,7 +67,7 @@ export function DocumentToolbar({
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Search name, number, holder or #tag"
+            placeholder="Search documents…"
             aria-label="Search documents"
             autoComplete="off"
             spellCheck={false}
@@ -94,10 +95,10 @@ export function DocumentToolbar({
           className={cn("h-11 bg-card px-3 md:h-9", selecting && "border-primary text-primary hover:text-primary")}
         >
           <ListChecks aria-hidden />
-          <span className="hidden sm:inline">{selecting ? "Done" : "Select"}</span>
+          <span>{selecting ? "Done" : "Select"}</span>
         </Button>
 
-        <Button onClick={onAdd} className="h-11 px-3 md:h-9" aria-label="Add document">
+        <Button onClick={onAdd} className="max-md:hidden h-11 px-3 md:h-9" aria-label="Add document">
           <Plus aria-hidden />
           <span className="hidden sm:inline">Add document</span>
         </Button>
@@ -117,9 +118,9 @@ export function DocumentToolbar({
               aria-pressed={active}
               onClick={() => onFilterChange(chip.id)}
               className={cn(
-                "flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
+                "flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
                 active
-                  ? "border-foreground/15 bg-foreground text-background"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Contact as ContactIcon, Plus, Search, SearchX, X } from "lucide-react";
 import { toast } from "sonner";
+import { haptic } from "@/lib/haptics";
 import type { Contact, ContactKind } from "@/lib/types";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { contactUsage, isProfileContact } from "@/lib/selectors";
@@ -24,6 +25,7 @@ import { contactKinds, digitsOf, sortContacts } from "@/components/contacts/cont
 type Filter = "all" | ContactKind;
 type ContactsViewProps = { initialId?: string; startAdding?: boolean };
 
+const MISSING_LINK_MS = 2_000;
 const kinds: ContactKind[] = ["email", "phone"];
 
 export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
@@ -65,6 +67,15 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
   useEffect(() => {
     if (linkConsumed) router.replace("/emails-mobile", { scroll: false });
   }, [linkConsumed, router]);
+
+  useEffect(() => {
+    if (!pendingId) return;
+    const timer = window.setTimeout(() => {
+      setPendingId(undefined);
+      toast.error("That email or mobile number isn't in your vault anymore", { id: "missing-contact" });
+    }, MISSING_LINK_MS);
+    return () => window.clearTimeout(timer);
+  }, [pendingId]);
 
   const usage = useMemo(() => new Map(contacts.map((c) => [c.id, contactUsage(vault, c)])), [vault, contacts]);
   const relationIndex = useRelationIndex();
@@ -131,6 +142,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
     if (contact.primary && !editing?.primary) applyPrimary(contact);
     actions.save("contacts", contact);
     setFormOpen(false);
+    haptic("success");
     toast.success(`${contactKinds[contact.kind].label} ${isNew ? "added" : "saved"}`);
     if (isNew) setSelectedId(contact.id);
   }
@@ -199,7 +211,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
       <>
         <EmptyState
           icon={ContactIcon}
-          title="No emails or numbers yet"
+          title="No emails or mobile numbers yet"
           description="Save your email addresses and mobile numbers once, then reuse them for logins, bank accounts and your profile."
         >
           <Button className="h-11 md:h-9" onClick={() => openForm(undefined, "email")}>
@@ -208,7 +220,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
           </Button>
           <Button variant="outline" className="h-11 bg-card md:h-9" onClick={() => openForm(undefined, "phone")}>
             <Plus aria-hidden />
-            Add number
+            Add mobile number
           </Button>
         </EmptyState>
         {overlays}
@@ -223,12 +235,12 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight md:text-xl">Emails & mobile numbers</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {plural(counts.email, "email")} · {plural(counts.phone, "number")}
+              {plural(counts.email, "email")} · {plural(counts.phone, "mobile number")}
             </p>
           </div>
-          <Button className="h-10 shrink-0 px-3 md:h-9" onClick={() => openForm()} aria-label="Add email or number">
+          <Button className="max-md:hidden h-11 shrink-0 px-3 md:h-9" onClick={() => openForm()} aria-label="Add email or mobile number">
             <Plus aria-hidden />
-            <span className="hidden sm:inline">Add email or number</span>
+            <span className="hidden sm:inline">Add email or mobile number</span>
             <span className="sm:hidden">Add</span>
           </Button>
         </div>
@@ -241,7 +253,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by address, number or label"
-              aria-label="Search emails and numbers"
+              aria-label="Search emails and mobile numbers"
               className="h-11 bg-card pr-11 pl-9 md:pr-9 text-base md:h-9 md:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
@@ -263,7 +275,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
             options={[
               { value: "all", label: "All", count: counts.all },
               { value: "email", label: "Email", count: counts.email },
-              { value: "phone", label: "Phone", count: counts.phone },
+              { value: "phone", label: "Mobile", count: counts.phone },
             ]}
             className="flex w-full md:w-auto"
           />

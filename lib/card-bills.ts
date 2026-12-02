@@ -1,12 +1,11 @@
 import type { CardStatement, CreditCard } from "@/lib/types";
-import { daysUntil, formatShortDate, localDateIso, newId, nowIso, plural, todayIso } from "@/lib/format";
+import { daysUntil, formatShortDate, localDateIso, newId, nowIso, plural, todayIso, SOON_DAYS, URGENT_DAYS } from "@/lib/format";
 import { dueDateAfter, lastStatementDate, nextStatementDate } from "@/lib/credit-cards";
 
 export const STATEMENT_HISTORY_LIMIT = 24;
-export const DUE_SOON_DAYS = 5;
 const CYCLE_TOLERANCE_DAYS = 10;
 
-export type BillTone = "overdue" | "urgent" | "generated" | "upcoming" | "autopay" | "paid" | "idle";
+export type BillTone = "overdue" | "urgent" | "soon" | "generated" | "upcoming" | "autopay" | "paid" | "idle";
 
 export type CardBill = {
   key: string;
@@ -22,14 +21,15 @@ export type CardBill = {
   carried?: CardStatement;
 };
 
-const TONE_RANK: Record<BillTone, number> = { overdue: 0, urgent: 1, generated: 2, upcoming: 3, autopay: 4, paid: 5, idle: 6 };
+const TONE_RANK: Record<BillTone, number> = { overdue: 0, urgent: 1, soon: 2, generated: 3, upcoming: 4, autopay: 5, paid: 6, idle: 7 };
 
 export const billToneClass: Record<BillTone, string> = {
   overdue: "text-destructive",
-  urgent: "text-warning",
-  generated: "text-primary",
-  upcoming: "text-foreground",
-  autopay: "text-success",
+  urgent: "text-urgent",
+  soon: "text-warning",
+  generated: "text-info",
+  upcoming: "text-info",
+  autopay: "text-info",
   paid: "text-success",
   idle: "text-muted-foreground",
 };
@@ -82,6 +82,11 @@ export function expectedCycle(card: CreditCard, today = todayIso()) {
   return { statementDate, dueDate };
 }
 
+function dueTone(days: number, later: "upcoming" | "generated"): BillTone {
+  if (days <= URGENT_DAYS) return "urgent";
+  return days <= SOON_DAYS ? "soon" : later;
+}
+
 function generatedOn(statementDate: string) {
   return `Bill generated ${formatShortDate(statementDate)}`;
 }
@@ -103,7 +108,7 @@ function recordedBill(card: CreditCard, statement: CardStatement, carried: CardS
   if (daysLeft < 0 && card.autopay) return { ...base, tone: "urgent", label: `Autopay was due ${when}` };
   if (daysLeft < 0) return { ...base, tone: "overdue", label: `Overdue by ${plural(-daysLeft, "day")}` };
   if (card.autopay) return { ...base, tone: "autopay", label: `Autopay ${when}` };
-  return { ...base, tone: daysLeft <= DUE_SOON_DAYS ? "urgent" : "upcoming", label: `Due ${when}` };
+  return { ...base, tone: dueTone(daysLeft, "upcoming"), label: `Due ${when}` };
 }
 
 function expectedBill(card: CreditCard, cycle: { statementDate: string; dueDate?: string }, today: string): CardBill {
@@ -112,13 +117,14 @@ function expectedBill(card: CreditCard, cycle: { statementDate: string; dueDate?
     card,
     statementDate: cycle.statementDate,
     dueDate: cycle.dueDate,
-    detail: generatedOn(cycle.statementDate),
+    detail: `Bill expected ${formatShortDate(cycle.statementDate)}`,
   };
   if (!cycle.dueDate) return { ...base, tone: "generated", label: "Due date not added" };
   const daysLeft = daysUntil(cycle.dueDate, today);
   const when = relativeDays(daysLeft);
-  if (daysLeft < 0) return { ...base, daysLeft, tone: "urgent", label: `Was due ${when}` };
-  return { ...base, daysLeft, tone: daysLeft <= DUE_SOON_DAYS ? "urgent" : "generated", label: `Due ${when}` };
+  if (daysLeft < 0 && card.autopay) return { ...base, daysLeft, tone: "urgent", label: `Autopay was due ${when}` };
+  if (daysLeft < 0) return { ...base, daysLeft, tone: "overdue", label: `Overdue by ${plural(-daysLeft, "day")}` };
+  return { ...base, daysLeft, tone: dueTone(daysLeft, "generated"), label: `Due ${when}` };
 }
 
 function settledBill(card: CreditCard, latest: CardStatement | undefined, today: string): CardBill {
@@ -162,7 +168,7 @@ export function isOpenBill(bill: CardBill) {
 }
 
 export function needsAttention(bill: CardBill) {
-  return bill.tone === "overdue" || bill.tone === "urgent" || bill.tone === "generated";
+  return bill.tone === "overdue" || bill.tone === "urgent" || bill.tone === "soon";
 }
 
 export type BillsSummary = { due: number; overdue: number; dueSoon: number; missingAmount: number; attention: number };
@@ -172,7 +178,7 @@ export function summarizeBills(bills: CardBill[]): BillsSummary {
   return {
     due: open.reduce((sum, bill) => sum + Math.round((bill.amount ?? 0) * 100), 0) / 100,
     overdue: open.filter((bill) => bill.tone === "overdue").length,
-    dueSoon: open.filter((bill) => bill.tone === "urgent").length,
+    dueSoon: open.filter((bill) => bill.tone === "urgent" || bill.tone === "soon").length,
     missingAmount: open.filter((bill) => bill.amount === undefined).length,
     attention: open.filter(needsAttention).length,
   };

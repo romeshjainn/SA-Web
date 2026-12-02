@@ -24,7 +24,7 @@ describe("authNoticeFor", () => {
 describe("session end notices", () => {
   it("tells the user why they were signed out", () => {
     expect(authNoticeFor({ reset: "1" })?.message).toMatch(/^Password changed — sign in again/);
-    expect(authNoticeFor({ session: "ended" })).toMatchObject({ tone: "error", message: expect.stringMatching(/^Session ended/) });
+    expect(authNoticeFor({ session: "ended" })).toMatchObject({ tone: "info", message: expect.stringMatching(/^Session ended/) });
     expect(authNoticeFor({ signedOut: "all" })?.message).toMatch(/signed out everywhere/);
     expect(authNoticeFor({ session: "other" })).toBeNull();
   });

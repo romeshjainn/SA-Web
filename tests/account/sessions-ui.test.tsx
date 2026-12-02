@@ -150,7 +150,7 @@ describe("Sessions & devices", () => {
     expect(list.textContent).toContain("IP 198.51.100.x");
     expect(list.textContent).not.toContain("198.51.100.7");
     expect(list.textContent).toContain("Pune, MH, IN (approximate)");
-    expect(list.textContent).toContain("Location unavailable");
+    expect(list.textContent).not.toContain("Location unavailable");
     expect(byText("Master password")).toBeTruthy();
   });
 
@@ -158,7 +158,7 @@ describe("Sessions & devices", () => {
     await act(async () => root.render(<QueryCacheProvider cache={createQueryCache()}><SecuritySettings /></QueryCacheProvider>));
     await flush();
     const activity = document.querySelector('[aria-label="Recent security activity"]')!;
-    expect(activity.textContent).toContain("Account password changed");
+    expect(activity.textContent).toContain("Sign-in with master password updated");
     expect(activity.textContent).toContain("Safari on iOS · Pune, MH, IN");
   });
 

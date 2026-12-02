@@ -30,13 +30,13 @@ export function CreditUtilization({ cards, show }: CreditUtilizationProps) {
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id="credit-utilization" className="text-sm font-semibold tracking-tight">
-            Credit utilization
+            Credit used
           </h2>
           <p className={cn("mt-0.5 text-xs", utilizationToneClass[tone] ?? "text-muted-foreground")}>{utilizationHint[tone]}</p>
         </div>
         <p className={cn("shrink-0 font-mono text-2xl font-semibold tracking-tight tabular-nums", utilizationToneClass[tone])}>{Math.round(percent)}%</p>
       </div>
-      <UtilizationMeter value={percent} label="Credit utilization" />
+      <UtilizationMeter value={percent} label="Credit used" />
       <dl className="grid gap-1.5 sm:grid-cols-3 sm:gap-3">
         {[
           { label: "Used", value: used },

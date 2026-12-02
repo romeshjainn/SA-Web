@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Landmark, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { BankAccount } from "@/lib/types";
 import { bankNameOf } from "@/lib/banks";
 import { endingOf, lastFour, plural } from "@/lib/format";
+import { haptic } from "@/lib/haptics";
 import { sumMoney } from "@/lib/money";
 import { byId, cardsForAccount } from "@/lib/selectors";
 import { copyText } from "@/lib/use-copy";
@@ -37,6 +39,7 @@ function detailsText(account: BankAccount) {
 
 export function BankAccountsView({ initialId, startAdding = false }: BankAccountsViewProps) {
   const { bankAccounts, debitCards, creditCards, contacts, actions } = useVault();
+  const router = useRouter();
   const [showBalances, toggleBalances] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
@@ -59,6 +62,10 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
       setFormOpen(true);
     }
   }
+
+  useEffect(() => {
+    if (startAdding && !formOpen) router.replace("/bank-accounts", { scroll: false });
+  }, [startAdding, formOpen, router]);
 
   const primary = bankAccounts.find((account) => account.primary) ?? bankAccounts[0];
   const selected = byId(bankAccounts, selectedId) ?? primary;
@@ -97,6 +104,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     actions.save("bankAccounts", isNew ? { ...account, primary: bankAccounts.length === 0 } : account);
     setSelectedId(account.id);
     setFormOpen(false);
+    haptic("success");
     toast.success(isNew ? "Bank account added" : "Bank account saved");
   }
 
@@ -184,14 +192,13 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
         <div className="flex gap-2">
           <Button
             variant="outline"
-            aria-pressed={showBalances}
             onClick={toggleBalances}
             className="h-11 px-3 md:h-9"
           >
             {showBalances ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
             {showBalances ? "Hide balances" : "Show balances"}
           </Button>
-          <Button className="h-11 px-3 md:h-9" onClick={() => openForm()}>
+          <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()}>
             <Plus aria-hidden />
             <span className="sr-only sm:not-sr-only">Add account</span>
           </Button>

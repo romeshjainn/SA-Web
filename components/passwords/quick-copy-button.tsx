@@ -2,6 +2,7 @@
 
 import { Check, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptics";
 import { useCopy } from "@/lib/use-copy";
 import { Button } from "@/components/ui/button";
 
@@ -25,10 +26,12 @@ export function QuickCopyButton({ label, itemName, value, icon: Icon, onCopied, 
       aria-label={name}
       title={name}
       onClick={async () => {
-        if (await copy(value, label)) onCopied?.();
+        if (!(await copy(value, label))) return;
+        haptic("success");
+        onCopied?.();
       }}
       className={cn(
-        "size-10 text-muted-foreground hover:text-foreground md:size-8",
+        "size-11 text-muted-foreground hover:text-foreground md:size-8",
         copied && "text-success hover:text-success",
         className
       )}

@@ -39,8 +39,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
             variant="ghost"
             size="icon"
             className="-my-2 -mr-2 size-11 text-muted-foreground md:size-9"
-            aria-label="Show amounts"
-            aria-pressed={show}
+            aria-label={show ? "Hide amounts" : "Show amounts"}
             onClick={toggleShow}
           >
             {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
@@ -88,12 +87,12 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
 
       <CreditUtilization cards={state.creditCards} show={show} />
 
-      <ul aria-label="Categories" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <ul aria-label="Categories" className="list-in hidden gap-3 lg:grid lg:grid-cols-5">
         {categories.map(({ id, label, icon: Icon, tint, total: amount }) => (
-          <li key={id} className="min-w-0 last:col-span-2 lg:last:col-span-1">
+          <li key={id} className="min-w-0 ">
             <a
               href={`#${id}`}
-              className="block h-full rounded-xl border bg-card p-3 shadow-card outline-none transition-colors duration-150 hover:border-foreground/15 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring md:p-4"
+              className="press block h-full rounded-xl border bg-card p-3 shadow-card outline-none hover:border-foreground/15 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring md:p-4"
             >
               <span className="flex items-center gap-2">
                 <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-md bg-current/10", tint)}>

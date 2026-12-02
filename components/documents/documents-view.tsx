@@ -13,14 +13,15 @@ import {
   documentTypes,
   matchesDocumentQuery,
   missingParts,
+  needsDocumentRenewal,
   sortDocuments,
   type DocumentSort,
 } from "@/lib/document-types";
 import { formatDateTime, plural } from "@/lib/format";
+import { haptic } from "@/lib/haptics";
 import { useBackHandler } from "@/lib/native/back-navigation";
 import { byId, isShareLive } from "@/lib/selectors";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
-import { Accordion } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { EmptyState } from "@/components/common/empty-state";
@@ -39,7 +40,7 @@ type DocumentsViewProps = {
   startAdding?: boolean;
 };
 
-type Panel = "detail" | "edit" | "add" | "delete" | "share" | "revoke" | null;
+type Panel = "detail" | "edit" | "add" | "delete" | "share" | "revoke" | "bulk-delete" | null;
 
 type ShareTarget = { ids: string[]; fromDetail: boolean; key: number; revoke?: Share };
 
@@ -49,10 +50,8 @@ const OVERLAY_EXIT_MS = 200;
 function matchesFilter(doc: VaultDocument, filter: DocumentFilter) {
   if (filter === "all") return true;
   if (filter === "favorites") return Boolean(doc.favorite);
-  if (filter === "attention") {
-    const tone = documentExpiryStatus(doc)?.tone;
-    return tone === "soon" || tone === "expired";
-  }
+  if (filter === "expired") return documentExpiryStatus(doc)?.tone === "expired";
+  if (filter === "attention") return needsDocumentRenewal(doc) && documentExpiryStatus(doc)?.tone !== "expired";
   if (filter === "incomplete") return missingParts(doc).length > 0;
   return doc.type === filter;
 }
@@ -68,14 +67,13 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const downloadFiles = useDownloadFiles();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DocumentFilter>("all");
-  const [sort, setSort] = useState<DocumentSort>("recent");
+  const [sort, setSort] = useState<DocumentSort>("urgency");
   const [tagFilter, setTagFilter] = useState(ALL_TAGS);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel>(panelFor(initialId, startAdding));
   const [subjectId, setSubjectId] = useState<string | null>(initialId ?? null);
-  const [form, setForm] = useState<{ mode: "add" | "edit"; key: number; fromList?: boolean }>({ mode: "add", key: 0 });
-  const [expanded, setExpanded] = useState("");
+  const [form, setForm] = useState<{ mode: "add" | "edit"; key: number }>({ mode: "add", key: 0 });
   const deleted = useRef(false);
   const [share, setShare] = useState<ShareTarget>({ ids: [], fromDetail: false, key: 0 });
   const [link, setLink] = useState({ initialId, startAdding });
@@ -110,7 +108,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
 
   const counts = useMemo(() => {
     const result = { all: documents.length } as Record<DocumentFilter, number>;
-    for (const key of ["favorites", "attention", "incomplete"] as const) result[key] = documents.filter((doc) => matchesFilter(doc, key)).length;
+    for (const key of ["favorites", "expired", "attention", "incomplete"] as const) result[key] = documents.filter((doc) => matchesFilter(doc, key)).length;
     for (const type of documentTypes) result[type.id] = documents.filter((doc) => doc.type === type.id).length;
     return result;
   }, [documents]);
@@ -123,8 +121,16 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
       (doc) =>
         matchesFilter(doc, filter) && (activeTag === ALL_TAGS || documentTags(doc).includes(activeTag)) && matchesDocumentQuery(doc, query)
     );
-    return sortDocuments(matched, filter === "attention" && sort === "recent" ? "expiry" : sort);
+    return sortDocuments(matched, sort);
   }, [documents, query, filter, activeTag, sort]);
+  const urgent = sort === "urgency" ? visible.filter(needsDocumentRenewal) : [];
+  const groups =
+    urgent.length > 0 && urgent.length < visible.length
+      ? [
+          { title: "Needs attention", docs: urgent },
+          { title: "Other documents", docs: visible.filter((doc) => !needsDocumentRenewal(doc)) },
+        ]
+      : [{ title: undefined, docs: visible }];
   const filtered = Boolean(query.trim()) || filter !== "all" || activeTag !== ALL_TAGS;
 
   const visiblePicked = picked.filter((id) => visible.some((doc) => doc.id === id));
@@ -193,12 +199,6 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     switchTo("edit");
   }
 
-  function editFromList(id: string) {
-    setSubjectId(id);
-    setForm((current) => ({ mode: "edit", key: current.key + 1, fromList: true }));
-    setPanel("edit");
-  }
-
   function download(doc: VaultDocument) {
     return downloadFiles(doc.files);
   }
@@ -231,12 +231,12 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     const current = byId(documents, doc.id);
     const next: VaultDocument = current ? { ...doc, links: current.links, favorite: current.favorite } : doc;
     actions.save("documents", next);
+    haptic("success");
     setSubjectId(doc.id);
     if (current) discardFiles(current.files.filter((file) => !next.files.some((kept) => kept.id === file.id)));
     if (editing) {
       toast.success(`${doc.title} saved`);
-      if (form.fromList) closePanel();
-      else switchTo("detail");
+      switchTo("detail");
     } else {
       toast.success(`${doc.title} added`, { description: plural(doc.files.length, "file") + " attached" });
       closePanel();
@@ -257,6 +257,15 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     setPicked((ids) => ids.filter((id) => id !== subject.id));
     deleted.current = true;
     toast.success(`${subject.title} deleted`, { action: { label: "Undo", onClick: undo } });
+  }
+
+  function confirmBulkDelete() {
+    const undo = visiblePicked.map((id) => actions.remove("documents", id));
+    setSelectMode(false);
+    setPanel(null);
+    toast.success(`${plural(undo.length, "document")} deleted`, {
+      action: { label: "Undo", onClick: () => undo.forEach((restore) => restore()) },
+    });
   }
 
   function confirmRevoke() {
@@ -299,7 +308,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
           <button
             type="button"
             onClick={resetFilters}
-            className="ml-2 rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            className="ml-1 min-h-11 rounded-sm px-2 font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             Clear
           </button>
@@ -324,27 +333,28 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
           </Button>
         </EmptyState>
       ) : (
-        <Accordion
-          type="single"
-          collapsible
-          value={selecting ? "" : expanded}
-          onValueChange={setExpanded}
-          className="overflow-hidden rounded-xl border bg-card shadow-card motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
-        >
-          {visible.map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              document={doc}
-              liveShares={liveCount(doc.id)}
-              selection={selecting ? (picked.includes(doc.id) ? "selected" : "unselected") : undefined}
-              onSelect={() => open(doc.id)}
-              onView={() => open(doc.id)}
-              onDownload={() => void download(doc)}
-              onShare={() => openShare([doc.id], false)}
-              onEdit={() => editFromList(doc.id)}
-            />
+        <div className="space-y-5">
+          {groups.map((group) => (
+            <section key={group.title ?? "all"} aria-label={group.title ?? "Documents"} className="space-y-1">
+              {group.title && (
+                <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex items-baseline gap-2 bg-background py-2 text-sm font-semibold tracking-tight md:top-16">
+                  {group.title}
+                  <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{group.docs.length}</span>
+                </h3>
+              )}
+              <ul className="list-in divide-y overflow-hidden rounded-xl border bg-card shadow-card">
+                {group.docs.map((doc) => (
+                  <DocumentCard
+                    key={doc.id}
+                    document={doc}
+                    selection={selecting ? (picked.includes(doc.id) ? "selected" : "unselected") : undefined}
+                    onOpen={() => open(doc.id)}
+                  />
+                ))}
+              </ul>
+            </section>
           ))}
-        </Accordion>
+        </div>
       )}
 
       {selecting && (
@@ -354,6 +364,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
           onSelectAll={() => setPicked(visible.map((doc) => doc.id))}
           onClear={() => setPicked([])}
           onShare={() => openShare(visiblePicked, false)}
+          onDelete={() => setPanel("bulk-delete")}
           onCancel={() => setSelectMode(false)}
         />
       )}
@@ -374,13 +385,13 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         open={formOpen}
         onOpenChange={(isOpen) => {
           if (isOpen) return;
-          if (editing && !form.fromList) switchTo("detail");
+          if (editing) switchTo("detail");
           else closePanel();
         }}
         title={editing && subject ? `Edit ${subject.title}` : "Add document"}
-        description={editing ? undefined : "We'll show only the fields its type needs."}
+        description={editing ? undefined : "Add a photo or file, then choose the type."}
         formId={FORM_ID}
-        submitLabel={editing ? "Save changes" : "Add document"}
+        submitLabel={editing ? "Save changes" : "Save document"}
       >
         <DocumentForm
           key={form.key}
@@ -426,6 +437,18 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
             : ""
         }
         onConfirm={confirmDelete}
+      />
+
+      <ConfirmDeleteDialog
+        open={panel === "bulk-delete"}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setPanel(null);
+        }}
+        title={`Delete ${plural(visiblePicked.length, "document")}?`}
+        description={`Their details and files will be removed. ${
+          visiblePicked.some((id) => liveCount(id) > 0) ? "Active share links that include them will be revoked. " : ""
+        }You can undo right after deleting.`}
+        onConfirm={confirmBulkDelete}
       />
 
       <ConfirmDeleteDialog

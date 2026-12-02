@@ -24,6 +24,7 @@ export type LocalChange = {
   deleted?: boolean;
   clientUpdatedAt?: string;
   touch?: boolean;
+  attachmentIds?: string[];
 };
 
 export type OutboxEntry = {
@@ -37,6 +38,7 @@ export type OutboxEntry = {
   version: number;
   failedCode?: SyncErrorCode;
   touch?: boolean;
+  attachmentIds?: string[];
 };
 
 export type SyncState = "idle" | "syncing" | "offline" | "error";

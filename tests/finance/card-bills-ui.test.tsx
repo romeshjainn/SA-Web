@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), dismiss: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), toast) }));
 
 const { VaultStoreProvider, useVault } = await import("@/lib/vault-store");
@@ -90,22 +90,23 @@ async function render(view: React.ReactNode, cards: CreditCard[] = []) {
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((node) => (node.getAttribute("aria-label") ?? node.textContent?.trim()) === name)!;
 const click = (name: string) => act(async () => button(name).click());
+const billSection = () => [...document.querySelectorAll("section")].find((node) => node.textContent?.includes("Credit card bills"))!;
 const saved = () => probe.vault!.creditCards[0];
 
 describe("dashboard bills", () => {
   it("shows the bill, not the outstanding, and settles it with undo", async () => {
     await render(<DashboardView />, [creditCard("c1", undefined, { outstanding: 5000, statements: [bill] })]);
-    const section = document.querySelector("section")!;
+    const section = billSection();
     expect(section.textContent).toContain("Credit card bills");
     expect(section.textContent).toContain("Due in 3 days");
     expect(section.textContent).toContain("1 due soon");
     expect(section.textContent).toContain("₹1,200");
     expect(section.textContent).not.toContain("₹5,000");
-    expect(container.textContent).toContain("1 card bill needs attention");
+    expect(container.textContent).toContain("1 bill due this week");
 
     await click("Mark Rewards as paid");
     expect(saved()).toMatchObject({ outstanding: 3800, statements: [{ id: "b1", paidOn: "2026-12-22" }] });
-    expect(document.querySelector("section")!.textContent).toContain("Paid 22-12-2026");
+    expect(container.textContent).toContain("No card bills to pay");
 
     await act(async () => toast.success.mock.calls[0][1].action.onClick());
     expect(saved().outstanding).toBe(5000);

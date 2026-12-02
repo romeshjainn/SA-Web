@@ -67,7 +67,7 @@ export function BackupProgress({ kind, progress, className }: BackupProgressProp
         {Array.from({ length: SEGMENTS }, (_, index) => (
           <span
             key={index}
-            className={cn("h-1.5 flex-1 rounded-xs transition-colors duration-200", index < filled ? "bg-cat-contact" : "bg-muted")}
+            className={cn("h-1.5 flex-1 rounded-xs transition-colors duration-200", index < filled ? "bg-primary" : "bg-muted")}
           />
         ))}
       </div>

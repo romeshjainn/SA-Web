@@ -20,7 +20,7 @@ export type UploadEntry = {
 
 type UploadQueueOptions = {
   itemId?: string | null;
-  onUploaded: (file: DocumentFile) => void;
+  onUploaded: (file: DocumentFile, uploadId: string) => void;
   concurrency?: number;
 };
 
@@ -58,7 +58,7 @@ export function useUploadQueue({ itemId = null, onUploaded, concurrency = 2 }: U
         const id = queueRef.current.shift()!;
         const file = filesRef.current.get(id);
         if (!file) continue;
-        const { userId, vaultKey, supabase } = contextRef.current;
+        const { userId, vaultKey, supabase, queue } = contextRef.current;
         if (!userId || !vaultKey) {
           patch(id, { status: "failed", progress: null, message: VAULT_LOCKED_MESSAGE, retryable: true });
           continue;
@@ -71,6 +71,7 @@ export function useUploadQueue({ itemId = null, onUploaded, concurrency = 2 }: U
           userId,
           vaultKey,
           supabase,
+          queue,
           itemId: itemIdRef.current,
           signal: controller.signal,
           onProgress: (progress) => {
@@ -79,11 +80,11 @@ export function useUploadQueue({ itemId = null, onUploaded, concurrency = 2 }: U
         })
           .then((attachment) => {
             if (controller.signal.aborted || !mountedRef.current) {
-              void deleteAttachment({ attachmentId: attachment.id, userId, supabase }).catch(() => undefined);
+              void deleteAttachment({ attachmentId: attachment.id, userId, supabase, queue }).catch(() => undefined);
               return;
             }
             drop(id);
-            onUploadedRef.current(documentFileFromAttachment(attachment));
+            onUploadedRef.current(documentFileFromAttachment(attachment), id);
           })
           .catch((error: unknown) => {
             if (controller.signal.aborted) return;
@@ -117,7 +118,7 @@ export function useUploadQueue({ itemId = null, onUploaded, concurrency = 2 }: U
   const add = useCallback(
     (list: FileList | File[] | null) => {
       const files = Array.from(list ?? []);
-      if (files.length === 0) return;
+      if (files.length === 0) return [];
       const added = files.map<UploadEntry>((file) => {
         const id = randomId();
         filesRef.current.set(id, file);
@@ -126,6 +127,7 @@ export function useUploadQueue({ itemId = null, onUploaded, concurrency = 2 }: U
       });
       setEntries((current) => [...current, ...added]);
       pump();
+      return added.map((entry) => entry.id);
     },
     [pump],
   );

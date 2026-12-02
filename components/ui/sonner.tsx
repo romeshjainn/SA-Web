@@ -13,7 +13,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       icons={{
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CircleCheckIcon className="size-4 text-success motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300" />
         ),
         info: (
           <InfoIcon className="size-4" />

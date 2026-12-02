@@ -9,6 +9,8 @@ import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 
 export const DISCARD_DESCRIPTION = "What you've entered here hasn't been saved yet.";
 
+const TEXT_INPUTS = ["text", "email", "tel", "url", "password", "number"];
+
 const UnsavedReporter = createContext<((message: string | null) => void) | null>(null);
 
 export function useChangedSinceMount(values: unknown) {
@@ -79,6 +81,20 @@ export function FormOverlay({ open, onOpenChange, title, description, formId, su
     event.stopPropagation();
   }
 
+  function moveToNextField(event: React.KeyboardEvent<HTMLDivElement>) {
+    const field = event.target;
+    if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing || !(field instanceof HTMLInputElement)) return;
+    const form = field.closest("form");
+    if (!form || form.id !== formId || !TEXT_INPUTS.includes(field.type)) return;
+    const fields = [...form.querySelectorAll<HTMLElement>("input:not([type=hidden]), textarea")].filter(
+      (item) => item instanceof HTMLTextAreaElement || (item instanceof HTMLInputElement && TEXT_INPUTS.includes(item.type))
+    );
+    const next = fields.slice(fields.indexOf(field) + 1).find((item) => !item.hasAttribute("disabled") && item.offsetParent !== null);
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  }
+
   const body = <UnsavedReporter.Provider value={setReported}>{children}</UnsavedReporter.Provider>;
 
   const confirm = (
@@ -129,7 +145,7 @@ export function FormOverlay({ open, onOpenChange, title, description, formId, su
             <DrawerTitle className="text-base font-semibold tracking-tight">{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </DrawerHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" onSubmitCapture={blockClosedSubmit}>{body}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" onSubmitCapture={blockClosedSubmit} onKeyDown={moveToNextField}>{body}</div>
           <DrawerFooter className="flex-row border-t pb-[max(1rem,env(safe-area-inset-bottom))]">
             <Button variant="outline" className="h-11 flex-1" onClick={requestClose}>
               {cancelLabel}

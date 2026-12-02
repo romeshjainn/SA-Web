@@ -3,6 +3,8 @@
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { coarseDevice } from "@/lib/sharing/device";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeOfflineEnabled } from "@/lib/sync/offline-flag";
+import { forgetOfflineUser, isAuthUnreachable, readOfflineUser, rememberOfflineUser } from "@/lib/vault/offline-identity";
 import { createAutoLock } from "./auto-lock";
 import { createAttemptLimiter } from "./backoff";
 import { isPasswordHandoffReady } from "@/lib/auth/password-handoff";
@@ -97,6 +99,8 @@ async function recordSecurityEvent(kind: VaultSecurityEvent) {
   invalidateQueries(QUERY_KEYS.securityOverview);
 }
 
+const SESSION_WAIT_MS = 3_000;
+
 export function VaultSessionProvider({ children, userId: userIdProp, repo, cache }: VaultSessionProviderProps) {
   const [controller] = useState<VaultSessionController>(() =>
     createVaultSessionController({
@@ -126,22 +130,55 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
     }
     let active = true;
     const supabase = createClient();
+    const signedIn = (userId: string) => {
+      rememberOfflineUser(userId);
+      controller.setUser(userId);
+    };
+    const withoutSession = (error: unknown) => controller.setUser(isAuthUnreachable(error) ? readOfflineUser() : null);
+    const applySavedUser = () => {
+      const offlineUser = readOfflineUser();
+      if (active && offlineUser && !controller.getSnapshot().userId) controller.setUser(offlineUser);
+    };
+    const slowSession = setTimeout(applySavedUser, navigator.onLine === false ? 0 : SESSION_WAIT_MS);
     supabase.auth
       .getSession()
-      .then(({ data }) => {
-        if (active) controller.setUser(data.session?.user.id ?? null);
+      .then(({ data, error }) => {
+        clearTimeout(slowSession);
+        if (!active) return;
+        if (data.session) signedIn(data.session.user.id);
+        else withoutSession(error);
       })
-      .catch(() => {
-        if (active) controller.setUser(null);
+      .catch((error: unknown) => {
+        clearTimeout(slowSession);
+        if (active) withoutSession(error);
       });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (event === "SIGNED_OUT") void controller.lockAndWipe();
-      controller.setUser(session?.user.id ?? null);
+      if (session) {
+        signedIn(session.user.id);
+        return;
+      }
+      if (event === "INITIAL_SESSION") return;
+      if (event === "SIGNED_OUT") {
+        forgetOfflineUser();
+        void controller.lockAndWipe();
+      }
+      controller.setUser(null);
+    });
+    const unsubscribeOffline = subscribeOfflineEnabled((enabled) => {
+      const userId = controller.getSnapshot().userId;
+      if (enabled && userId) {
+        rememberOfflineUser(userId);
+        void controller.verifyKeyring();
+      } else {
+        forgetOfflineUser();
+      }
     });
     return () => {
       active = false;
       data.subscription.unsubscribe();
+      clearTimeout(slowSession);
+      unsubscribeOffline();
       controller.setUser(undefined);
     };
   }, [controller, userIdProp]);

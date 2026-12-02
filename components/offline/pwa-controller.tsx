@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { allNavItems } from "@/lib/nav";
+import { OTA_SHELL_URLS } from "@/lib/ota/shell-urls";
 import {
   applyUpdate,
   clearPwaCaches,
@@ -18,7 +18,7 @@ import { getOfflineEnabled, subscribeOfflineEnabled } from "@/lib/sync/offline-f
 
 const UPDATE_TOAST_ID = "vault-app-update";
 const WARMED_KEY = "vault:pwa-warmed";
-const DEFAULT_WARM_URLS = allNavItems.map((item) => item.href);
+const DEFAULT_WARM_URLS = OTA_SHELL_URLS;
 
 type PwaControllerProps = {
   warmUrls?: readonly string[];

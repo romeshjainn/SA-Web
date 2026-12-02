@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CircleCheck, CreditCard as CardIcon, Gift, History, ListPlus, Pencil, Plus, ReceiptText, Repeat, StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BankAccount, CardStatement, CreditCard } from "@/lib/types";
-import { formatDate, formatShortDate, lastFour } from "@/lib/format";
+import { expiryTextClass, formatDate, formatShortDate, lastFour } from "@/lib/format";
 import { bankFace, bankInitials } from "@/lib/banks";
 import { billToneClass, getCardBills, isOpenBill, statementsOf } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
@@ -58,7 +58,6 @@ export function CreditCardDetails({
   const face = creditCardFace(card);
   const expiry = getCardExpiry(card.expiry);
   const bills = getCardBills(card, useToday());
-  const currentDue = bills.find((bill) => bill.dueDate)?.dueDate;
   const statements = statementsOf(card);
   const used = utilizationOf(card);
   const hasLimit = card.creditLimit > 0;
@@ -92,7 +91,7 @@ export function CreditCardDetails({
                     variant="outline"
                     className={cn(
                       "shrink-0",
-                      expiry.tone === "soon" ? "border-warning/30 text-warning" : "border-destructive/30 text-destructive"
+                      expiryTextClass[expiry.tone]
                     )}
                   >
                     {expiry.label}
@@ -107,12 +106,12 @@ export function CreditCardDetails({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between lg:justify-start lg:gap-6">
               <div className="min-w-0 sm:flex-1 lg:w-72 lg:flex-none">
-                <EditableBalance entry={cardEntry(card)} label="Outstanding" show={showAmounts} />
+                <EditableBalance entry={cardEntry(card)} label="You owe" show={showAmounts} />
               </div>
               {bills[0].tone === "idle" && card.outstanding > 0 && (
                 <Button variant="outline" className="h-11 shrink-0 px-3 md:h-9" onClick={() => onMarkPaid()}>
                   <CircleCheck aria-hidden />
-                  Mark paid
+                  Clear amount owed
                 </Button>
               )}
             </div>
@@ -212,15 +211,11 @@ export function CreditCardDetails({
               />
               <CopyField
                 label="Payment due"
-                value={card.dueDay === undefined ? undefined : `${ordinal(card.dueDay)} · ${formatShortDate(currentDue ?? nextDateForDay(card.dueDay))}`}
+                value={card.dueDay === undefined ? undefined : `${ordinal(card.dueDay)} of the month`}
                 copyable={false}
               />
             </div>
-            <CopyField label="Minimum due" value={amount(card.minimumDue, showAmounts)} copyable={false} />
-            <div className="grid grid-cols-2 gap-x-4">
-              <CopyField label="Credit limit" value={hasLimit ? amount(card.creditLimit, showAmounts) : undefined} copyable={false} />
-              <CopyField label="Available" value={hasLimit ? amount(availableOf(card), showAmounts) : undefined} copyable={false} />
-            </div>
+            <CopyField label="Minimum due" value={card.minimumDue > 0 ? amount(card.minimumDue, showAmounts) : "Not added"} copyable={false} />
             <div className="flex min-h-12 flex-col justify-center py-2">
               <dt className="text-xs text-muted-foreground">Autopay</dt>
               <dd className="mt-0.5 truncate text-sm font-medium">
@@ -274,7 +269,7 @@ export function CreditCardDetails({
         )}
 
         {history.length > 0 && (
-          <DetailAccordionSection value="history" title="Previous updates" icon={History} meta={history.length}>
+          <DetailAccordionSection value="history" title="Balance history" icon={History} meta={history.length}>
             <BalanceHistory history={history} show={showAmounts} />
           </DetailAccordionSection>
         )}
@@ -297,7 +292,7 @@ export function CreditCardDetails({
             </div>
             <div className="grid grid-cols-3 gap-x-4">
               <CopyField label="Network" value={card.network && networkLabels[card.network]} copyable={false} />
-              <CopyField label="Variant" value={card.tier} copyable={false} />
+              <CopyField label="Card type" value={card.tier} copyable={false} />
               <CopyField label="Contactless" value={card.contactless ? "Yes" : "No"} copyable={false} />
             </div>
           </dl>

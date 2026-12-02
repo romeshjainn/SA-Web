@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => ({ status: "unlocked", hasRecoveryKey: true, autoLockMinutes: 5, stayUnlocked: false }) }));
 vi.mock("@/lib/vault-store", () => ({
   useVault: () => mocks.state,
   useItemMeta: () => mocks.meta,
@@ -149,11 +150,9 @@ describe("DashboardView", () => {
     await render(<DashboardView />);
 
     const summary = container.querySelector('[aria-label="Summary"]')!;
-    const values = [...summary.querySelectorAll("p.text-xl")].map((p) => p.textContent);
-    expect(values).toEqual(["6", "2", "2", "0"]);
-    expect(summary.textContent).toContain("Across 5 sections");
-    expect(summary.textContent).toContain("1 debit · 1 credit");
-    expect(summary.textContent).toContain("1 expired · next in 10 days");
+    expect(summary.textContent).toContain("1 expired");
+    expect(summary.textContent).toContain("1 expiring soon");
+    expect(summary.textContent).toContain("Security score");
 
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("/documents?id=d1");
@@ -168,7 +167,7 @@ describe("DashboardView", () => {
     });
     await render(<DashboardView />);
     const list = container.querySelector("#attention-items")!;
-    expect(list.querySelectorAll("li")).toHaveLength(6);
+    expect(list.querySelectorAll("li")).toHaveLength(4);
     const toggle = buttonByText(container, "Show all 8");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     await act(async () => toggle.click());
@@ -180,7 +179,7 @@ describe("DashboardView", () => {
     mocks.state = vaultState();
     await render(<DashboardView />);
     expect(container.textContent).toContain("Nothing stored yet");
-    expect(container.textContent).toContain("Your vault is empty.");
+    expect(container.textContent).toContain("Your vault is empty");
     expect(buttonByText(container, "Add item")).toBeDefined();
   });
 });

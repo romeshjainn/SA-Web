@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import type { CardStatement, CreditCard } from "@/lib/types";
 import { isOpenStatement, statementForDate, statementsOf, suggestedStatement, type StatementInput } from "@/lib/card-bills";
 import { CREDIT_LIMIT_MAX, dueDateAfter } from "@/lib/credit-cards";
-import { formatShortDate, todayIso } from "@/lib/format";
+import { formatShortDate, localDateIso, todayIso } from "@/lib/format";
 import { moneyToInput, parseMoney, validateDate, validateMoney } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -27,6 +27,17 @@ type BillFormProps = BillFormFieldsProps & { open: boolean; onOpenChange: (open:
 type Errors = Partial<Record<"amount" | "statementDate" | "dueDate", string>>;
 
 const FORM_ID = "bill-form";
+
+function dueChips() {
+  const now = new Date();
+  const at = (year: number, month: number, day: number) => localDateIso(new Date(year, month, day));
+  const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  return [
+    { label: "Tomorrow", date: at(y, m, d + 1) },
+    { label: "Next week", date: at(y, m, d + 7) },
+    { label: "End of month", date: at(y, m + 1, 0) },
+  ];
+}
 
 function validate(draft: { amount: string; statementDate: string; dueDate: string }): Errors {
   const statementDate = validateDate(draft.statementDate, { required: true, label: "bill date", notInFuture: true });
@@ -65,6 +76,13 @@ function BillFormFields({ card, statement, onSave, onRemove }: BillFormFieldsPro
     update({ statementDate, ...(followsCycle && { dueDate: dueDateAfter(statementDate, card.dueDay!) }) });
   }
 
+  function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
+    const key = (["amount", "statementDate", "dueDate"] as const).find((field) => event.target.id === `${id}-${field}`);
+    if (!key || !(event.target instanceof HTMLInputElement) || !event.target.value) return;
+    const message = validate(draft)[key];
+    setErrors((current) => ({ ...current, [key]: message }));
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found = validate(draft);
@@ -79,12 +97,12 @@ function BillFormFields({ card, statement, onSave, onRemove }: BillFormFieldsPro
   }
 
   return (
-    <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form id={FORM_ID} onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-4">
       <FormField id={`${id}-amount`} label="Bill amount" required error={errors.amount} hint="Total amount due on the statement. Enter 0 if there's nothing to pay">
         {(control) => <MoneyInput {...control} value={draft.amount} onValueChange={(amount) => update({ amount })} placeholder="12,400" />}
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id={`${id}-statementDate`} label="Bill generated on" required error={errors.statementDate}>
+        <FormField id={`${id}-statementDate`} label="Bill date" required error={errors.statementDate}>
           {(control) => (
             <DatePicker {...control} max={todayIso()} value={draft.statementDate} onValueChange={changeStatementDate} />
           )}
@@ -94,6 +112,20 @@ function BillFormFields({ card, statement, onSave, onRemove }: BillFormFieldsPro
             <DatePicker {...control} value={draft.dueDate} onValueChange={(dueDate) => update({ dueDate })} />
           )}
         </FormField>
+        <div role="group" aria-label="Quick due dates" className="flex flex-wrap gap-2 sm:col-span-2">
+          {dueChips().map(({ label, date }) => (
+            <Button
+              key={label}
+              type="button"
+              variant={draft.dueDate === date ? "secondary" : "outline"}
+              aria-pressed={draft.dueDate === date}
+              className="h-11 px-3 md:h-8"
+              onClick={() => update({ dueDate: date })}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
       </div>
       <label htmlFor={`${id}-paid`} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3">
         <span>

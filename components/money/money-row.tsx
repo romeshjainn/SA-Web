@@ -77,7 +77,7 @@ export function MoneyRow({ entry, show, onEdit, onDelete, onOpen }: MoneyRowProp
             <>
               <DropdownMenuItem className={menuItemClass} onSelect={() => onEdit?.(entry)}>
                 <Pencil aria-hidden />
-                Details
+                Edit
               </DropdownMenuItem>
               <DropdownMenuItem className={menuItemClass} variant="destructive" onSelect={() => onDelete?.(entry)}>
                 <Trash2 aria-hidden />

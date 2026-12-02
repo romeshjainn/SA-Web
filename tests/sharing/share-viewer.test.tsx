@@ -140,7 +140,7 @@ describe("ShareViewer", () => {
     expect(accessBodies.map((entry) => entry.password)).toEqual([undefined, "nope nope", "open sesame"]);
     expect(body()).toContain("Aadhaar card");
     expect(body()).toContain("This is a copy from when the link was created");
-    expect(body()).toContain("View only");
+    expect(body()).toContain("Download button off");
     expect(body()).not.toContain("1234 5678 9012");
     expect(body()).toContain("•••• 9012");
   });
@@ -174,7 +174,7 @@ describe("ShareViewer", () => {
     window.location.hash = `#k=${content.encoded}`;
     replies.push(content.ok({ allowDownload: true }));
     await render();
-    expect(body()).toContain("Download allowed");
+    expect(body()).toContain("Download button on");
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 
     replies.push({ status: "rate_limited", retryAfter: 60 });

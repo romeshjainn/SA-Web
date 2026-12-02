@@ -82,7 +82,7 @@ type TimePanelProps = { value: string; onValueChange: (value: string) => void; o
 
 function TimePanel({ value, onValueChange, onClose }: TimePanelProps) {
   const { hour, minute, period } = split(value || DEFAULT_TIME);
-  const periodClass = "h-11 px-3! data-[state=on]:bg-foreground data-[state=on]:text-background md:h-9";
+  const periodClass = "h-11 px-3! data-[state=on]:bg-primary data-[state=on]:text-primary-foreground md:h-9";
 
   return (
     <div className="space-y-3 md:w-64">

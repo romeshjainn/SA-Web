@@ -210,6 +210,9 @@ origin (scheme + host + port) is used, so a malformed value cannot inject extra 
   SHA) with `no-store`; it reads no secrets and touches no database.
 
 ## 8. Sessions, devices and offline
+
+With offline mode on, a device that cannot reach the server can be unlocked with the master password even after its login token has
+expired, for as long as it stays offline. Only the user id is kept for this (`vault:offline-user`); no token or key is added.
 **Two independent gates.** A Supabase Auth session gives access to ciphertext; the master password
 gives the key. Revoking a session removes the first gate only. It does not change any key.
 

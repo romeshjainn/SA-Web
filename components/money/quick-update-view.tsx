@@ -45,8 +45,7 @@ export function QuickUpdateView() {
           variant="ghost"
           size="icon"
           className="-mr-2 size-11 shrink-0 text-muted-foreground md:size-9"
-          aria-label="Show amounts"
-          aria-pressed={show}
+          aria-label={show ? "Hide amounts" : "Show amounts"}
           onClick={toggleShow}
         >
           {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}

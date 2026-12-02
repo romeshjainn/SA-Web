@@ -12,6 +12,7 @@ type CardSecurityFieldsProps = {
   idPrefix: string;
   cvv: string;
   network?: CardNetwork;
+  detected: boolean;
   cvvError?: string;
   networkError?: string;
   onChange: (patch: { cvv?: string; network?: CardNetwork }) => void;
@@ -28,7 +29,7 @@ export function cardNetworkId(idPrefix: string) {
   return `${idPrefix}-network`;
 }
 
-export function CardSecurityFields({ idPrefix, cvv, network, cvvError, networkError, onChange }: CardSecurityFieldsProps) {
+export function CardSecurityFields({ idPrefix, cvv, network, detected, cvvError, networkError, onChange }: CardSecurityFieldsProps) {
   const length = cvvLength(network);
   const networks = Object.keys(networkLabels) as CardNetwork[];
 
@@ -80,7 +81,7 @@ export function CardSecurityFields({ idPrefix, cvv, network, cvvError, networkEr
           </p>
         ) : (
           <p id={`${idPrefix}-network-message`} className="text-xs text-muted-foreground">
-            Detected from the card number. Change it if it looks wrong.
+            {detected ? "Detected from the card number. Change it if it looks wrong." : "Choose the one printed on your card."}
           </p>
         )}
       </div>

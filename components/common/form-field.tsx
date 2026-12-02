@@ -46,7 +46,7 @@ export function FormField({ id, label, optional, required, hint, error, describe
       </Label>
       {typeof children === "function" ? children(fieldControlProps(id, { error, hint, required, describedBy })) : children}
       {error ? (
-        <p id={`${id}-error`} className="text-xs text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : (

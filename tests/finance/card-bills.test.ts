@@ -28,7 +28,7 @@ describe("bill status", () => {
 
   it("moves from upcoming to due soon, due today and overdue", () => {
     const owned = card({ statements: [bill] });
-    expect(first(owned, "2026-12-20")).toMatchObject({ tone: "urgent", label: "Due in 5 days" });
+    expect(first(owned, "2026-12-20")).toMatchObject({ tone: "soon", label: "Due in 5 days" });
     expect(first(owned, "2026-12-24")).toMatchObject({ tone: "urgent", label: "Due tomorrow" });
     expect(first(owned, "2026-12-25")).toMatchObject({ tone: "urgent", label: "Due today" });
     expect(first(owned, "2026-12-26")).toMatchObject({ tone: "overdue", label: "Overdue by 1 day" });
@@ -42,7 +42,7 @@ describe("bill status", () => {
 
   it("shows a generated bill with its due date when the amount isn't known yet", () => {
     expect(first(card())).toMatchObject({ tone: "generated", statementDate: "2026-12-05", dueDate: "2026-12-25" });
-    expect(first(card(), "2026-12-21").tone).toBe("urgent");
+    expect(first(card(), "2026-12-21").tone).toBe("soon");
     expect(first(card({ dueDay: undefined }))).toMatchObject({ tone: "generated", label: "Due date not added", dueDate: undefined });
   });
 

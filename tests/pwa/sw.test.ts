@@ -78,6 +78,21 @@ describe("service worker", () => {
     expect(await sw.caches.keys()).toEqual([]);
   });
 
+  it("serves saved page transitions offline only while offline access is on", async () => {
+    let online = true;
+    const sw = loadServiceWorker(async (input) => {
+      if (!online) throw new TypeError("Failed to fetch");
+      const url = String(input);
+      return url.endsWith("?_rsc") ? html("payload", { "content-type": "text/x-component" }) : html();
+    });
+    await sw.message({ type: "WARM_URLS", urls: ["/documents"] });
+    online = false;
+    const go = () => sw.fetch(navRequest("/documents?_rsc=abc", { mode: "cors", destination: "", headers: { rsc: "1" } }), { clientId: "a" }).settled();
+    expect(await (await go())!.text()).toBe("payload");
+    await sw.caches.delete(SHELL_CACHE);
+    await expect(go()).rejects.toThrow("Failed to fetch");
+  });
+
   it("never intercepts api, share, prefetch, server action or cross-origin requests", () => {
     const sw = loadServiceWorker(async () => html());
     const requests = [
@@ -212,7 +227,7 @@ describe("service worker", () => {
 
     const warmed = await sw.message({ type: "WARM_URLS", urls: ["/documents", "/api/shares", "https://evil.example/", "/documents"] });
     expect(warmed).toEqual([{ type: "WARMED" }]);
-    expect(sw.calls).toEqual([ORIGIN + "/documents"]);
+    expect(sw.calls).toEqual([ORIGIN + "/documents", ORIGIN + "/documents?_rsc"]);
 
     await sw.caches.open(STATIC_CACHE);
     await sw.caches.open("other");

@@ -22,6 +22,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
   const id = useId();
   const inputId = `${id}-files`;
   const cameraId = `${id}-camera`;
+  const galleryId = `${id}-gallery`;
   const filesRef = useRef(files);
   const uploadedHere = useRef(new Set<string>());
   const { remove } = useAttachmentActions();
@@ -68,7 +69,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
       <legend className="text-sm font-semibold">
         Files {count > 0 && <span className="font-normal text-muted-foreground tabular-nums">{count}</span>}
       </legend>
-      <p className="-mt-2 text-xs text-muted-foreground">Scans or photos of the front and back. The first file is shown first.</p>
+      <p className="-mt-2 text-xs text-muted-foreground">Add the front and back. The first file shows first.</p>
 
       {hasFiles && (
         <ul className="grid gap-2 sm:grid-cols-2">
@@ -93,7 +94,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-10 shrink-0 text-muted-foreground md:size-8"
+                    className="size-11 shrink-0 text-muted-foreground md:size-8"
                     aria-label={`Move ${file.name} earlier`}
                     onClick={() => moveUp(index)}
                   >
@@ -104,7 +105,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-10 shrink-0 text-muted-foreground md:size-8"
+                  className="size-11 shrink-0 text-muted-foreground md:size-8"
                   aria-label={`Remove ${file.name}`}
                   onClick={() => removeFile(file)}
                 >
@@ -120,6 +121,35 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
           ))}
         </ul>
       )}
+
+      <div className="grid grid-cols-2 gap-2 md:hidden">
+        {[
+          { id: cameraId, label: "Take photo", icon: Camera, capture: "environment" as const },
+          { id: galleryId, label: "From gallery", icon: ImageIcon, capture: undefined },
+        ].map(({ id: sourceId, label, icon: Icon, capture }) => (
+          <div key={sourceId}>
+            <input
+              id={sourceId}
+              type="file"
+              accept="image/*"
+              multiple={!capture}
+              capture={capture}
+              className="peer sr-only"
+              onChange={(event) => {
+                add(event.target.files);
+                event.target.value = "";
+              }}
+            />
+            <label
+              htmlFor={sourceId}
+              className="press flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-card text-sm font-medium shadow-card hover:bg-muted/50 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+            >
+              <Icon className="size-5 text-primary" aria-hidden />
+              {label}
+            </label>
+          </div>
+        ))}
+      </div>
 
       <input
         id={inputId}
@@ -146,7 +176,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
         }}
         className={cn(
           "flex cursor-pointer items-center rounded-xl border border-dashed bg-subtle text-left transition-colors duration-150 hover:border-foreground/20 hover:bg-muted/40 peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
-          hasFiles ? "min-h-12 gap-3 px-3 py-2" : "flex-col px-4 py-7 text-center",
+          hasFiles ? "min-h-12 gap-3 px-3 py-2" : "flex-col px-4 py-4 text-center md:py-7",
           dragging && "border-primary bg-primary/5"
         )}
       >
@@ -164,7 +194,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
               "Add more files"
             ) : (
               <>
-                <span className="md:hidden">Tap to choose files</span>
+                <span className="md:hidden">Choose a file</span>
                 <span className="hidden md:inline">
                   Drop files here or <span className="text-primary">browse</span>
                 </span>
@@ -175,24 +205,6 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
         </span>
       </label>
 
-      <input
-        id={cameraId}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="peer/camera sr-only"
-        onChange={(event) => {
-          add(event.target.files);
-          event.target.value = "";
-        }}
-      />
-      <label
-        htmlFor={cameraId}
-        className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border bg-card text-sm font-medium transition-colors duration-150 hover:bg-muted/50 peer-focus-visible/camera:ring-2 peer-focus-visible/camera:ring-ring md:hidden"
-      >
-        <Camera className="size-4 text-muted-foreground" aria-hidden />
-        Take a photo
-      </label>
     </fieldset>
   );
 }

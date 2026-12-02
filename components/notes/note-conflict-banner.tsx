@@ -26,16 +26,16 @@ export function NoteConflictBanner({ id, kind, onKeepMine, onUseTheirs, onSaveAs
       </div>
       <div className="flex flex-wrap gap-2 pl-6.5">
         {deleted ? (
-          <Button type="button" size="sm" onClick={onSaveAsNew} className="h-10 md:h-8">
+          <Button type="button" size="sm" onClick={onSaveAsNew} className="h-11 md:h-8">
             Save as new note
           </Button>
         ) : (
           <>
-            <Button type="button" size="sm" onClick={onKeepMine} className="h-10 md:h-8">
+            <Button type="button" size="sm" onClick={onKeepMine} className="h-11 md:h-8">
               Keep my version
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={onUseTheirs} className="h-10 bg-card md:h-8">
-              Use theirs
+            <Button type="button" size="sm" variant="outline" onClick={onUseTheirs} className="h-11 bg-card md:h-8">
+              Use other device&apos;s version
             </Button>
           </>
         )}

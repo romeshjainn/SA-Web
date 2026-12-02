@@ -204,7 +204,7 @@ export function DevicesList({ userId }: DevicesListProps) {
         })}
       </ul>
       <p className="px-4 py-3 text-xs/5 text-muted-foreground md:px-5">
-        Trusting a device only marks it as yours in this list. It never keeps a device signed in after its session is signed out, the
+        This switch only marks a device as yours in this list. It never keeps a device signed in after its session is signed out, the
         master password changes or your vault locks, and trust resets every time you sign in again.
       </p>
       <ConfirmDeleteDialog

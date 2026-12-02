@@ -77,7 +77,7 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
           {keyringSource === "cache" && (
             <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border bg-subtle px-2 py-1 text-xs text-muted-foreground">
               <CloudOff className="size-3.5" aria-hidden />
-              Offline · unlocking with keys saved on this device
+              Offline. You can still unlock.
             </p>
           )}
           <div className="mt-6 w-full space-y-3 text-left">

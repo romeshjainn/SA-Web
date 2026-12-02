@@ -41,6 +41,34 @@ beforeEach(async () => {
   vaultKey = await testVaultKey();
 });
 
+describe("offline queue", () => {
+  const offline = (value: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, value: !value });
+
+  it("queues only ciphertext while offline and removes it again without the network", async () => {
+    const queued = new Map<string, Uint8Array>();
+    const queue = {
+      put: async (upload: { id: string; ciphertext: Uint8Array }) => Boolean(queued.set(upload.id, upload.ciphertext)),
+      remove: async (id: string) => queued.delete(id),
+    };
+    offline(true);
+    try {
+      const ref = await uploadAttachment({ ...common(), file: pngFile(4096), vaultKey, queue });
+      expect(backend.signedUploads).toEqual([]);
+      expect(Buffer.from(queued.get(ref.id)!).includes(Buffer.from("PNG"))).toBe(false);
+      await deleteAttachment({ ...common(), attachmentId: ref.id, queue });
+      expect(queued.size).toBe(0);
+    } finally {
+      offline(false);
+    }
+  });
+
+  it("uploads directly while offline mode is off", async () => {
+    const queue = { put: async () => false, remove: async () => false };
+    const ref = await uploadAttachment({ ...common(), file: pngFile(4096), vaultKey, queue });
+    expect(backend.rows.has(ref.id)).toBe(true);
+  });
+});
+
 describe("uploadAttachment", () => {
   it("encrypts, uploads to <uid>/<id>, inserts the row and reports progress", async () => {
     const progress: TransferProgress[] = [];

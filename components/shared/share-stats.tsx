@@ -16,11 +16,11 @@ export function ShareStats({ views, now }: ShareStatsProps) {
       {urgent > 0 && (
         <>
           {" · "}
-          <Count value={urgent} tone="text-warning" /> expiring within 24h
+          <Count value={urgent} tone="text-warning" /> ending soon
         </>
       )}
       {" · "}
-      <Count value={total} /> {total === 1 ? "view" : "views"} on active links
+      <Count value={total} /> {total === 1 ? "view" : "views"}
     </p>
   );
 }

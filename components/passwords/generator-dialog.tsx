@@ -5,12 +5,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { PasswordGenerator } from "@/components/passwords/password-generator";
 
-type GeneratorDialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
+type GeneratorDialogProps = { open: boolean; onOpenChange: (open: boolean) => void; onSave: (password: string) => void };
 
 const TITLE = "Password generator";
-const DESCRIPTION = "Make a strong, unique password, then copy it.";
+const DESCRIPTION = "Make a strong, unique password, then copy it or save it.";
 
-export function GeneratorDialog({ open, onOpenChange }: GeneratorDialogProps) {
+export function GeneratorDialog({ open, onOpenChange, onSave }: GeneratorDialogProps) {
   const isDesktop = useIsDesktop();
 
   if (isDesktop) {
@@ -21,7 +21,7 @@ export function GeneratorDialog({ open, onOpenChange }: GeneratorDialogProps) {
             <DialogTitle className="text-base font-semibold tracking-tight">{TITLE}</DialogTitle>
             <DialogDescription>{DESCRIPTION}</DialogDescription>
           </DialogHeader>
-          <PasswordGenerator className="p-5" />
+          <PasswordGenerator className="p-5" onUse={onSave} useLabel="Save as a password" />
         </DialogContent>
       </Dialog>
     );
@@ -35,7 +35,7 @@ export function GeneratorDialog({ open, onOpenChange }: GeneratorDialogProps) {
           <DrawerDescription>{DESCRIPTION}</DrawerDescription>
         </DrawerHeader>
         <div className="overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <PasswordGenerator />
+          <PasswordGenerator onUse={onSave} useLabel="Save as a password" />
         </div>
       </DrawerContent>
     </Drawer>

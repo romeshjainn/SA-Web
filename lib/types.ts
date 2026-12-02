@@ -69,6 +69,8 @@ export type DocumentTypeId =
   | "voter-id"
   | "certificate"
   | "marksheet"
+  | "medical"
+  | "insurance"
   | "custom";
 
 export type DocumentFieldSpec = {
@@ -366,6 +368,8 @@ export type NoteItem = {
   links?: ItemRef[];
 };
 
+export type ReminderRepeat = "monthly" | "yearly";
+
 export type Reminder = {
   id: string;
   title: string;
@@ -376,6 +380,9 @@ export type Reminder = {
   files: DocumentFile[];
   urls: string[];
   notify: boolean;
+  bill?: { amount?: number };
+  repeat?: { every: ReminderRepeat; day: number };
+  alertDays?: number[];
   completedAt?: string;
   createdAt: string;
   updatedAt: string;

@@ -59,6 +59,7 @@ export const localChangeSchema = z
     deleted: z.boolean().optional(),
     clientUpdatedAt: timestampSchema.optional(),
     touch: z.boolean().optional(),
+    attachmentIds: z.array(itemIdSchema).optional(),
   })
   .refine((change) => change.deleted === true || change.envelope !== null);
 
@@ -74,6 +75,7 @@ export const outboxEntrySchema = z
     version: z.int().min(1),
     failedCode: z.enum(SYNC_ERROR_CODES).optional(),
     touch: z.boolean().optional(),
+    attachmentIds: z.array(itemIdSchema).optional(),
   })
   .refine((entry) => entry.deleted || entry.envelope !== null);
 

@@ -44,7 +44,7 @@ describe("status", () => {
 
   it("describes the distance across month boundaries", () => {
     expect(reminderDistance({ date: "2026-12-02" }, now)).toBe("Tomorrow");
-    expect(reminderDistance({ date: "2026-11-30" }, now)).toBe("Yesterday");
+    expect(reminderDistance({ date: "2026-11-30" }, now)).toBe("1 day overdue");
     expect(reminderDistance({ date: "2027-01-01" }, now)).toBe("In 31 days");
   });
 

@@ -184,12 +184,12 @@ export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId
               : "Sessions couldn't be loaded. Check your connection and try again."}
           </p>
           {overview.status === "ended" ? (
-            <Button variant="outline" className="h-10 gap-1.5 md:h-8" onClick={() => endHere("ended")}>
+            <Button variant="outline" className="h-11 gap-1.5 md:h-8" onClick={() => endHere("ended")}>
               <LogOut aria-hidden />
               Sign in again
             </Button>
           ) : (
-            <Button variant="outline" className="h-10 gap-1.5 md:h-8" onClick={onRetry}>
+            <Button variant="outline" className="h-11 gap-1.5 md:h-8" onClick={onRetry}>
               <RotateCw aria-hidden />
               Retry
             </Button>
@@ -228,7 +228,7 @@ export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Button
               variant="outline"
-              className="h-10 gap-1.5 md:h-8"
+              className="h-11 gap-1.5 md:h-8"
               disabled={working || others.length === 0}
               onClick={() => setConfirm({ type: "others" })}
             >
@@ -237,7 +237,7 @@ export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId
             </Button>
             <Button
               variant="outline"
-              className="h-10 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive md:h-8"
+              className="h-11 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive md:h-8"
               disabled={working}
               onClick={() => setConfirm({ type: "all" })}
             >

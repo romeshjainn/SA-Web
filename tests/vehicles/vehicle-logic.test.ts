@@ -6,6 +6,7 @@ import {
   documentSlots,
   formatMoneyText,
   guessDocumentKind,
+  licenceCover,
   moneyTextToInput,
   normalizeVehicleCode,
   parseNcb,
@@ -143,6 +144,16 @@ describe("form values and normalising", () => {
   });
 });
 
+describe("licence cover", () => {
+  it("only says covered for a current licence that lists the class", () => {
+    expect(licenceCover(undefined, "LMV").tone).toBe("neutral");
+    expect(licenceCover({ classes: " ", expired: false }, "LMV")).toMatchObject({ tone: "neutral", text: expect.stringContaining("not added") });
+    expect(licenceCover({ classes: "LMV, MCWG", expired: true }, "LMV").tone).toBe("warning");
+    expect(licenceCover({ classes: "MCWG", expired: false }, "LMV").tone).toBe("warning");
+    expect(licenceCover({ classes: "LMV", expired: false }, "LMV").tone).toBe("good");
+  });
+});
+
 describe("document slots and expiry", () => {
   it("drops the PUC slot for electric vehicles", () => {
     expect(documentSlots({ fuel: "Petrol" })).toEqual(["rc", "insurance", "puc", "invoice", "service"]);
@@ -152,7 +163,8 @@ describe("document slots and expiry", () => {
   it("derives a document's validity from its own date, then the vehicle", () => {
     const v = vehicle();
     expect(documentExpiry(v, { kind: "insurance" })).toBe("2027-03-01");
-    expect(documentExpiry(v, { kind: "insurance", expiresOn: "2026-03-01" })).toBe("2026-03-01");
+    expect(documentExpiry(v, { kind: "insurance", expiresOn: "2026-03-01" })).toBe("2027-03-01");
+    expect(documentExpiry(v, { kind: "insurance", expiresOn: "2028-03-01" })).toBe("2028-03-01");
     expect(documentExpiry(v, { kind: "invoice", expiresOn: "2026-03-01" })).toBeUndefined();
     expect(documentExpiry(vehicle({ fuel: "Electric" }), { kind: "puc" })).toBeUndefined();
   });

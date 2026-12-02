@@ -22,6 +22,7 @@ function captionFor(card: CreditCard, today: string) {
   if (bill.tone === "idle") return undefined;
   if (bill.tone === "paid") return { bill, text: bill.label };
   if (bill.tone === "overdue") return { bill, text: "Overdue" };
+  if (bill.daysLeft !== undefined && bill.daysLeft < 0) return { bill, text: bill.label };
   return { bill, text: bill.dueDate ? `Due ${formatShortDate(bill.dueDate)}` : "Bill generated" };
 }
 

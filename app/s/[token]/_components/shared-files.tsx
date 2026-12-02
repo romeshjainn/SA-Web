@@ -37,7 +37,7 @@ function Preview({ file, state, onRetry }: { file: SharedFile; state: SharedFile
       <div className="flex h-full w-full flex-col items-center justify-center gap-3" role="status">
         <Skeleton className="h-40 w-32 sm:h-44 sm:w-36" />
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden />
           Decrypting {file.kind === "pdf" ? "PDF" : "image"}…
         </span>
       </div>

@@ -153,6 +153,18 @@ describe("VehicleDocuments slots", () => {
     expect(toastCalls).toContainEqual({ kind: "success", message: "Insurance policy added" });
   });
 
+  it("keeps the right type when files with the same name go to different slots", async () => {
+    show(vehicle());
+    act(() => {
+      setInputFiles(container.querySelector<HTMLInputElement>('input[aria-label="Attach insurance policy"]')!, [pdf("scan.pdf")]);
+      setInputFiles(container.querySelector<HTMLInputElement>('input[aria-label="Attach puc certificate"]')!, [pdf("scan.pdf")]);
+    });
+    const cancel = buttonByLabel(container, /^Cancel/);
+    click(cancel);
+    await waitUntil(() => vault.save.mock.calls.length === 1);
+    expect((vault.save.mock.calls[0][1] as Vehicle).documents[0].kind).toBe("puc");
+  });
+
   it("guesses the type of a generic upload from its name", async () => {
     show(vehicle());
     const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');

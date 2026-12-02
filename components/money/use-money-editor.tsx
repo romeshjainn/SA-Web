@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { Holding } from "@/lib/types";
+import { haptic } from "@/lib/haptics";
 import { ADD_KINDS, sumMoney, type AddKind, type MoneyEntry, type MoneySource } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
@@ -11,18 +13,24 @@ import { MoneyItemForm } from "@/components/money/money-item-form";
 import { MoveMoneyForm } from "@/components/money/move-money-form";
 import { useUpdateBalance } from "@/components/money/use-update-balance";
 
+const MOVE_TOAST_ID = "move-money";
+
 type Form = { type: "item"; kinds: AddKind[]; holding?: Holding } | { type: "move" };
 
 export function useMoneyEditor(startAdding = false) {
   const { bankAccounts, holdings, actions } = useVault();
-  const { setBalance } = useUpdateBalance();
+  const router = useRouter();
+  const { setBalance, undoChanges } = useUpdateBalance();
   const addableKinds = ADD_KINDS.filter((kind) => kind !== "cash" || !holdings.some((holding) => holding.kind === "cash"));
-  const [form, setForm] = useState<Form>({ type: "item", kinds: addableKinds });
+  const quickAddKinds: AddKind[] = ["wallet", ...addableKinds.filter((kind) => kind !== "wallet")];
+  const [form, setForm] = useState<Form>({ type: "item", kinds: startAdding ? quickAddKinds : addableKinds });
   const [open, setOpen] = useState(startAdding);
   const [session, setSession] = useState(0);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
   const [deleting, setDeleting] = useState<Holding | undefined>();
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => () => void toast.dismiss(MOVE_TOAST_ID), []);
 
   function openForm(next: Form) {
     setForm(next);
@@ -32,8 +40,12 @@ export function useMoneyEditor(startAdding = false) {
 
   if (startAdding !== prevStartAdding) {
     setPrevStartAdding(startAdding);
-    if (startAdding) openForm({ type: "item", kinds: addableKinds });
+    if (startAdding) openForm({ type: "item", kinds: quickAddKinds });
   }
+
+  useEffect(() => {
+    if (startAdding && !open) router.replace("/money", { scroll: false });
+  }, [startAdding, open, router]);
 
   function saveItem(item: MoneySource) {
     let message = "Bank account added";
@@ -47,14 +59,28 @@ export function useMoneyEditor(startAdding = false) {
       actions.save("holdings", item.holding);
     }
     setOpen(false);
+    haptic("success");
     toast.success(message);
   }
 
   function move(from: MoneyEntry, to: MoneyEntry, amount: number) {
-    setBalance(from, sumMoney([from.amount, -amount]));
-    setBalance(to, sumMoney([to.amount, amount]));
+    const fromAmount = sumMoney([from.amount, -amount]);
+    const toAmount = sumMoney([to.amount, amount]);
+    setBalance(from, fromAmount);
+    setBalance(to, toAmount);
     setOpen(false);
-    toast.success(`Moved from ${from.title} to ${to.title}`);
+    haptic("success");
+    toast.success(`Moved from ${from.title} to ${to.title}`, {
+      id: MOVE_TOAST_ID,
+      action: {
+        label: "Undo",
+        onClick: () =>
+          undoChanges([
+            { source: from.source, amount: fromAmount },
+            { source: to.source, amount: toAmount },
+          ]),
+      },
+    });
   }
 
   function handleDelete() {

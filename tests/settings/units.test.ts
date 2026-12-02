@@ -80,11 +80,17 @@ describe("backup progress", () => {
 
 describe("offline status", () => {
   it("reports readiness", () => {
-    expect(offlineReadiness(false, null, true).label).toBe("Off");
-    expect(offlineReadiness(true, { ...idle, offlineReady: true }, false).label).toBe("Ready");
-    expect(offlineReadiness(true, idle, false).tone).toBe("error");
-    expect(offlineReadiness(true, idle, true).label).toBe("Preparing");
-    expect(offlineReadiness(true, { ...idle, state: "error" }, true).label).toBe("Not ready");
+    const saved = { appSaved: true, filesSaved: true, filesFailed: false };
+    expect(offlineReadiness(false, null, true, saved).label).toBe("Off");
+    expect(offlineReadiness(true, { ...idle, offlineReady: true }, false, saved).label).toBe("Ready");
+    expect(offlineReadiness(true, idle, false, saved).tone).toBe("error");
+    expect(offlineReadiness(true, idle, true, saved).label).toBe("Preparing");
+    expect(offlineReadiness(true, { ...idle, state: "error" }, true, saved).label).toBe("Not ready");
+    const ready = { ...idle, offlineReady: true };
+    expect(offlineReadiness(true, ready, true, { ...saved, appSaved: false }).label).toBe("Preparing");
+    expect(offlineReadiness(true, ready, false, { ...saved, appSaved: false }).label).toBe("Not ready");
+    expect(offlineReadiness(true, ready, true, { ...saved, filesSaved: false }).label).toBe("Preparing");
+    expect(offlineReadiness(true, ready, true, { ...saved, filesSaved: false, filesFailed: true }).label).toBe("Files missing");
   });
 
   it("summarises sync state", () => {

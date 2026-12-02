@@ -122,7 +122,7 @@ describe("VaultGate", () => {
     await act(async () => button("Create vault").click());
     await until(() => text().includes("Save your recovery key"));
     expect(text()).not.toContain("Secret app content");
-    const groups = [...container.querySelectorAll("ol li")].map((li) => li.textContent ?? "");
+    const groups = [...container.querySelectorAll("ol li")].map((li) => li.lastChild?.textContent ?? "");
     expect(groups).toHaveLength(14);
 
     await act(async () => button("I've saved it").click());

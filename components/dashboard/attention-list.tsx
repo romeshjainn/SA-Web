@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, Clock, TriangleAlert } from "lucide-react";
 import type { ExpiringItem } from "@/lib/selectors";
-import { expiryToneClass, formatDate, plural } from "@/lib/format";
+import { expiryToneClass, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,18 +15,13 @@ type AttentionListProps = {
   limit?: number;
 } & React.ComponentProps<"section">;
 
-function relativeLabel(days: number) {
-  if (days === 0) return "Today";
-  return days > 0 ? `in ${plural(days, "day")}` : `${plural(-days, "day")} ago`;
-}
-
 export function AttentionList({ items, limit = 6, ...props }: AttentionListProps) {
   const [expanded, setExpanded] = useState(false);
   const hidden = Math.max(0, items.length - limit);
   const visible = expanded ? items : items.slice(0, limit);
 
   return (
-    <DashboardSection title="Needs attention" description="Expired, or due within your reminder window" {...props}>
+    <DashboardSection title="Renewals" description="Expired or expiring soon" {...props}>
       {items.length === 0 ? (
         <div className="flex items-center gap-3 px-4 pt-1 pb-4 md:px-5 md:pb-5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
@@ -36,7 +31,7 @@ export function AttentionList({ items, limit = 6, ...props }: AttentionListProps
         </div>
       ) : (
         <>
-          <ul id="attention-items" className="px-2 pb-2 md:px-3 md:pb-3">
+          <ul id="attention-items" className="list-in px-2 pb-2 md:px-3 md:pb-3">
             {visible.map((item) => {
               const Icon = item.icon;
               const expired = item.status.tone === "expired";
@@ -46,7 +41,7 @@ export function AttentionList({ items, limit = 6, ...props }: AttentionListProps
                     href={item.href}
                     className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", expiryToneClass[item.status.tone])}>
                       <Icon className="size-5" aria-hidden />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
@@ -54,18 +49,15 @@ export function AttentionList({ items, limit = 6, ...props }: AttentionListProps
                       <span className="truncate text-xs text-muted-foreground">{item.subtitle}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">
-                      <Badge
-                        variant={expired ? "destructive" : "outline"}
-                        className={cn(!expired && "border-transparent", !expired && expiryToneClass.soon)}
-                      >
-                        {expired ? "Expired" : "Expiring"}
+                      <Badge className={cn(expiryToneClass[item.status.tone])}>
+                        {expired ? <TriangleAlert aria-hidden /> : <Clock aria-hidden />}
+                        {item.status.label}
                       </Badge>
                       <time
                         dateTime={item.date}
-                        title={formatDate(item.date)}
                         className="font-mono text-xs text-muted-foreground tabular-nums"
                       >
-                        {relativeLabel(item.status.days)}
+                        {formatDate(item.date)}
                       </time>
                     </span>
                   </Link>

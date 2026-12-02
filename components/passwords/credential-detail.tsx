@@ -58,18 +58,21 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
   const warnings = [
     health?.weak && {
       title: "This password is weak",
-      body: `${getStrength(credential.password).feedback ?? "It's short or easy to guess."} Generate a stronger one and change it on the site.`,
+      body: `${getStrength(credential.password).feedback ?? "It's easy to guess."} Generate a stronger one and change it on the site.`,
       tone: "text-destructive",
+      surface: "bg-destructive/10",
     },
     health?.reused && {
       title: "This password is reused",
       body: `${reusedNames.length > 0 ? `${reusedNames.slice(0, 3).join(", ")}${reusedNames.length > 3 ? ` and ${reusedNames.length - 3} more` : ""} ${reusedNames.length === 1 ? "uses" : "use"} the same password.` : "Another login uses the same password."} If one site leaks, the others are at risk too.`,
       tone: "text-warning",
+      surface: "bg-warning/10",
     },
     health?.old && {
       title: "This password is old",
       body: `Changed ${ageYears > 1 ? `over ${ageYears} years` : `more than ${PASSWORD_MAX_AGE_DAYS} days`} ago. Consider changing it, especially for banking and email.`,
       tone: "text-muted-foreground",
+      surface: "bg-muted",
     },
   ].filter((warning) => warning !== undefined && warning !== false);
 
@@ -109,7 +112,7 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
     >
       <div className="space-y-4">
         {warnings.map((warning) => (
-          <div key={warning.title} className="flex items-start gap-3 rounded-xl border bg-card p-3">
+          <div key={warning.title} className={cn("flex items-start gap-3 rounded-xl p-3", warning.surface)}>
             <ShieldAlert className={cn("mt-0.5 size-4 shrink-0", warning.tone)} aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{warning.title}</p>
@@ -119,7 +122,7 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
         ))}
         {warnings.length > 0 && (
           <Button variant="outline" className="h-11 w-full md:h-9" onClick={onEdit}>
-            Change password
+            Update saved password
           </Button>
         )}
 
@@ -193,7 +196,7 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
 
         <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <Lock className="size-3.5" aria-hidden />
-          Stored only in your vault
+          Encrypted in your vault
         </p>
       </div>
     </DetailOverlay>
