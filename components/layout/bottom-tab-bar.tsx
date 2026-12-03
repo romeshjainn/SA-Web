@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isActivePath, navItemByHref } from "@/lib/nav";
+import { isActivePath, navItemByHref, sectionAddItem } from "@/lib/nav";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
 import { MobileNavSheet } from "@/components/layout/mobile-nav";
 
@@ -17,6 +17,9 @@ const tabs = [
 
 const tabClass =
   "flex min-h-14 w-full flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground";
+
+const addClass =
+  "press flex size-14 items-center justify-center rounded-full bg-linear-to-br from-hero-from to-hero-to text-hero-foreground shadow-popover outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function BottomTabBar() {
   const pathname = usePathname();
@@ -41,21 +44,24 @@ export function BottomTabBar() {
     );
   };
 
+  const sectionAdd = sectionAddItem(pathname);
   const hideAdd = pathname.startsWith("/settings") || pathname.startsWith("/money/update");
 
   return (
     <>
     {!hideAdd && (
       <div className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden">
-        <QuickAddMenu side="top" align="end">
-          <button
-            type="button"
-            aria-label="Add to Vault"
-            className="press flex size-14 items-center justify-center rounded-full bg-linear-to-br from-hero-from to-hero-to text-hero-foreground shadow-popover outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
+        {sectionAdd ? (
+          <Link href={sectionAdd.href} scroll={false} aria-label={sectionAdd.label} className={addClass}>
             <Plus className="size-6" aria-hidden />
-          </button>
-        </QuickAddMenu>
+          </Link>
+        ) : (
+          <QuickAddMenu side="top" align="end">
+            <button type="button" aria-label="Add to Vault" className={addClass}>
+              <Plus className="size-6" aria-hidden />
+            </button>
+          </QuickAddMenu>
+        )}
       </div>
     )}
     <nav

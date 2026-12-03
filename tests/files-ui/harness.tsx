@@ -71,3 +71,8 @@ export function click(element: HTMLElement) {
     element.click();
   });
 }
+
+globalThis.IntersectionObserver ??= class {
+  observe() {}
+  disconnect() {}
+} as unknown as typeof IntersectionObserver;

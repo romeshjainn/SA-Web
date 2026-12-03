@@ -66,7 +66,7 @@ export function ShareViewer({ token }: { token: string }) {
             const decrypted = await fetchShareFile(key, file, signedUrl);
             const objectUrl = URL.createObjectURL(decrypted.blob);
             urlsRef.current.push(objectUrl);
-            next = { state: "ready", url: objectUrl };
+            next = { state: "ready", url: objectUrl, blob: decrypted.blob };
           } catch {
             next = { state: "error" };
           }

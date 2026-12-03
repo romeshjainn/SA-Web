@@ -209,9 +209,9 @@ describe("total money overview", () => {
     await type("money-limit", "5000");
     await submit("money-form");
     expect(vault().creditCards).toMatchObject([{ nickname: "Travel", outstanding: 300, creditLimit: 5000 }]);
-    expect(total()).toContain("Total money you own₹1,000.00");
-    expect(total()).toContain("You owe on cards₹300.00");
-    expect(total()).toContain("Left after cards₹700");
+    expect(total()).toContain("You have₹1,000.00");
+    expect(total()).toContain("You owe on cards−₹300.00");
+    expect(total()).toContain("Left after paying your cards₹700");
     expect(container.querySelector("#cards")!.textContent).toContain("₹4,700.00 available");
   });
 
@@ -367,7 +367,8 @@ describe("updating from the account and card screens", () => {
   it("works for a card without a number or billing dates", async () => {
     await render(<CreditCardsView />, [], [bare]);
     expect(container.textContent).toContain("₹600.00 available");
-    await click(row("outstanding-by-card"));
+    expect(container.querySelector("[role=tablist][data-slot=tabs-list]")).toBeNull();
+    await click([...container.querySelectorAll<HTMLElement>("#strip-panel button")].find((el) => el.textContent?.startsWith("Update"))!);
     await type("balance-c1", "900");
     await key("balance-c1", "Enter");
     expect(container.textContent).toContain("₹100.00 available");

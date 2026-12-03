@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { FileText, ImageIcon, Link2, Paperclip, X } from "lucide-react";
+import { Link2, Paperclip, X } from "lucide-react";
 import type { DocumentFile } from "@/lib/types";
 import { formatFileSize } from "@/lib/format";
 import { domainOf } from "@/lib/notes";
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { inputClass } from "@/components/common/form-field";
 import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
+import { FileThumbnail } from "@/components/files/file-thumbnail";
+import { FileViewer } from "@/components/files/file-viewer";
 import { UploadRow } from "@/components/files/upload-row";
 import { useAttachmentActions } from "@/components/files/use-attachment-actions";
 import { useUploadQueue } from "@/components/files/use-upload-queue";
@@ -39,6 +41,7 @@ export function ReminderAttachmentsField({
   onBusyChange,
 }: ReminderAttachmentsFieldProps) {
   const id = useId();
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef(files);
@@ -98,11 +101,17 @@ export function ReminderAttachmentsField({
       {(files.length > 0 || urls.length > 0 || queue.entries.length > 0) && (
         <ul className="space-y-2">
           {files.map((file) => {
-            const Icon = file.kind === "pdf" ? FileText : ImageIcon;
             return (
-              <li key={file.id} className="flex min-w-0 items-center gap-3 rounded-lg border bg-card py-1 pr-1 pl-3">
-                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
+              <li key={file.id} className="flex min-w-0 items-center gap-3 rounded-lg border bg-card p-1">
+                <button
+                  type="button"
+                  aria-label={`Preview ${file.name}`}
+                  onClick={() => setViewingId(file.id)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <FileThumbnail file={file} />
+                  <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
+                </button>
                 <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{formatFileSize(file.sizeKb)}</span>
                 <Button
                   type="button"
@@ -204,6 +213,7 @@ export function ReminderAttachmentsField({
           {linking ? "Cancel link" : "Link"}
         </Button>
       </div>
+      <FileViewer files={files} activeId={viewingId} onActiveChange={setViewingId} />
     </fieldset>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef } from "react";
-import { Download, FileUp, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Download, Expand, FileUp, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentFile, VehicleDocument } from "@/lib/types";
 import { formatDate, formatFileSize, getExpiryStatus, plural } from "@/lib/format";
@@ -11,6 +11,7 @@ import { DetailOverlay } from "@/components/common/detail-overlay";
 import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
 import { downloadActionFor } from "@/components/files/download-action";
 import { FilePreviewFrame } from "@/components/files/file-preview-frame";
+import { FileViewer } from "@/components/files/file-viewer";
 import { TransferBar } from "@/components/files/transfer-bar";
 import { transferLabel } from "@/components/files/transfer-label";
 import { useFilePreview } from "@/components/files/use-file-preview";
@@ -40,6 +41,7 @@ export function DocumentPreviewSheet({
   onDelete,
 }: DocumentPreviewSheetProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const preview = useFilePreview(open ? document?.file : undefined);
   const replacer = useReplaceFile({
     itemId,
@@ -135,8 +137,20 @@ export function DocumentPreviewSheet({
     >
       <div className="space-y-5">
         <div className="overflow-hidden rounded-xl border bg-subtle">
-          <div className="relative flex h-52 items-center justify-center sm:h-60">
+          <div className={cn("relative flex items-center justify-center", file.kind === "pdf" ? "h-80" : "h-52 sm:h-60")}>
             <FilePreviewFrame key={file.id} file={file} preview={preview} />
+            {preview.state.status === "ready" && preview.state.previewable && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="absolute top-2.5 right-2.5 size-11 bg-card md:size-8"
+                aria-label={`Open ${file.name} full screen`}
+                onClick={() => setViewingId(file.id)}
+              >
+                <Expand aria-hidden />
+              </Button>
+            )}
           </div>
           {replacing && (
             <div className="border-t bg-card px-3.5 py-2">
@@ -162,6 +176,7 @@ export function DocumentPreviewSheet({
           ))}
         </dl>
       </div>
+      <FileViewer files={[file]} activeId={open ? viewingId : null} onActiveChange={setViewingId} />
     </DetailOverlay>
   );
 }

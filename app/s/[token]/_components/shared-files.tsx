@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { AlertCircle, Download, FileText, ImageIcon, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, Download, Expand, FileText, ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SharedFile } from "@/lib/sharing/bundle";
+import { FileViewerDialog } from "@/components/files/file-viewer-dialog";
+import { PdfPages } from "@/components/files/pdf-pages";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export type SharedFileState = { state: "loading" } | { state: "ready"; url: string } | { state: "error" };
+export type SharedFileState = { state: "loading" } | { state: "ready"; url: string; blob: Blob } | { state: "error" };
 
 type SharedFilesProps = {
   files: SharedFile[];
@@ -58,7 +60,11 @@ function Preview({ file, state, onRetry }: { file: SharedFile; state: SharedFile
   }
 
   if (file.kind === "pdf") {
-    return <iframe src={state.url} title={file.name} className="size-full bg-card" referrerPolicy="no-referrer" />;
+    return (
+      <div className="flex size-full overflow-y-auto">
+        <PdfPages blob={state.blob} name={file.name} className="h-fit" />
+      </div>
+    );
   }
 
   if (broken) {
@@ -85,6 +91,7 @@ function Preview({ file, state, onRetry }: { file: SharedFile; state: SharedFile
 
 export function SharedFiles({ files, states, allowDownload, downloadingId, onDownload, onRetry }: SharedFilesProps) {
   const [activeId, setActiveId] = useState(files[0]?.id);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const active = files.find((file) => file.id === activeId) ?? files[0];
 
   if (!active) {
@@ -103,6 +110,18 @@ export function SharedFiles({ files, states, allowDownload, downloadingId, onDow
     <div className="overflow-hidden rounded-xl border bg-card">
       <div className={cn("relative bg-subtle", active.kind === "pdf" && activeState.state === "ready" ? "h-96 md:h-128" : "h-64 sm:h-72")}>
         <Preview key={active.id} file={active} state={activeState} onRetry={onRetry} />
+        {activeState.state === "ready" && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="absolute top-2.5 right-2.5 size-11 bg-card md:size-8"
+            aria-label={`Open ${active.name} full screen`}
+            onClick={() => setViewingId(active.id)}
+          >
+            <Expand aria-hidden />
+          </Button>
+        )}
       </div>
       <div className="flex items-center gap-3 border-t px-3.5 py-2.5">
         <ActiveIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -146,6 +165,16 @@ export function SharedFiles({ files, states, allowDownload, downloadingId, onDow
           })}
         </ul>
       )}
+
+      <FileViewerDialog
+        items={files}
+        activeId={viewingId}
+        onActiveChange={setViewingId}
+        renderItem={(id) => {
+          const file = files.find((item) => item.id === id);
+          return file && <Preview key={id} file={file} state={states[id] ?? { state: "loading" }} onRetry={onRetry} />;
+        }}
+      />
     </div>
   );
 }

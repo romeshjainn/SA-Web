@@ -62,6 +62,8 @@ vi.mock("@/lib/files/transport", async (importOriginal) => {
   };
 });
 
+vi.mock("@/components/files/pdf-pages", () => ({ PdfPages: ({ name }: { name: string }) => <div data-pdf={name} /> }));
+
 vi.mock("sonner", async () => {
   const { toastMock } = await import("./harness");
   return { toast: toastMock };
@@ -123,7 +125,7 @@ function docWith(files: DocumentFile[]): VaultDocument {
 
 function renderPreview(doc: VaultDocument) {
   vault.documents = [doc];
-  act(() => root.render(<DocumentPreview files={doc.files} tint="text-primary" empty={<p>No files</p>} />));
+  act(() => root.render(<DocumentPreview files={doc.files} empty={<p>No files</p>} />));
 }
 
 async function confirmDialog() {
@@ -133,17 +135,26 @@ async function confirmDialog() {
 }
 
 describe("DocumentPreview", () => {
-  it("decrypts and previews PDFs in an iframe and images in an img", async () => {
+  it("decrypts and previews PDFs page by page and images in an img", async () => {
     const pdf = await stored(makeFile(bytesWith(PDF_HEADER, 4000), "passport.pdf", "application/pdf"));
     const png = await stored(pngFile(3000, "photo.png"));
     renderPreview(docWith([pdf, png]));
 
     expect(container.querySelector('[role="status"]')).not.toBeNull();
-    await waitUntil(() => container.querySelector("iframe") !== null);
-    const iframe = container.querySelector("iframe")!;
-    expect(iframe.getAttribute("src")).toMatch(/^blob:test\//);
-    expect(iframe.title).toBe("passport.pdf");
-    expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
+    await waitUntil(() => container.querySelector("[data-pdf]") !== null);
+    expect(container.querySelector("[data-pdf]")!.getAttribute("data-pdf")).toBe("passport.pdf");
+    expect(container.querySelector("iframe")).toBeNull();
+    click(buttonByLabel(container, "Open passport.pdf full screen"));
+    await waitUntil(() => document.querySelector('[role="dialog"]') !== null);
+    const viewer = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(viewer.textContent).toContain("1 of 2");
+    click(buttonByLabel(viewer, "Zoom in"));
+    expect(buttonByLabel(viewer, "Zoom out").disabled).toBe(false);
+    act(() => void viewer.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(viewer.textContent).toContain("photo.png");
+    expect(buttonByLabel(viewer, "Zoom out").disabled).toBe(true);
+    click(buttonByLabel(viewer, "Close preview"));
+    await waitUntil(() => document.querySelector('[role="dialog"]') === null);
 
     click(buttonByLabel(container, "Preview photo.png"));
     await waitUntil(() => container.querySelector("img") !== null);
@@ -177,12 +188,12 @@ describe("DocumentPreview", () => {
     expect(container.querySelector("iframe")).toBeNull();
 
     const missing = { ...pdf, id: "9a1b2c3d-1111-4222-8333-944455556666" };
-    act(() => root.render(<DocumentPreview files={[missing]} tint="text-primary" empty={null} />));
+    act(() => root.render(<DocumentPreview files={[missing]} empty={null} />));
     await waitUntil(() => container.textContent!.includes("no longer available"));
 
     transport.tamper = undefined;
-    act(() => root.render(<DocumentPreview files={[pdf]} tint="text-primary" empty={null} />));
-    await waitUntil(() => container.querySelector("iframe") !== null);
+    act(() => root.render(<DocumentPreview files={[pdf]} empty={null} />));
+    await waitUntil(() => container.querySelector("[data-pdf]") !== null);
   });
 
   it("marks files without an attachment reference as unavailable", () => {
@@ -308,7 +319,7 @@ describe("VehicleDocuments", () => {
     vault.vehicles = [vehicle];
     act(() => root.render(<VehicleDocuments vehicle={vehicle} />));
     click(buttonByLabel(container, /Doc 0/));
-    await waitUntil(() => document.querySelector("iframe") !== null);
+    await waitUntil(() => document.querySelector("[data-pdf]") !== null);
     click(buttonByLabel(document.body, "Delete Doc 0"));
     await confirmDialog();
     await waitUntil(() => vault.save.mock.calls.length === 1);

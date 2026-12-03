@@ -104,6 +104,10 @@ beforeEach(() => {
   })) as typeof window.matchMedia;
   window.HTMLElement.prototype.scrollIntoView ??= () => undefined;
   window.HTMLElement.prototype.hasPointerCapture ??= () => false;
+  globalThis.IntersectionObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -347,7 +351,7 @@ describe("DocumentsView", () => {
     await click(byText(form, "button", /^More details/));
     await type(form.querySelector<HTMLInputElement>("input[id$='-holder']")!, "");
     await click(byText(form, "button", "Save changes"));
-    await waitFor(() => !container.textContent?.includes("Insurance policy · Asha Rao"));
+    await waitFor(() => !container.querySelector("[data-slot=document-row][aria-label='Open Star Health']")?.textContent?.includes("Asha Rao"));
     expect(container.textContent).toContain("Insurance policy");
     await act(async () => root.unmount());
     root = createRoot(container);
@@ -357,6 +361,53 @@ describe("DocumentsView", () => {
     await act(async () => uploads.onUploaded!(file("f-new", "rent_agreement.pdf")));
     expect(add.querySelector<HTMLInputElement>("input[id$='-title']")!.value).toBe("Rent agreement");
     expect(add.textContent).toContain("From gallery");
+  });
+
+  it("adds several documents to a set, links one, and stacks them", async () => {
+    await mount({ startAdding: true });
+    const blank = await waitForDialog("Add document");
+    await click(blank.querySelector("[id$='-type']")!);
+    await act(async () => {
+      blank.querySelector("[id$='-type']")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    const option = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((el) => el.textContent?.includes("Marksheet"))!;
+    await act(async () => {
+      option.focus();
+      option.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    const input = (name: string) => document.querySelector<HTMLInputElement>(`[role=dialog] input[id$='-${name}']`)!;
+    await type(input("title"), "Semester 1");
+    await type(input("number"), "R-1");
+    await type(input("set"), "B.Tech");
+    await click(byText(document, "button", "Link documents"));
+    await click([...document.querySelectorAll('[role="checkbox"]')].find((el) => el.textContent?.startsWith("PAN card"))!);
+    await click(byText(document, "button", "Save and add another"));
+    expect(toastMock.success).toHaveBeenCalledWith("Semester 1 added", expect.anything());
+
+    expect([input("title").value, input("number").value, input("set").value]).toEqual(["Semester 2", "", "B.Tech"]);
+    await click(byText(document, "button", "Save document"));
+    await waitFor(() => !document.querySelector('[role="dialog"][data-state="open"]'));
+
+    expect(rowTitles()).not.toContain("Semester 1");
+    await click(byLabel(container, "Open set B.Tech, 2 documents"));
+    expect(rowTitles().filter((title) => title?.startsWith("Semester"))).toEqual(["Semester 1", "Semester 2"]);
+
+    await click(byLabel(container, "Open Semester 1"));
+    const sheet = await waitForDialog("Related");
+    expect(sheet.textContent).toContain("PAN card");
+    await click(byText(sheet, "button", "Edit"));
+    await waitForDialog("Edit Semester 1");
+    await click(byLabel(document, "Unlink PAN card"));
+    await click(byText(document, "button", "Save changes"));
+    const after = await waitForDialog("No related items");
+    expect(after.textContent).toContain("Semester 1");
+  });
+
+  it("hides the number on a card until it is shown", async () => {
+    await mount();
+    expect(container.textContent).not.toContain("ABCPE1234F");
+    await click(byLabel(container, "Show PAN of PAN card"));
+    expect(container.textContent).toContain("ABCPE1234F");
   });
 
   it("deletes several documents at once and can undo it", async () => {

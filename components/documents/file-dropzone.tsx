@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowUp, Camera, FileText, ImageIcon, Plus, UploadCloud, X } from "lucide-react";
+import { ArrowUp, Camera, ImageIcon, Plus, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentFile } from "@/lib/types";
 import { formatFileSize } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
+import { FileThumbnail } from "@/components/files/file-thumbnail";
+import { FileViewer } from "@/components/files/file-viewer";
 import { UploadRow } from "@/components/files/upload-row";
 import { useAttachmentActions } from "@/components/files/use-attachment-actions";
 import { useUploadQueue } from "@/components/files/use-upload-queue";
@@ -19,6 +21,7 @@ type FileDropzoneProps = {
 
 export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProps) {
   const [dragging, setDragging] = useState(false);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const id = useId();
   const inputId = `${id}-files`;
   const cameraId = `${id}-camera`;
@@ -74,21 +77,25 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
       {hasFiles && (
         <ul className="grid gap-2 sm:grid-cols-2">
           {files.map((file, index) => {
-            const Icon = file.kind === "pdf" ? FileText : ImageIcon;
             return (
               <li
                 key={file.id}
                 className="flex min-w-0 items-center gap-3 rounded-lg border bg-card py-1.5 pr-1 pl-1.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-subtle text-muted-foreground">
-                  <Icon className="size-4" aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{file.name}</p>
-                  <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {file.kind === "pdf" ? "PDF" : "Image"} · {formatFileSize(file.sizeKb)}
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  aria-label={`Preview ${file.name}`}
+                  onClick={() => setViewingId(file.id)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <FileThumbnail file={file} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{file.name}</span>
+                    <span className="block font-mono text-xs text-muted-foreground tabular-nums">
+                      {file.kind === "pdf" ? "PDF" : "Image"} · {formatFileSize(file.sizeKb)}
+                    </span>
+                  </span>
+                </button>
                 {index > 0 && (
                   <Button
                     type="button"
@@ -204,7 +211,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
           <span className="mt-0.5 block text-xs text-muted-foreground">PDF or image · encrypted · up to 25 MB each</span>
         </span>
       </label>
-
+      <FileViewer files={files} activeId={viewingId} onActiveChange={setViewingId} />
     </fieldset>
   );
 }

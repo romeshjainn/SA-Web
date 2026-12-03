@@ -14,22 +14,24 @@ import {
   matchesDocumentQuery,
   missingParts,
   needsDocumentRenewal,
+  nextTitle,
   sortDocuments,
   type DocumentSort,
 } from "@/lib/document-types";
 import { formatDateTime, plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBackHandler } from "@/lib/native/back-navigation";
+import { hasLink } from "@/lib/relations";
 import { byId, isShareLive } from "@/lib/selectors";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
-import { DocumentCard } from "@/components/documents/document-card";
 import { ALL_TAGS, DocumentToolbar, type DocumentFilter } from "@/components/documents/document-toolbar";
 import { DocumentDetailSheet } from "@/components/documents/document-detail-sheet";
-import { DocumentForm } from "@/components/documents/document-form";
+import { DocumentList } from "@/components/documents/document-list";
+import { DocumentForm, type DocumentSubmit, type DocumentTemplate } from "@/components/documents/document-form";
 import { storedFileRef } from "@/components/files/attachment-ref";
 import { useDownloadFiles } from "@/components/files/use-download-files";
 import { ShareDocumentSheet } from "@/components/documents/share-document-sheet";
@@ -73,7 +75,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const [picked, setPicked] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel>(panelFor(initialId, startAdding));
   const [subjectId, setSubjectId] = useState<string | null>(initialId ?? null);
-  const [form, setForm] = useState<{ mode: "add" | "edit"; key: number }>({ mode: "add", key: 0 });
+  const [form, setForm] = useState<{ mode: "add" | "edit"; key: number; template?: DocumentTemplate }>({ mode: "add", key: 0 });
   const deleted = useRef(false);
   const [share, setShare] = useState<ShareTarget>({ ids: [], fromDetail: false, key: 0 });
   const [link, setLink] = useState({ initialId, startAdding });
@@ -189,9 +191,35 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     setPanel("detail");
   }
 
-  function openAdd() {
-    setForm((current) => ({ mode: "add", key: current.key + 1 }));
+  function openAdd(template?: DocumentTemplate) {
+    setForm((current) => ({ mode: "add", key: current.key + 1, template }));
     setPanel("add");
+  }
+
+  function templateFrom(doc: VaultDocument): DocumentTemplate {
+    const { type, holder, issuer, set, customTypeLabel } = doc;
+    const values: Record<string, string> = doc.values.course ? { course: doc.values.course } : {};
+    return { type, holder, issuer, set, customTypeLabel, values, title: nextTitle(doc.title) };
+  }
+
+  function addToSet(set: string) {
+    const last = documents
+      .filter((doc) => doc.set === set)
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))
+      .at(-1);
+    openAdd(last && templateFrom(last));
+  }
+
+  function syncLinks(id: string, linkedIds: string[]) {
+    const self = { collection: "documents" as const, id };
+    for (const doc of documents) {
+      if (doc.id === id || linkedIds.includes(doc.id)) continue;
+      if (hasLink(doc.links, self) || hasLink(byId(documents, id)?.links, { collection: "documents", id: doc.id })) {
+        actions.unlink(self, { collection: "documents", id: doc.id });
+      }
+    }
+    const refs = linkedIds.map((docId) => ({ collection: "documents" as const, id: docId }));
+    if (refs.length > 0) actions.link(self, refs);
   }
 
   function openEdit() {
@@ -226,11 +254,12 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
       .catch(() => undefined);
   }
 
-  function save(doc: VaultDocument) {
+  function save(doc: VaultDocument, { linkedIds, addAnother }: DocumentSubmit) {
     const editing = form.mode === "edit";
     const current = byId(documents, doc.id);
     const next: VaultDocument = current ? { ...doc, links: current.links, favorite: current.favorite } : doc;
     actions.save("documents", next);
+    syncLinks(doc.id, linkedIds);
     haptic("success");
     setSubjectId(doc.id);
     if (current) discardFiles(current.files.filter((file) => !next.files.some((kept) => kept.id === file.id)));
@@ -239,7 +268,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
       switchTo("detail");
     } else {
       toast.success(`${doc.title} added`, { description: plural(doc.files.length, "file") + " attached" });
-      closePanel();
+      if (addAnother) openAdd(templateFrom(doc));
+      else closePanel();
     }
   }
 
@@ -297,7 +327,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         tags={tags}
         tag={activeTag}
         onTagChange={changeTag}
-        onAdd={openAdd}
+        onAdd={() => openAdd()}
         selecting={selecting}
         onSelectingChange={setSelectMode}
       />
@@ -317,7 +347,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
 
       {documents.length === 0 ? (
         <EmptyState icon={FileText} title="No documents yet" description="Add your Aadhaar, PAN or passport to keep them one tap away.">
-          <Button onClick={openAdd} className="h-11 md:h-9">
+          <Button onClick={() => openAdd()} className="h-11 md:h-9">
             <Plus aria-hidden />
             Add document
           </Button>
@@ -335,23 +365,20 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
       ) : (
         <div className="space-y-5">
           {groups.map((group) => (
-            <section key={group.title ?? "all"} aria-label={group.title ?? "Documents"} className="space-y-1">
+            <section key={group.title ?? "all"} aria-label={group.title ?? "Documents"} className="space-y-3">
               {group.title && (
                 <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex items-baseline gap-2 bg-background py-2 text-sm font-semibold tracking-tight md:top-16">
                   {group.title}
                   <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{group.docs.length}</span>
                 </h3>
               )}
-              <ul className="list-in divide-y overflow-hidden rounded-xl border bg-card shadow-card">
-                {group.docs.map((doc) => (
-                  <DocumentCard
-                    key={doc.id}
-                    document={doc}
-                    selection={selecting ? (picked.includes(doc.id) ? "selected" : "unselected") : undefined}
-                    onOpen={() => open(doc.id)}
-                  />
-                ))}
-              </ul>
+              <DocumentList
+                documents={group.docs}
+                stacked={!selecting && !filtered}
+                selectedIds={selecting ? picked : undefined}
+                onOpen={open}
+                onAddToSet={addToSet}
+              />
             </section>
           ))}
         </div>
@@ -399,6 +426,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
           document={editing ? (subject ?? undefined) : undefined}
           holder={profile.name}
           tagSuggestions={tags}
+          template={editing ? undefined : form.template}
           onSubmit={save}
         />
       </FormOverlay>

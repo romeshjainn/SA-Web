@@ -82,6 +82,7 @@ function fieldsFor(state: VaultState, collection: LinkableCollection, item: Link
       return [
         { text: getDocumentType(doc.type).label, weight: 6 },
         { text: doc.customTypeLabel, weight: 6 },
+        { text: doc.set, weight: 5, label: "Set", snippet: true },
         { text: doc.holder, weight: 4, label: "Holder", snippet: true },
         { text: doc.issuer, weight: 4, label: "Issued by", snippet: true },
         { text: doc.number, weight: 5, label: "Document number", private: true, compact: true },

@@ -16,7 +16,6 @@ import {
   kindSyncsRenewal,
   renewalToneStyles,
   vehicleName,
-  vehicleTones,
   withKindExpiry,
   type Renewal,
 } from "@/lib/vehicles";
@@ -27,6 +26,7 @@ import { VehicleDocumentFormOverlay } from "@/components/vehicles/vehicle-docume
 import { LinkItemsPicker } from "@/components/relations/link-items-picker";
 import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
 import { fileErrorMessage } from "@/components/files/file-errors";
+import { FileThumbnail } from "@/components/files/file-thumbnail";
 import { UploadRow } from "@/components/files/upload-row";
 import { useAttachmentActions } from "@/components/files/use-attachment-actions";
 import { useUploadQueue } from "@/components/files/use-upload-queue";
@@ -49,7 +49,6 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
   const [dragging, setDragging] = useState(false);
   const [deletingId, setDeletingId] = useState<string>();
   const documents = vehicle.documents;
-  const tone = vehicleTones[vehicle.tone];
   const selected = documents.find((document) => document.id === selectedId);
   const editing = documents.find((document) => document.id === editingId);
   const renewals = getRenewals(vehicle);
@@ -141,7 +140,6 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
   }
 
   function documentRow(document: VehicleDocument) {
-    const Icon = documentKinds[document.kind].icon;
     const expiresOn = documentExpiry(vehicle, document);
     const expiry = getExpiryStatus(expiresOn);
     return (
@@ -154,9 +152,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
           }}
           className={cn(rowClass, "text-left outline-none transition-colors duration-150 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
         >
-          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg bg-current/10", tone)}>
-            <Icon className="size-4" aria-hidden />
-          </span>
+          <FileThumbnail file={document.file} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{document.title}</span>
             <span className="block truncate font-mono text-xs text-muted-foreground tabular-nums">

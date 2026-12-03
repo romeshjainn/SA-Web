@@ -1,21 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Download, FileText, ImageIcon, Loader2 } from "lucide-react";
+import { ChevronDown, Download, Expand, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentFile } from "@/lib/types";
 import { formatFileSize } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { FilePreviewFrame } from "@/components/files/file-preview-frame";
+import { FileThumbnail } from "@/components/files/file-thumbnail";
+import { FileViewer } from "@/components/files/file-viewer";
 import { useDownloadFiles } from "@/components/files/use-download-files";
 import { useFilePreview } from "@/components/files/use-file-preview";
 
 export function ReminderFile({ file }: { file: DocumentFile }) {
   const [open, setOpen] = useState(file.kind === "image");
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const preview = useFilePreview(open ? file : undefined);
   const download = useDownloadFiles();
-  const Icon = file.kind === "pdf" ? FileText : ImageIcon;
 
   async function save() {
     setDownloading(true);
@@ -35,7 +37,7 @@ export function ReminderFile({ file }: { file: DocumentFile }) {
           onClick={() => setOpen((value) => !value)}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <FileThumbnail file={file} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm">{file.name}</span>
             <span className="block font-mono text-xs text-muted-foreground tabular-nums">
@@ -47,6 +49,15 @@ export function ReminderFile({ file }: { file: DocumentFile }) {
             aria-hidden
           />
         </button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 text-muted-foreground md:size-9"
+          aria-label={`Open ${file.name} full screen`}
+          onClick={() => setViewingId(file.id)}
+        >
+          <Expand aria-hidden />
+        </Button>
         <Button
           variant="ghost"
           size="icon"
@@ -63,6 +74,7 @@ export function ReminderFile({ file }: { file: DocumentFile }) {
           <FilePreviewFrame file={file} preview={preview} />
         </div>
       )}
+      <FileViewer files={[file]} activeId={viewingId} onActiveChange={setViewingId} />
     </li>
   );
 }

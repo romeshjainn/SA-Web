@@ -22,6 +22,7 @@
 
 # copied from node_modules by scripts/copy-ocr-assets.mjs
 /public/ocr/*.wasm
+/public/pdfjs/
 
 # misc
 .DS_Store

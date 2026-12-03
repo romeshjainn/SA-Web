@@ -6,6 +6,7 @@ import { AlertCircle, FileX2, ImageOff, Loader2, Lock, RotateCw } from "lucide-r
 import { cn } from "@/lib/utils";
 import type { DocumentFile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { PdfPages } from "@/components/files/pdf-pages";
 import { TransferBar } from "@/components/files/transfer-bar";
 import { transferLabel } from "@/components/files/transfer-label";
 import type { FilePreview } from "@/components/files/use-file-preview";
@@ -71,12 +72,9 @@ export function FilePreviewFrame({ file, preview, className }: FilePreviewFrameP
       content = <Panel icon={ImageOff} title="No preview for this format" description="Download it to open it on your device." />;
     } else if (state.kind === "pdf") {
       content = (
-        <iframe
-          src={state.url}
-          title={file.name}
-          referrerPolicy="no-referrer"
-          className="size-full border-0 bg-card"
-        />
+        <div className="flex size-full overflow-y-auto">
+          <PdfPages blob={state.blob} name={file.name} className="h-fit" />
+        </div>
       );
     } else {
       content = (

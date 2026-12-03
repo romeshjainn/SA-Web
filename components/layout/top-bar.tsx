@@ -1,12 +1,12 @@
-import { Menu, Plus } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AccountButton } from "@/components/layout/account-button";
 import { CommandSearch } from "@/components/layout/command-search";
 import { MobileNavSheet } from "@/components/layout/mobile-nav";
 import { PageTitle } from "@/components/layout/page-title";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
-import { QuickAddMenu } from "@/components/layout/quick-add-menu";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { TopBarAdd } from "@/components/layout/top-bar-add";
 import { VaultSyncIndicator } from "@/components/layout/vault-sync-indicator";
 
 export function TopBar() {
@@ -23,12 +23,7 @@ export function TopBar() {
 
         <CommandSearch />
 
-        <QuickAddMenu>
-          <Button className="hidden h-9 gap-1.5 px-3 md:inline-flex">
-            <Plus aria-hidden />
-            Add
-          </Button>
-        </QuickAddMenu>
+        <TopBarAdd />
 
         <VaultSyncIndicator />
         <ThemeToggle />

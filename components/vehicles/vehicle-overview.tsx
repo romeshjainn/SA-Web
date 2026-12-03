@@ -8,12 +8,14 @@ import { getLicence } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
 import { formatKm, getRenewals, getSpecFields, licenceCover, renewalToneStyles, type Renewal } from "@/lib/vehicles";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
-import { DetailRows } from "@/components/vehicles/detail-rows";
+import { DetailRows, type DetailRow } from "@/components/vehicles/detail-rows";
 import { NeedsAttention } from "@/components/vehicles/needs-attention";
 import { VehicleDocuments } from "@/components/vehicles/vehicle-documents";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
 type VehicleOverviewProps = { vehicle: Vehicle; onEdit?: () => void } & React.ComponentProps<"div">;
+
+const saved = (rows: DetailRow[]) => rows.filter((row) => row.value);
 
 function RenewalMeta({ renewal }: { renewal?: Renewal }) {
   if (!renewal) return null;
@@ -29,6 +31,13 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
   const vehicleClass = registration.vehicleClass;
   const cover = licenceCover(licence && { classes: licence.values.classes, expired: getExpiryStatus(licence.expiresOn)?.tone === "expired" }, vehicleClass);
 
+  const serviceRows = saved([
+    { label: "Odometer", value: service.odometerKm !== undefined ? formatKm(service.odometerKm) : undefined, mono: true },
+    { label: "Last service", value: service.lastServiceOn && formatDate(service.lastServiceOn), mono: true },
+    { label: "Next service", value: service.nextServiceOn && formatDate(service.nextServiceOn), mono: true },
+    { label: "Workshop", value: service.workshop },
+  ]);
+
   return (
     <div className={cn("space-y-6", className)} {...props}>
       <NeedsAttention renewals={renewals} onEdit={onEdit} />
@@ -41,22 +50,24 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
         <h3 id="vehicle-details-heading" className="text-base font-semibold">
           Details
         </h3>
-        <DetailAccordion>
+        <DetailAccordion defaultValue={["registration"]}>
           <DetailAccordionSection value="registration" title="Registration" icon={FileBadge} meta={<RenewalMeta renewal={find("registration")} />}>
             <DetailRows
               rows={[
                 { label: "Registration number", value: vehicle.registrationNumber, copy: true },
-                { label: "Registering RTO", value: registration.rto },
-                { label: "Vehicle class", value: vehicleClass, mono: true },
-                { label: "Registered on", value: registration.registeredOn && formatDate(registration.registeredOn), mono: true },
-                { label: "Valid till", value: registration.validTill && formatDate(registration.validTill), mono: true },
                 { label: "Chassis number", value: registration.chassisNumber, sensitive: true },
                 { label: "Engine number", value: registration.engineNumber, sensitive: true },
+                { label: "Vehicle class", value: vehicleClass, mono: true },
+                { label: "Valid till", value: registration.validTill && formatDate(registration.validTill), mono: true },
                 { label: "Registered owner", value: ownership.owner },
-                { label: "Owner number", value: ownership.serial },
-                { label: "Purchased on", value: ownership.purchasedOn && formatDate(ownership.purchasedOn), mono: true },
-                { label: "Dealer", value: ownership.dealer },
-                { label: "Vehicle loan (hypothecation)", value: ownership.financer },
+                ...saved([
+                  { label: "Registering RTO", value: registration.rto },
+                  { label: "Registered on", value: registration.registeredOn && formatDate(registration.registeredOn), mono: true },
+                  { label: "Owner number", value: ownership.serial },
+                  { label: "Purchased on", value: ownership.purchasedOn && formatDate(ownership.purchasedOn), mono: true },
+                  { label: "Dealer", value: ownership.dealer },
+                  { label: "Vehicle loan (hypothecation)", value: ownership.financer },
+                ]),
               ]}
             />
             {vehicleClass && (
@@ -74,13 +85,15 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
           <DetailAccordionSection value="insurance" title="Insurance" icon={ShieldCheck} meta={<RenewalMeta renewal={find("insurance")} />}>
             <DetailRows
               rows={[
-                { label: "Insurer", value: insurance.provider },
                 { label: "Policy number", value: insurance.policyNumber, copy: true },
-                { label: "Plan", value: insurance.plan },
                 { label: "Valid till", value: insurance.validTill && formatDate(insurance.validTill), mono: true },
-                { label: "No-claim bonus", value: insurance.ncb, mono: true },
-                { label: "Insured value (IDV)", value: insurance.idv, mono: true },
-                { label: "Premium", value: insurance.premium, mono: true },
+                ...saved([
+                  { label: "Insurer", value: insurance.provider },
+                  { label: "Plan", value: insurance.plan },
+                  { label: "No-claim bonus", value: insurance.ncb, mono: true },
+                  { label: "Insured value (IDV)", value: insurance.idv, mono: true },
+                  { label: "Premium", value: insurance.premium, mono: true },
+                ]),
               ]}
             />
           </DetailAccordionSection>
@@ -91,34 +104,31 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
             ) : (
               <DetailRows
                 rows={[
-                  { label: "Certificate number", value: puc?.certificateNumber, copy: true },
                   { label: "Valid till", value: puc?.validTill && formatDate(puc.validTill), mono: true },
-                  { label: "Testing centre", value: puc?.centre },
+                  ...saved([
+                    { label: "Certificate number", value: puc?.certificateNumber, copy: true },
+                    { label: "Testing centre", value: puc?.centre },
+                  ]),
                 ]}
               />
             )}
           </DetailAccordionSection>
 
-          <DetailAccordionSection value="service" title="Service" icon={Wrench} meta={<RenewalMeta renewal={find("service")} />}>
-            <DetailRows
-              rows={[
-                { label: "Odometer", value: service.odometerKm !== undefined ? formatKm(service.odometerKm) : undefined, mono: true },
-                { label: "Last service", value: service.lastServiceOn && formatDate(service.lastServiceOn), mono: true },
-                { label: "Next service", value: service.nextServiceOn && formatDate(service.nextServiceOn), mono: true },
-                { label: "Workshop", value: service.workshop },
-              ]}
-            />
-          </DetailAccordionSection>
+          {serviceRows.length > 0 && (
+            <DetailAccordionSection value="service" title="Service" icon={Wrench} meta={<RenewalMeta renewal={find("service")} />}>
+              <DetailRows rows={serviceRows} />
+            </DetailAccordionSection>
+          )}
 
           <DetailAccordionSection value="specs" title="Specs" icon={Gauge}>
             <DetailRows
-              rows={[
+              rows={saved([
                 { label: "Variant", value: vehicle.variant },
                 { label: "Year", value: vehicle.year ? String(vehicle.year) : undefined, mono: true },
                 { label: "Fuel", value: vehicle.fuel },
                 { label: "Colour", value: vehicle.colour },
                 ...getSpecFields(vehicle.type, vehicle.fuel).map((spec) => ({ label: spec.label, value: vehicle.specs[spec.key] })),
-              ]}
+              ])}
             />
           </DetailAccordionSection>
 

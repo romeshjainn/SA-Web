@@ -249,7 +249,7 @@ export function getDocumentType(id: DocumentTypeId) {
   return documentTypes.find((type) => type.id === id) ?? documentTypes[documentTypes.length - 1];
 }
 
-export const DOCUMENT_LIMITS = { holder: 120, issuer: 120, number: 40, customTypeLabel: 40, field: 200 } as const;
+export const DOCUMENT_LIMITS = { holder: 120, issuer: 120, number: 40, customTypeLabel: 40, set: 60, field: 200 } as const;
 
 export const REMINDER_OPTIONS = [7, 15, 30, 60, 90, 180] as const;
 
@@ -402,6 +402,28 @@ export function allDocumentTags(docs: Pick<VaultDocument, "tags">[]) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
 }
 
+export function allDocumentSets(docs: Pick<VaultDocument, "set">[]) {
+  return [...new Set(docs.flatMap((doc) => doc.set ?? []))].sort((a, b) => a.localeCompare(b));
+}
+
+export function groupDocumentSets<T extends Pick<VaultDocument, "set" | "title">>(docs: T[]): { set?: string; docs: T[] }[] {
+  const groups: { set?: string; docs: T[] }[] = [];
+  for (const doc of docs) {
+    const group = doc.set ? groups.find((item) => item.set === doc.set) : undefined;
+    if (group) group.docs.push(doc);
+    else groups.push({ set: doc.set, docs: [doc] });
+  }
+  return groups.map((group) =>
+    group.docs.length > 1
+      ? { ...group, docs: [...group.docs].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })) }
+      : { docs: group.docs }
+  );
+}
+
+export function nextTitle(title: string) {
+  return /\d+$/.test(title) ? title.replace(/\d+$/, (digits) => String(Number(digits) + 1)) : title;
+}
+
 export function matchesDocumentQuery(doc: VaultDocument, query: string) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -415,6 +437,7 @@ export function matchesDocumentQuery(doc: VaultDocument, query: string) {
     doc.holder,
     doc.issuer,
     documentTypeLabel(doc),
+    doc.set,
     getDocumentType(doc.type).label,
     ...tags,
     ...Object.values(doc.values ?? {}),

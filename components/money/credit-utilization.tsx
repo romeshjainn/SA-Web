@@ -9,14 +9,14 @@ import { Amount } from "@/components/money/amount";
 type CreditUtilizationProps = { cards: CreditCard[]; show: boolean };
 
 export function CreditUtilization({ cards, show }: CreditUtilizationProps) {
-  const { limit, used, available, percent, uncounted } = creditUsage(cards);
+  const { limit, available, percent, uncounted } = creditUsage(cards);
   const tone = utilizationTone(percent);
 
   if (cards.length === 0) return null;
 
   if (limit === 0) {
     return (
-      <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-card md:px-6">
+      <p className="mt-1 text-sm text-muted-foreground">
         <Link href="/credit-cards" className="rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
           Add your card limits
         </Link>{" "}
@@ -26,32 +26,14 @@ export function CreditUtilization({ cards, show }: CreditUtilizationProps) {
   }
 
   return (
-    <section aria-labelledby="credit-utilization" className="space-y-3 rounded-xl border bg-card p-4 shadow-card md:p-6">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="credit-utilization" className="text-sm font-semibold tracking-tight">
-            Credit used
-          </h2>
-          <p className={cn("mt-0.5 text-xs", utilizationToneClass[tone] ?? "text-muted-foreground")}>{utilizationHint[tone]}</p>
-        </div>
-        <p className={cn("shrink-0 font-mono text-2xl font-semibold tracking-tight tabular-nums", utilizationToneClass[tone])}>{Math.round(percent)}%</p>
-      </div>
+    <div data-slot="credit-utilization" className="mt-2 max-w-xl space-y-1.5">
       <UtilizationMeter value={percent} label="Credit used" />
-      <dl className="grid gap-1.5 sm:grid-cols-3 sm:gap-3">
-        {[
-          { label: "Used", value: used },
-          { label: "Available", value: available },
-          { label: "Total limit", value: limit },
-        ].map((item) => (
-          <div key={item.label} className="flex items-baseline justify-between gap-3 sm:block">
-            <dt className="text-xs text-muted-foreground">{item.label}</dt>
-            <dd className="text-sm font-medium sm:mt-0.5 md:text-base">
-              <Amount value={item.value} show={show} />
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <p className="text-xs text-muted-foreground">
+        <span className={cn("font-medium", utilizationToneClass[tone])}>{Math.round(percent)}% of your credit used.</span>{" "}
+        <Amount value={available} show={show} /> available of <Amount value={limit} show={show} />.
+      </p>
+      <p className={cn("text-xs", utilizationToneClass[tone] ?? "text-muted-foreground")}>{utilizationHint[tone]}</p>
       {uncounted > 0 && <p className="text-xs text-muted-foreground">{plural(uncounted, "card")} without a limit not counted</p>}
-    </section>
+    </div>
   );
 }

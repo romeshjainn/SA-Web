@@ -30,6 +30,7 @@ import { DetailOverlay } from "@/components/common/detail-overlay";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { MaskedValue } from "@/components/common/masked-value";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
+import { DocumentFace } from "@/components/documents/document-face";
 import { DocumentPreview } from "@/components/documents/document-preview";
 
 type DocumentDetailSheetProps = {
@@ -96,6 +97,7 @@ export function DocumentDetailSheet({
   );
 
   const details: DetailItem[] = [
+    { label: "Set", value: doc.set },
     { label: "Name on document", value: doc.holder },
     ...config.fields.map((field) => ({
       label: field.label,
@@ -216,6 +218,8 @@ export function DocumentDetailSheet({
           </div>
         )}
 
+        <DocumentFace document={doc} revealed={false} />
+
         {doc.number && (
           <div className="rounded-xl border bg-subtle px-3.5 pt-3 pb-2">
             <p className="text-xs text-muted-foreground">{config.numberLabel}</p>
@@ -236,7 +240,6 @@ export function DocumentDetailSheet({
         <DocumentPreview
           key={doc.id}
           files={doc.files}
-          tint={config.tint}
           empty={
             <div className="rounded-xl border border-dashed bg-subtle px-4 py-6 text-center">
               <p className="text-sm font-medium">No files attached</p>

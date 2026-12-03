@@ -94,10 +94,7 @@ describe("VehicleForm", () => {
 
   it("opens the collapsed section that holds an invalid field and focuses it", () => {
     const onSave = vi.fn();
-    render(onSave);
-    type("make", "Tata");
-    type("model", "Nexon");
-    type("registrationNumber", "MH12AB1234");
+    render(onSave, { ...existing, service: { lastServiceOn: "2025-01-01", nextServiceOn: "2025-07-01", workshop: "" } });
     type("lastServiceOn", "01-06-2025");
     type("nextServiceOn", "01-05-2025");
     submit();
@@ -110,8 +107,15 @@ describe("VehicleForm", () => {
     expect(container.textContent).toContain("Needs a fix");
   });
 
-  it("uses the right input attributes for codes, numbers and money", () => {
+  it("asks a new vehicle only for the essentials", () => {
     render(vi.fn());
+    const names = [...container.querySelectorAll<HTMLElement>("[id^='vf-']")].map((el) => el.id.slice(3));
+    for (const name of ["make", "model", "registrationNumber", "chassisNumber", "engineNumber", "owner", "registrationValidTill", "policyNumber", "insuranceValidTill", "pucValidTill"]) expect(names).toContain(name);
+    for (const name of ["nickname", "variant", "year", "rto", "dealer", "plan", "idv", "premium", "odometerKm", "workshop", "pucCentre"]) expect(names).not.toContain(name);
+  });
+
+  it("uses the right input attributes for codes, numbers and money", () => {
+    render(vi.fn(), { ...existing, year: 2021, registration: { ...existing.registration, registeredOn: "2021-05-01" }, service: { ...existing.service, odometerKm: 10 } });
     const plate = input("registrationNumber");
     expect([plate.type, plate.getAttribute("autocomplete"), plate.getAttribute("autocapitalize")]).toEqual(["text", "off", "characters"]);
     expect(input("odometerKm").inputMode).toBe("numeric");
@@ -131,14 +135,8 @@ describe("VehicleForm", () => {
     type("registrationNumber", "22bh0042aa");
     blur("registrationNumber");
     expect(input("registrationNumber").value).toBe("22 BH 0042 AA");
-    type("year", "2023");
     type("chassisNumber", "ma3fjeb1s00123456");
     type("engineNumber", "00k12mn0123");
-    type("odometerKm", "42500");
-    blur("odometerKm");
-    expect(input("odometerKm").value).toBe("42,500");
-    type("idv", "1140000");
-    type("premium", "24860.5");
     submit();
     expect(onSave).toHaveBeenCalledTimes(1);
     const saved = onSave.mock.calls[0][0] as Vehicle;
@@ -146,19 +144,27 @@ describe("VehicleForm", () => {
       make: "Tata",
       model: "Nexon EV",
       registrationNumber: "22 BH 0042 AA",
-      year: 2023,
       registration: { chassisNumber: "MA3FJEB1S00123456", engineNumber: "00K12MN0123", vehicleClass: "LMV" },
-      insurance: { idv: "₹11,40,000", premium: "₹24,860.50", ncb: "" },
-      service: { odometerKm: 42500 },
     });
     expect(saved.id).toMatch(/^veh/);
   });
 
+  it("still edits extra details a vehicle already has", () => {
+    const onSave = vi.fn();
+    render(onSave, { ...existing, year: 2021, insurance: { ...existing.insurance, idv: "₹10,00,000", premium: "₹20,000" }, service: { ...existing.service, odometerKm: 10 } });
+    type("year", "2023");
+    type("odometerKm", "42500");
+    blur("odometerKm");
+    expect(input("odometerKm").value).toBe("42,500");
+    type("idv", "1140000");
+    type("premium", "24860.5");
+    submit();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ year: 2023, insurance: { idv: "₹11,40,000", premium: "₹24,860.50" }, service: { odometerKm: 42500 } });
+  });
+
   it("rejects a premium above the IDV and a bad plate", () => {
     const onSave = vi.fn();
-    render(onSave);
-    type("make", "Tata");
-    type("model", "Nexon");
+    render(onSave, { ...existing, insurance: { ...existing.insurance, idv: "₹10,00,000", premium: "₹20,000" } });
     type("registrationNumber", "ZZ12AB1234");
     type("idv", "50000");
     type("premium", "60000");
@@ -173,13 +179,13 @@ describe("VehicleForm", () => {
     const onSave = vi.fn();
     render(onSave, existing);
     expect(input("idv").value).toBe("about 11 lakh");
-    type("colour", "Titan Grey");
+    type("owner", "Asha Rao");
     submit();
     expect(onSave).toHaveBeenCalledTimes(1);
     const saved = onSave.mock.calls[0][0] as Vehicle;
     expect(saved).toMatchObject({
       id: "veh-1",
-      colour: "Titan Grey",
+      ownership: { owner: "Asha Rao" },
       registrationNumber: "OLD 77",
       registration: { chassisNumber: "abc" },
       insurance: { idv: "about 11 lakh", ncb: "35%" },

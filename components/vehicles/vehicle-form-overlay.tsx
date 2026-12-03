@@ -21,7 +21,7 @@ export function VehicleFormOverlay({ open, onOpenChange, vehicle, nextIndex, onS
       open={open}
       onOpenChange={onOpenChange}
       title={vehicle ? `Edit ${vehicleName(vehicle)}` : "Add vehicle"}
-      description={vehicle ? "Update details, renewal dates and custom fields." : "Start with the essentials. You can add the rest any time."}
+      description={vehicle ? "Update details and renewal dates." : "Just the essentials. Add RC, insurance and other papers after saving."}
       formId={FORM_ID}
       submitLabel={vehicle ? "Save changes" : "Add vehicle"}
     >

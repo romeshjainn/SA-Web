@@ -18,7 +18,7 @@ type FilesContext = {
 export type AttachmentPreviewState =
   | { status: "idle" }
   | { status: "loading"; progress: TransferProgress | null }
-  | { status: "ready"; url: string; mime: AttachmentMime; kind: AttachmentKind; previewable: boolean; size: number }
+  | { status: "ready"; url: string; blob: Blob; mime: AttachmentMime; kind: AttachmentKind; previewable: boolean; size: number }
   | { status: "error"; error: AttachmentError };
 
 export type UseAttachmentPreviewOptions = FilesContext & {
@@ -65,6 +65,7 @@ export function useAttachmentPreview(options: UseAttachmentPreviewOptions) {
           state: {
             status: "ready",
             url,
+            blob,
             mime: decrypted.mime,
             kind: decrypted.kind,
             previewable: isBrowserPreviewable(decrypted.mime),

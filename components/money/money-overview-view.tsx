@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { Eye, EyeOff, Plus, Zap } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { formatRelative } from "@/lib/format";
-import { getMoneySummary, type MoneyCategoryId } from "@/lib/money";
+import { getMoneySummary, type MoneyCategory, type MoneyCategoryId } from "@/lib/money";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
@@ -30,42 +29,76 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const editor = useMoneyEditor(startAdding);
   const { categories, total, outstanding, net, updatedOn, count, hasCards } = getMoneySummary(state);
 
+  const section = ({ id, label, icon, tint, kinds, entries }: MoneyCategory) => (
+    <MoneySection
+      key={id}
+      id={id}
+      label={label}
+      icon={icon}
+      tint={tint}
+      entries={entries}
+      emptyText={emptyText[id]}
+      show={show}
+      onEdit={editor.edit}
+      onDelete={editor.requestDelete}
+    >
+      {(id !== "cash" || entries.length === 0) && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 text-muted-foreground md:size-9"
+          aria-label={`Add to ${label}`}
+          onClick={() => editor.add(kinds)}
+        >
+          <Plus aria-hidden />
+        </Button>
+      )}
+    </MoneySection>
+  );
+
   return (
     <div className="space-y-4 md:space-y-6">
       <section aria-label="Total money" className="rounded-xl border bg-card p-4 shadow-card md:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">Total money you own</p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-sm text-muted-foreground">{hasCards ? "Left after paying your cards" : "You have"}</h2>
+            <p className="mt-1 text-3xl font-semibold tracking-tight wrap-anywhere md:text-4xl">
+              <Amount value={hasCards ? net : total} show={show} />
+            </p>
+          </div>
           <Button
             variant="ghost"
             size="icon"
-            className="-my-2 -mr-2 size-11 text-muted-foreground md:size-9"
+            className="-mt-2 -mr-2 size-11 shrink-0 text-muted-foreground md:size-9"
             aria-label={show ? "Hide amounts" : "Show amounts"}
             onClick={toggleShow}
           >
             {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
           </Button>
         </div>
-        <p className="mt-1 text-3xl font-semibold tracking-tight wrap-anywhere md:text-4xl">
-          <Amount value={total} show={show} />
-        </p>
-        {updatedOn && <p className="mt-1 text-xs text-muted-foreground">Last updated {formatRelative(updatedOn)}</p>}
 
         {hasCards && (
-          <dl className="mt-4 grid grid-cols-2 gap-3 border-t pt-3 sm:flex sm:gap-10">
-            <div className="min-w-0">
-              <dt className="text-xs text-muted-foreground">You owe on cards</dt>
-              <dd className="mt-0.5 text-sm font-medium wrap-anywhere md:text-base">
-                <Amount value={outstanding} show={show} />
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-xs text-muted-foreground">Left after cards</dt>
-              <dd className="mt-0.5 text-sm font-medium wrap-anywhere md:text-base">
-                <Amount value={net} show={show} />
-              </dd>
-            </div>
+          <dl className="mt-4 max-w-sm border-t pt-2">
+            {[
+              { label: "You have", value: total, sign: "" },
+              { label: "You owe on cards", value: outstanding, sign: "−" },
+            ].map((row) => (
+              <div key={row.label} className="flex items-baseline justify-between gap-4 py-1">
+                <dt className="text-sm">{row.label}</dt>
+                <dd className="text-sm wrap-anywhere">
+                  {row.sign && (
+                    <span aria-hidden className="mr-1.5 text-muted-foreground">
+                      {row.sign}
+                    </span>
+                  )}
+                  <Amount value={row.value} show={show} />
+                </dd>
+              </div>
+            ))}
           </dl>
         )}
+
+        {updatedOn && <p className="mt-3 text-xs text-muted-foreground">Last updated {formatRelative(updatedOn)}</p>}
 
         <div className="mt-4 flex gap-2">
           {count > 0 && (
@@ -85,57 +118,22 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
 
       <SmsSyncStatus />
 
-      <CreditUtilization cards={state.creditCards} show={show} />
+      <section aria-labelledby="money-have" className="space-y-3">
+        <h2 id="money-have" className="text-base font-semibold tracking-tight">
+          What you have
+        </h2>
+        <div className="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">{categories.filter((item) => item.id !== "cards").map(section)}</div>
+      </section>
 
-      <ul aria-label="Categories" className="list-in hidden gap-3 lg:grid lg:grid-cols-5">
-        {categories.map(({ id, label, icon: Icon, tint, total: amount }) => (
-          <li key={id} className="min-w-0 ">
-            <a
-              href={`#${id}`}
-              className="press block h-full rounded-xl border bg-card p-3 shadow-card outline-none hover:border-foreground/15 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring md:p-4"
-            >
-              <span className="flex items-center gap-2">
-                <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-md bg-current/10", tint)}>
-                  <Icon className="size-4" aria-hidden />
-                </span>
-                <span className="truncate text-xs font-medium text-muted-foreground">{id === "cards" ? "Cards (you owe)" : label}</span>
-              </span>
-              <span className="mt-2 block text-sm font-semibold tracking-tight wrap-anywhere md:text-base">
-                <Amount value={amount} show={show} />
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-
-      <div className="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">
-        {categories.map(({ id, label, icon, tint, kinds, entries }) => (
-          <MoneySection
-            key={id}
-            id={id}
-            label={label}
-            icon={icon}
-            tint={tint}
-            entries={entries}
-            emptyText={emptyText[id]}
-            show={show}
-            onEdit={editor.edit}
-            onDelete={editor.requestDelete}
-          >
-            {(id !== "cash" || entries.length === 0) && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11 text-muted-foreground md:size-9"
-                aria-label={`Add to ${label}`}
-                onClick={() => editor.add(kinds)}
-              >
-                <Plus aria-hidden />
-              </Button>
-            )}
-          </MoneySection>
-        ))}
-      </div>
+      <section aria-labelledby="money-owe" className="space-y-3">
+        <div>
+          <h2 id="money-owe" className="text-base font-semibold tracking-tight">
+            What you owe
+          </h2>
+          <CreditUtilization cards={state.creditCards} show={show} />
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">{categories.filter((item) => item.id === "cards").map(section)}</div>
+      </section>
 
       {editor.overlays}
     </div>

@@ -33,31 +33,9 @@ export default function CreditCardsLoading() {
         </div>
       </div>
 
-      <div className="space-y-4">
-        <Skeleton className="h-11 w-full md:h-9 md:w-60" />
-        <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-          <div className="space-y-4 rounded-xl border bg-card p-4 md:p-5">
-            <div className="space-y-2">
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className="h-8 w-44" />
-              <Skeleton className="h-3 w-48" />
-            </div>
-            <Skeleton className="h-1.5 w-full" />
-            <Skeleton className="h-3 w-56 max-w-full" />
-          </div>
-          <div className="space-y-3 rounded-xl border bg-card p-4 md:p-5">
-            <Skeleton className="h-4 w-36" />
-            {[0, 1, 2].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3">
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-3 w-24" />
-                </div>
-                <Skeleton className="h-4 w-16" />
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="space-y-3">
+        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="h-40 w-full rounded-xl" />
       </div>
     </div>
   );

@@ -127,6 +127,7 @@ export type VaultDocument = {
   updatedAt: string;
   tags?: string[];
   customTypeLabel?: string;
+  set?: string;
   reminderDays?: number;
   favorite?: boolean;
   links?: ItemRef[];

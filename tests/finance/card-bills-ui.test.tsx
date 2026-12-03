@@ -142,8 +142,8 @@ describe("money utilization", () => {
       creditCard("c2", undefined, { creditLimit: 100000, outstanding: 10000 }),
       creditCard("c3", undefined, { creditLimit: 0, outstanding: 10 }),
     ]);
-    const section = document.querySelector('[aria-labelledby="credit-utilization"]')!;
-    for (const text of ["35%", "₹70,000", "₹1,30,000", "₹2,00,000", "1 card without a limit not counted", "30%"]) expect(section.textContent).toContain(text);
+    const section = document.querySelector('[data-slot="credit-utilization"]')!;
+    for (const text of ["35%", "₹1,30,000", "₹2,00,000", "1 card without a limit not counted", "30%"]) expect(section.textContent).toContain(text);
     expect(section.querySelector('[role="meter"], [role="progressbar"]')!.getAttribute("aria-valuetext")).toBe("35% used");
   });
 });

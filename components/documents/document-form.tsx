@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, SlidersHorizontal } from "lucide-react";
+import { CalendarClock, CopyPlus, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { CustomField, DocumentFieldSpec, DocumentFile, DocumentTypeId, VaultDocument } from "@/lib/types";
 import {
   DOCUMENT_LIMITS,
   REMINDER_OPTIONS,
+  allDocumentSets,
   documentExpiryStatus,
   documentFieldInput,
   documentNumberRule,
@@ -30,7 +31,9 @@ import {
 } from "@/lib/validation";
 import { usePersonalDetails } from "@/lib/personal/context";
 import { documentFieldKey, documentNumberKey, documentPrefill, factsFor, isOwnerName, type PersonalFact } from "@/lib/personal/details";
+import { useVault } from "@/lib/vault-store";
 import { Accordion } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/common/date-picker";
@@ -40,16 +43,23 @@ import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
 import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { useAttachmentActions } from "@/components/files/use-attachment-actions";
 import { DISCARD_DESCRIPTION, useUnsavedChanges } from "@/components/common/form-overlay";
+import { DocumentLinksField } from "@/components/documents/document-links-field";
 import { DocumentTagsInput } from "@/components/documents/document-tags-input";
 import { FileDropzone } from "@/components/documents/file-dropzone";
+import { useRelations } from "@/components/relations/use-relations";
 import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
+
+export type DocumentTemplate = Pick<VaultDocument, "type" | "title" | "holder" | "issuer" | "values" | "customTypeLabel" | "set">;
+
+export type DocumentSubmit = { linkedIds: string[]; addAnother: boolean };
 
 type DocumentFormProps = {
   id: string;
   document?: VaultDocument;
   holder: string;
   tagSuggestions?: string[];
-  onSubmit: (document: VaultDocument) => void;
+  template?: DocumentTemplate;
+  onSubmit: (document: VaultDocument, options: DocumentSubmit) => void;
 };
 
 type Errors = Record<string, ValidationError | undefined>;
@@ -59,23 +69,30 @@ const numberClass = "h-12 font-mono text-base tracking-wider tabular-nums md:h-1
 
 const MORE_KEYS = ["holder", "issuer", "issuedOn", "tags"];
 
-export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubmit }: DocumentFormProps) {
+export function DocumentForm({ id, document, holder, tagSuggestions = [], template, onSubmit }: DocumentFormProps) {
   const details = usePersonalDetails();
+  const { documents } = useVault();
+  const { related } = useRelations(document ? { collection: "documents", id: document.id } : null);
+  const start = document ?? template;
   const [prefilled, setPrefilled] = useState<Record<string, PersonalFact>>({});
-  const [typeId, setTypeId] = useState<DocumentTypeId | undefined>(document?.type);
-  const [title, setTitle] = useState(document?.title ?? "");
-  const [customTypeLabel, setCustomTypeLabel] = useState(document?.customTypeLabel ?? "");
-  const [holderName, setHolderName] = useState(document?.holder ?? holder);
+  const [typeId, setTypeId] = useState<DocumentTypeId | undefined>(start?.type);
+  const [title, setTitle] = useState(start?.title ?? "");
+  const [customTypeLabel, setCustomTypeLabel] = useState(start?.customTypeLabel ?? "");
+  const [holderName, setHolderName] = useState(start?.holder ?? holder);
   const [number, setNumber] = useState(document?.number ?? "");
-  const [issuer, setIssuer] = useState(document?.issuer ?? "");
+  const [issuer, setIssuer] = useState(start?.issuer ?? "");
   const [issuedOn, setIssuedOn] = useState(document?.issuedOn ?? "");
   const [expiresOn, setExpiresOn] = useState(document?.expiresOn ?? "");
   const [reminder, setReminder] = useState(
     typeof document?.reminderDays === "number" ? String(document.reminderDays) : DEFAULT_REMINDER
   );
-  const [values, setValues] = useState<Record<string, string>>(document?.values ?? {});
+  const [values, setValues] = useState<Record<string, string>>(start?.values ?? {});
   const [customFields, setCustomFields] = useState<CustomField[]>(document?.customFields ?? []);
   const [files, setFiles] = useState<DocumentFile[]>(document?.files ?? []);
+  const [set, setSet] = useState(start?.set ?? "");
+  const [linkedIds, setLinkedIds] = useState<string[]>(() =>
+    related.filter((entry) => entry.linked && entry.ref.collection === "documents").map((entry) => entry.ref.id)
+  );
   const [tags, setTags] = useState<string[]>(document?.tags ?? []);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -83,6 +100,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
   const [fileTitle, setFileTitle] = useState("");
   const [focusTick, setFocusTick] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const addAnotherRef = useRef(false);
 
   const { remove } = useAttachmentActions();
   const removeRef = useRef(remove);
@@ -92,11 +110,15 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
 
   const unsavedFiles = files.filter((file) => !originalFileIds.has(file.id)).length;
   useUnsavedChanges(
-    { typeId, title, customTypeLabel, holderName, number, issuer, issuedOn, expiresOn, reminder, values, customFields, files, tags, uploading },
+    { typeId, title, customTypeLabel, holderName, number, issuer, issuedOn, expiresOn, reminder, values, customFields, files, tags, set, linkedIds, uploading },
     unsavedFiles > 0 || uploading
       ? `${DISCARD_DESCRIPTION} Files you uploaded here will be deleted from your vault.`
       : DISCARD_DESCRIPTION
   );
+
+  useEffect(() => {
+    if (template) formRef.current?.scrollIntoView?.({ block: "start" });
+  }, [template]);
 
   useEffect(() => {
     removeRef.current = remove;
@@ -198,6 +220,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
       issuedOn: validateIssueDate(issuedOn),
       expiresOn: validateExpiryDate(expiresOn, { issuedOn: issuedOn || undefined }),
       tags: validateTags(tags),
+      set: validateLength(set, DOCUMENT_LIMITS.set),
       files: uploading ? "Wait for uploads to finish, or cancel them" : null,
     };
     for (const field of config.fields) next[`field:${field.key}`] = validateDocumentField(field, values[field.key] ?? "");
@@ -211,6 +234,8 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const addAnother = addAnotherRef.current;
+    addAnotherRef.current = false;
     const next = validate();
     const failed = Object.entries(next).filter(([, message]) => message);
     setErrors(next);
@@ -231,26 +256,30 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
     );
     const cleanTags = normalizeTags(tags);
     submittedRef.current = true;
-    onSubmit({
-      ...document,
-      id: document?.id ?? newId("doc"),
-      type: typeId,
-      title: title.trim(),
-      customTypeLabel: isCustom && customTypeLabel.trim() ? customTypeLabel.trim() : undefined,
-      holder: holderName.trim(),
-      number: numberChanged ? rule.normalize(number) : (document?.number ?? ""),
-      issuer: issuer.trim(),
-      issuedOn: issuedOn || undefined,
-      expiresOn: expiresOn || undefined,
-      reminderDays: expiresOn ? reminderDays : undefined,
-      values: cleanValues,
-      customFields: customFields
-        .filter((field) => field.label.trim())
-        .map((field) => ({ ...field, label: field.label.trim(), value: field.value.trim() })),
-      files,
-      tags: cleanTags.length > 0 ? cleanTags : undefined,
-      updatedAt: nowIso(),
-    });
+    onSubmit(
+      {
+        ...document,
+        id: document?.id ?? newId("doc"),
+        type: typeId,
+        title: title.trim(),
+        customTypeLabel: isCustom && customTypeLabel.trim() ? customTypeLabel.trim() : undefined,
+        holder: holderName.trim(),
+        number: numberChanged ? rule.normalize(number) : (document?.number ?? ""),
+        issuer: issuer.trim(),
+        issuedOn: issuedOn || undefined,
+        expiresOn: expiresOn || undefined,
+        reminderDays: expiresOn ? reminderDays : undefined,
+        values: cleanValues,
+        customFields: customFields
+          .filter((field) => field.label.trim())
+          .map((field) => ({ ...field, label: field.label.trim(), value: field.value.trim() })),
+        files,
+        tags: cleanTags.length > 0 ? cleanTags : undefined,
+        set: set.trim() || undefined,
+        updatedAt: nowIso(),
+      },
+      { linkedIds, addAnother }
+    );
   }
 
   function renderField(field: DocumentFieldSpec) {
@@ -499,6 +528,42 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
         )}
       </div>
 
+      <FormField
+        id={`${id}-set`}
+        label="Set"
+        optional
+        hint="Keeps documents together, like all marksheets of one course."
+        error={errors.set}
+      >
+        {(control) => (
+          <>
+            <Input
+              {...control}
+              value={set}
+              list={`${id}-sets`}
+              placeholder="e.g. B.Tech marksheets"
+              autoComplete="off"
+              maxLength={DOCUMENT_LIMITS.set + 10}
+              onBlur={() => checkField("set", set)}
+              onChange={(event) => {
+                setSet(event.target.value);
+                clearError("set");
+              }}
+              className={inputClass}
+            />
+            <datalist id={`${id}-sets`}>
+              {allDocumentSets(documents).map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </>
+        )}
+      </FormField>
+
+      {documents.some((item) => item.id !== document?.id) && (
+        <DocumentLinksField documents={documents.filter((item) => item.id !== document?.id)} linkedIds={linkedIds} onChange={setLinkedIds} />
+      )}
+
       <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border bg-card px-4">
         <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal}>
           <div className="grid gap-4 pt-1 sm:grid-cols-2">
@@ -589,6 +654,21 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], onSubm
           </div>
         </DetailAccordionSection>
       </Accordion>
+
+      {!document && (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full md:h-9"
+          onClick={() => {
+            addAnotherRef.current = true;
+            formRef.current?.requestSubmit();
+          }}
+        >
+          <CopyPlus aria-hidden />
+          Save and add another
+        </Button>
+      )}
     </form>
   );
 }

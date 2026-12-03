@@ -5,7 +5,6 @@ import { CircleCheck, CreditCard as CardIcon, Gift, History, ListPlus, Pencil, P
 import { cn } from "@/lib/utils";
 import type { BankAccount, CardStatement, CreditCard } from "@/lib/types";
 import { expiryTextClass, formatDate, formatShortDate, lastFour } from "@/lib/format";
-import { bankFace, bankInitials } from "@/lib/banks";
 import { billToneClass, getCardBills, isOpenBill, statementsOf } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
 import { creditCardFace, formatCardNumber, getCardExpiry, networkLabels } from "@/lib/cards";
@@ -72,51 +71,33 @@ export function CreditCardDetails({
       className="space-y-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
       <section aria-label={`${card.nickname} overview`} className="rounded-xl border bg-card shadow-card">
-        <div className="space-y-4 p-4 md:p-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <span
-              aria-hidden
-              className={cn(
-                "flex size-12 shrink-0 items-center justify-center rounded-xl text-lg font-semibold tracking-tight text-face-foreground select-none",
-                bankFace(face.bank, face.bankName)
-              )}
-            >
-              {bankInitials(face.bank, face.bankName)}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h2 className="truncate text-base font-semibold tracking-tight">{card.nickname}</h2>
-                {expiry && expiry.tone !== "valid" && (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "shrink-0",
-                      expiryTextClass[expiry.tone]
-                    )}
-                  >
-                    {expiry.label}
-                  </Badge>
-                )}
-              </div>
-              <p className="truncate text-sm text-muted-foreground">
-                {[face.bankName, card.tier, card.network && networkLabels[card.network]].filter(Boolean).join(" · ")}
+        <div className="space-y-3 p-4 md:p-5">
+          <div className="flex items-center gap-2">
+            <h2 className="truncate text-base font-semibold tracking-tight">{card.nickname}</h2>
+            {expiry && expiry.tone !== "valid" && (
+              <Badge variant="outline" className={cn("shrink-0", expiryTextClass[expiry.tone])}>
+                {expiry.label}
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <EditableBalance entry={cardEntry(card)} label="You owe" show={showAmounts} />
+            {bills[0].tone === "idle" && card.outstanding > 0 && (
+              <Button variant="outline" className="h-11 shrink-0 px-3 md:h-9" onClick={() => onMarkPaid()}>
+                <CircleCheck aria-hidden />
+                Clear amount owed
+              </Button>
+            )}
+          </div>
+          {hasLimit && (
+            <div className="space-y-1.5">
+              <UtilizationMeter value={used} label={`${card.nickname} credit used`} />
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono tabular-nums">{amount(availableOf(card), showAmounts)}</span> available of{" "}
+                <span className="font-mono tabular-nums">{amount(card.creditLimit, showAmounts)}</span>
               </p>
             </div>
-          </div>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between lg:justify-start lg:gap-6">
-              <div className="min-w-0 sm:flex-1 lg:w-72 lg:flex-none">
-                <EditableBalance entry={cardEntry(card)} label="You owe" show={showAmounts} />
-              </div>
-              {bills[0].tone === "idle" && card.outstanding > 0 && (
-                <Button variant="outline" className="h-11 shrink-0 px-3 md:h-9" onClick={() => onMarkPaid()}>
-                  <CircleCheck aria-hidden />
-                  Clear amount owed
-                </Button>
-              )}
-            </div>
-            <CardActions face={face} name={card.nickname} onEdit={onEdit} onDelete={onDelete} className="lg:shrink-0" />
-          </div>
+          )}
         </div>
 
         <ul aria-label="Bills" className="divide-y border-t">
@@ -164,41 +145,32 @@ export function CreditCardDetails({
           })}
         </ul>
 
-        <div className={cn("grid border-t", hasLimit && "lg:grid-cols-2 lg:divide-x")}>
-          {hasLimit && (
-            <div className="space-y-1.5 p-4 md:p-5">
-              <div className="flex justify-between gap-3 text-xs">
-                <span className="text-muted-foreground">Credit used</span>
-                <span className="font-mono font-medium tabular-nums">{Math.round(used)}%</span>
-              </div>
-              <UtilizationMeter value={used} label={`${card.nickname} credit used`} />
-              <p className="truncate text-xs text-muted-foreground">
-                <span className="font-mono tabular-nums">{amount(availableOf(card), showAmounts)}</span> available of{" "}
-                <span className="font-mono tabular-nums">{amount(card.creditLimit, showAmounts)}</span>
-              </p>
-            </div>
-          )}
-
-          <dl className={cn("divide-y px-4 py-2 md:px-5", hasLimit && "border-t lg:border-t-0")}>
-            <SecretField
-              label="Card number"
-              value={digits}
-              display={formatCardNumber(digits)}
-              masked={`•••• •••• •••• ${lastFour(card.number)}`}
-              revealed={revealed}
-              onRevealedChange={onRevealedChange}
-            />
-            <CopyField label="Expiry" value={card.expiry} mono />
-          </dl>
-        </div>
       </section>
 
-      <RelatedItemsSection
-        hideImplicit={["bankAccounts"]}
-        item={{ collection: "creditCards", id: card.id }}
-        title="Related items"
-        className="rounded-xl border bg-card p-4 shadow-card md:p-5"
-      />
+      <section aria-label="Card details" className="rounded-xl border bg-card shadow-card">
+        <dl className="divide-y px-4 py-2 md:px-5">
+          <SecretField
+            label="Card number"
+            value={digits}
+            display={formatCardNumber(digits)}
+            masked={`•••• •••• •••• ${lastFour(card.number)}`}
+            revealed={revealed}
+            onRevealedChange={onRevealedChange}
+          />
+          <div className="divide-y">
+            <CopyField label="Expiry" value={card.expiry} mono />
+            <div className="flex min-h-12 flex-col justify-center py-2">
+              <dt className="text-xs text-muted-foreground">CVV</dt>
+              <dd className="mt-0.5">
+                <CvvValue value={card.cvv} />
+              </dd>
+            </div>
+          </div>
+        </dl>
+        <CardActions face={face} name={card.nickname} onEdit={onEdit} onDelete={onDelete} className="border-t p-3 md:px-5" />
+      </section>
+
+      <h3 className="pt-2 text-sm font-semibold tracking-tight">More details</h3>
 
       <DetailAccordion>
         <DetailAccordionSection value="billing" title="Billing" icon={ReceiptText} meta={card.autopay ? "Autopay on" : undefined}>
@@ -281,15 +253,9 @@ export function CreditCardDetails({
           </dl>
         </DetailAccordionSection>
 
-        <DetailAccordionSection value="card" title="Card details" icon={CardIcon}>
+        <DetailAccordionSection value="card" title="Card type and holder" icon={CardIcon}>
           <dl className="divide-y">
             <CopyField label="Cardholder name" value={card.holder} />
-            <div className="flex min-h-12 flex-col justify-center py-2">
-              <dt className="text-xs text-muted-foreground">CVV</dt>
-              <dd className="mt-0.5">
-                <CvvValue value={card.cvv} />
-              </dd>
-            </div>
             <div className="grid grid-cols-3 gap-x-4">
               <CopyField label="Network" value={card.network && networkLabels[card.network]} copyable={false} />
               <CopyField label="Card type" value={card.tier} copyable={false} />
@@ -314,6 +280,13 @@ export function CreditCardDetails({
           </DetailAccordionSection>
         )}
       </DetailAccordion>
+
+      <RelatedItemsSection
+        hideImplicit={["bankAccounts"]}
+        item={{ collection: "creditCards", id: card.id }}
+        title="Related items"
+        className="rounded-xl border bg-card p-4 shadow-card md:p-5"
+      />
     </div>
   );
 }

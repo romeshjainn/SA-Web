@@ -86,6 +86,18 @@
   --color-doc-voter: var(--doc-voter);
   --color-doc-certificate: var(--doc-certificate);
   --color-doc-marksheet: var(--doc-marksheet);
+  --color-id-paper: var(--id-paper);
+  --color-id-ink: var(--id-ink);
+  --color-id-pan: var(--id-pan);
+  --color-id-passport: var(--id-passport);
+  --color-id-gold: var(--id-gold);
+  --color-id-license: var(--id-license);
+  --color-id-voter: var(--id-voter);
+  --color-id-marksheet: var(--id-marksheet);
+  --color-id-certificate: var(--id-certificate);
+  --color-id-saffron: var(--id-saffron);
+  --color-id-green: var(--id-green);
+  --color-id-red: var(--id-red);
   --color-bank-hdfc: var(--bank-hdfc);
   --color-bank-sbi: var(--bank-sbi);
   --color-bank-icici: var(--bank-icici);
@@ -165,6 +177,19 @@
   --doc-voter: oklch(0.52 0.08 350);
   --doc-certificate: oklch(0.51 0.11 80);
   --doc-marksheet: oklch(0.5 0.07 150);
+
+  --id-paper: oklch(0.99 0.004 90);
+  --id-ink: oklch(0.25 0.02 262);
+  --id-pan: oklch(0.88 0.055 225);
+  --id-passport: oklch(0.27 0.07 268);
+  --id-gold: oklch(0.86 0.08 88);
+  --id-license: oklch(0.92 0.04 190);
+  --id-voter: oklch(0.96 0.018 350);
+  --id-marksheet: oklch(0.955 0.025 150);
+  --id-certificate: oklch(0.96 0.03 92);
+  --id-saffron: oklch(0.75 0.17 60);
+  --id-green: oklch(0.55 0.15 148);
+  --id-red: oklch(0.55 0.2 27);
 
   --bank-hdfc: oklch(0.46 0.1 258);
   --bank-sbi: oklch(0.5 0.1 232);
@@ -251,6 +276,13 @@
   --doc-voter: oklch(0.76 0.06 350);
   --doc-certificate: oklch(0.8 0.07 88);
   --doc-marksheet: oklch(0.77 0.06 150);
+
+  --id-paper: oklch(0.9 0.006 90);
+  --id-pan: oklch(0.8 0.055 225);
+  --id-license: oklch(0.84 0.04 190);
+  --id-voter: oklch(0.87 0.022 350);
+  --id-marksheet: oklch(0.87 0.03 150);
+  --id-certificate: oklch(0.88 0.035 92);
 
   --bank-hdfc: oklch(0.76 0.08 258);
   --bank-sbi: oklch(0.78 0.07 232);
@@ -358,6 +390,24 @@
   transition-property: scale, background-color, border-color, color, box-shadow;
   transition-duration: 150ms;
   &:active { scale: 0.98; }
+}
+
+@utility card-scroll {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: card-scroll linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+
+@keyframes card-scroll {
+  from {
+    opacity: 0.35;
+    scale: 0.92;
+    translate: 0 1.5rem;
+  }
 }
 
 @keyframes list-in {

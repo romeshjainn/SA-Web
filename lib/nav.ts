@@ -96,6 +96,12 @@ export function getNavItem(pathname: string) {
   return allNavItems.find((item) => isActivePath(pathname, item.href));
 }
 
+export function sectionAddItem(pathname: string): QuickAddItem | undefined {
+  const item = getNavItem(pathname);
+  if (!item?.addLabel) return undefined;
+  return { label: item.addLabel, href: `${item.href}?new=1`, icon: item.icon, tint: item.tint };
+}
+
 export function navItemByHref(href: string) {
   const item = allNavItems.find((entry) => entry.href === href);
   if (!item) throw new Error(`Unknown nav item: ${href}`);
