@@ -21,7 +21,7 @@ export function ReminderPrompt() {
   }
 
   return (
-    <div className="flex items-center gap-3 border-t bg-subtle px-4 py-2 md:px-5">
+    <div className="flex items-center gap-3 rounded-xl border bg-subtle px-4 py-2">
       <BellRing className="size-4 shrink-0 text-primary" aria-hidden />
       <p className="min-w-0 flex-1 text-xs text-muted-foreground">Get reminded before bills are due</p>
       <Button variant="outline" size="sm" className="h-11 px-3 md:h-8" onClick={turnOn}>

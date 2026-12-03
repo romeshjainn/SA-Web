@@ -167,6 +167,28 @@ export function isOpenBill(bill: CardBill) {
   return bill.tone !== "paid" && bill.tone !== "idle";
 }
 
+export function getOpenBills(cards: CreditCard[], today = todayIso()) {
+  return getBills(cards, today)
+    .filter(isOpenBill)
+    .sort((a, b) => (a.daysLeft ?? Number.MAX_SAFE_INTEGER) - (b.daysLeft ?? Number.MAX_SAFE_INTEGER));
+}
+
+const WARNING_BELOW_DAYS = 3;
+
+export type BillUrgency = "normal" | "warning" | "overdue";
+
+export function billUrgency({ card, daysLeft }: Pick<CardBill, "card" | "daysLeft">): BillUrgency {
+  if (daysLeft === undefined || daysLeft >= WARNING_BELOW_DAYS) return "normal";
+  return daysLeft < 0 && !card.autopay ? "overdue" : "warning";
+}
+
+export function daysLeftLabel({ card, daysLeft }: Pick<CardBill, "card" | "daysLeft">) {
+  if (daysLeft === undefined) return "No due date";
+  if (daysLeft === 0) return "Due today";
+  if (daysLeft > 0) return `${plural(daysLeft, "day")} left`;
+  return card.autopay ? "Check autopay" : `${plural(-daysLeft, "day")} overdue`;
+}
+
 export function needsAttention(bill: CardBill) {
   return bill.tone === "overdue" || bill.tone === "urgent" || bill.tone === "soon";
 }

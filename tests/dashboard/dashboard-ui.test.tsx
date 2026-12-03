@@ -138,7 +138,7 @@ describe("CommandSearch", () => {
 });
 
 describe("DashboardView", () => {
-  it("derives every number from the store and links attention items to the item", async () => {
+  it("derives every number from the store and links recent items", async () => {
     mocks.state = vaultState({
       documents: [doc("d1", { title: "Passport", expiresOn: "2026-12-09" }), doc("d2", { title: "PAN" })],
       bankAccounts: [account("a1")],
@@ -150,36 +150,21 @@ describe("DashboardView", () => {
     await render(<DashboardView />);
 
     const summary = container.querySelector('[aria-label="Summary"]')!;
-    expect(summary.textContent).toContain("1 expired");
-    expect(summary.textContent).toContain("1 expiring soon");
-    expect(summary.textContent).toContain("Security score");
+    for (const label of ["Bills due", "Security score", "Balance"]) expect(summary.textContent).toContain(label);
+    expect(summary.querySelectorAll("li")).toHaveLength(3);
+    expect(container.textContent).not.toContain("Renewals");
+    expect(container.textContent).not.toContain("Total money you own");
 
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("/documents?id=d1");
-    expect(hrefs).toContain("/credit-cards?id=cc1");
     expect(hrefs).toContain("/notes?id=n1");
     expect(container.textContent).toContain("Added · Notes");
-  });
-
-  it("collapses long attention lists behind a show-all toggle", async () => {
-    mocks.state = vaultState({
-      documents: Array.from({ length: 8 }, (_, index) => doc(`d${index}`, { title: `Doc ${index}`, expiresOn: `2026-12-${String(index + 1).padStart(2, "0")}` })),
-    });
-    await render(<DashboardView />);
-    const list = container.querySelector("#attention-items")!;
-    expect(list.querySelectorAll("li")).toHaveLength(4);
-    const toggle = buttonByText(container, "Show all 8");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    await act(async () => toggle.click());
-    expect(list.querySelectorAll("li")).toHaveLength(8);
-    expect(buttonByText(container, "Show fewer").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("shows the empty state with an add action when the vault is empty", async () => {
     mocks.state = vaultState();
     await render(<DashboardView />);
     expect(container.textContent).toContain("Nothing stored yet");
-    expect(container.textContent).toContain("Your vault is empty");
+    expect(container.querySelector('[aria-label="Summary"]')).toBeNull();
     expect(buttonByText(container, "Add item")).toBeDefined();
   });
 });

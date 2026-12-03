@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Holding } from "@/lib/types";
 import { BALANCE_HISTORY_LIMIT, withBankBalance, withHoldingAmount, withOutstanding } from "@/lib/balances";
-import { CASH_ID, canMove, getMoneySummary, getMoveSources, getMoveTargets, sumMoney } from "@/lib/money";
+import { CASH_ID, balancePercent, canMove, getMoneySummary, getMoveSources, getMoveTargets, sumMoney } from "@/lib/money";
 import { getCounts, totalItems } from "@/lib/selectors";
 import { account, creditCard } from "../relations/fixtures";
 import { vaultState } from "../dashboard/fixtures";
@@ -21,6 +21,13 @@ const state = vaultState(
 );
 
 describe("money totals", () => {
+  it("gives the share left after dues", () => {
+    expect(balancePercent({ total: 1000, net: 750 })).toBe(75);
+    expect(balancePercent({ total: 1000, net: 999 })).toBe(99);
+    expect(balancePercent({ total: 1000, net: -500 })).toBe(-50);
+    expect(balancePercent({ total: 0, net: -500 })).toBeUndefined();
+  });
+
   it("totals each category and everything together", () => {
     const { categories, total, outstanding, net } = getMoneySummary(state);
     expect(Object.fromEntries(categories.map((category) => [category.id, category.total]))).toEqual({

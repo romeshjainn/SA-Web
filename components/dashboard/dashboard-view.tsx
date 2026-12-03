@@ -3,19 +3,18 @@
 import { Plus, Vault } from "lucide-react";
 import { useItemMeta, useVault } from "@/lib/vault-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
-import { getCounts, getExpiringItems, getRecentItems, totalItems } from "@/lib/selectors";
-import { getBills, isOpenBill } from "@/lib/card-bills";
+import { getCounts, getRecentItems, totalItems } from "@/lib/selectors";
+import { billUrgency, getOpenBills } from "@/lib/card-bills";
 import { upcomingReminders } from "@/lib/important-dates";
+import { balancePercent, getMoneySummary } from "@/lib/money";
 import { securityScore } from "@/lib/security-score";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
-import { AttentionList } from "@/components/dashboard/attention-list";
 import { CategoryGrid } from "@/components/dashboard/category-grid";
 import { DUE_WINDOW_DAYS, DueRemindersCard } from "@/components/dashboard/due-reminders-card";
-import { HomeHero } from "@/components/dashboard/home-hero";
-import { MoneySummaryCard } from "@/components/dashboard/money-summary-card";
+import { HomeKpis, type HomeKpi } from "@/components/dashboard/home-kpis";
 import { RecentList } from "@/components/dashboard/recent-list";
 import { ReminderPrompt } from "@/components/dashboard/reminder-prompt";
 import { BillList } from "@/components/credit-cards/bill-list";
@@ -28,32 +27,52 @@ export function DashboardView() {
   const session = useVaultSession();
   const meta = useItemMeta();
   const now = useNow();
+  const today = useToday();
   const [show, toggleShow] = useShowAmounts();
   const billing = useBillActions();
-  const cardBills = getBills(state.creditCards, useToday()).filter(
-    (bill) => isOpenBill(bill) && bill.daysLeft !== undefined && bill.daysLeft <= DUE_WINDOW_DAYS
-  );
-  const reminders = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS);
-  const reminderBills = reminders.filter((reminder) => reminder.bill).length;
-  const expiring = getExpiringItems(state);
-  const expired = expiring.filter((item) => item.status.tone === "expired").length;
   const empty = totalItems(state) === 0;
   const recent = getRecentItems(state, meta);
 
+  const cardBills = getOpenBills(state.creditCards, today);
+  const otherBills = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS).filter((reminder) => reminder.bill).length;
+  const billCount = cardBills.length + otherBills;
+  const overdue = cardBills.filter((bill) => billUrgency(bill) === "overdue").length;
+  const warning = cardBills.filter((bill) => billUrgency(bill) === "warning").length;
+  const security = securityScore({
+    credentials: state.credentials,
+    hasRecoveryKey: session.hasRecoveryKey,
+    autoLockMinutes: session.autoLockMinutes,
+    stayUnlocked: session.stayUnlocked,
+  });
+  const money = getMoneySummary(state);
+  const balance = balancePercent(money);
+
+  const kpis: HomeKpi[] = [
+    {
+      label: "Bills due",
+      value: String(billCount),
+      note: overdue > 0 ? `${overdue} overdue` : warning > 0 ? `${warning} due soon` : billCount > 0 ? "None urgent" : "All clear",
+      href: cardBills.length === 0 && otherBills > 0 ? "#home-dates" : "#home-bills",
+      tone: overdue > 0 ? "destructive" : warning > 0 ? "warning" : undefined,
+    },
+    {
+      label: "Security score",
+      value: String(security.score),
+      note: security.label,
+      href: security.tips[0]?.href ?? "/settings/security",
+      tone: security.score < 50 ? "destructive" : security.score < 70 ? "warning" : undefined,
+    },
+    {
+      label: "Balance",
+      value: balance === undefined ? "–" : `${Math.max(0, balance)}%`,
+      note: balance === undefined ? "Add balances" : money.net < 0 ? "Dues are more" : "After dues",
+      href: "/money",
+      tone: money.net < 0 ? "destructive" : undefined,
+    },
+  ];
+
   return (
     <div className="space-y-6 md:space-y-8">
-      <HomeHero
-        firstName={state.profile.name.split(/\s+/)[0]}
-        empty={empty}
-        summary={{ bills: cardBills.length + reminderBills, dates: reminders.length - reminderBills, renewals: expiring.length, expired }}
-        security={securityScore({
-          credentials: state.credentials,
-          hasRecoveryKey: session.hasRecoveryKey,
-          autoLockMinutes: session.autoLockMinutes,
-          stayUnlocked: session.stayUnlocked,
-        })}
-      />
-
       {empty ? (
         <EmptyState icon={Vault} title="Nothing stored yet" description="Add your first document, card or password to see it here.">
           <QuickAddMenu align="center">
@@ -64,18 +83,17 @@ export function DashboardView() {
           </QuickAddMenu>
         </EmptyState>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-4">
-          <div id="home-bills" className="min-w-0 scroll-mt-20 space-y-4">
-            <DueRemindersCard />
-            <BillList cards={state.creditCards} show={show} limit={3} openOnly onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill}>
-              <ReminderPrompt />
-            </BillList>
-          </div>
-          <div className="min-w-0 space-y-6 lg:space-y-4">
-            <AttentionList id="home-renewals" items={expiring} limit={4} className="scroll-mt-20" />
-            <MoneySummaryCard show={show} onToggle={toggleShow} />
-          </div>
-        </div>
+        <>
+          <HomeKpis items={kpis} />
+          <DueRemindersCard />
+          {state.creditCards.length > 0 && (
+            <div id="home-bills" className="scroll-mt-20">
+              <BillList bills={cardBills} show={show} onToggleShow={toggleShow} limit={4} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill}>
+                <ReminderPrompt />
+              </BillList>
+            </div>
+          )}
+        </>
       )}
 
       <CategoryGrid counts={getCounts(state)} />

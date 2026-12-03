@@ -154,6 +154,10 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
   };
 }
 
+export function balancePercent({ total, net }: Pick<MoneySummary, "total" | "net">) {
+  return total > 0 ? Math.floor((net * 100) / total) : undefined;
+}
+
 export function getMoveTargets(state: MoneyState): MoneyEntry[] {
   const entries = getMoneySummary(state)
     .categories.filter((category) => category.id !== "cards")

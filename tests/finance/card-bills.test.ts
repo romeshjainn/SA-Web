@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { withOutstanding } from "@/lib/balances";
 import {
+  billUrgency,
+  daysLeftLabel,
   getBills,
   getCardBills,
   markStatementPaid,
@@ -19,6 +21,22 @@ const TODAY = "2026-12-10";
 const bill = { id: "b1", statementDate: "2026-12-05", dueDate: "2026-12-25", amount: 1200 };
 const card = (extra: Partial<CreditCard> = {}) => creditCard("c1", undefined, { outstanding: 5000, balanceUpdatedOn: "2026-12-08", ...extra });
 const first = (value: CreditCard, today = TODAY) => getCardBills(value, today)[0];
+
+describe("days left", () => {
+  it.each([
+    [3, false, "normal", "3 days left"],
+    [2, false, "warning", "2 days left"],
+    [1, true, "warning", "1 day left"],
+    [0, false, "warning", "Due today"],
+    [-1, false, "overdue", "1 day overdue"],
+    [-1, true, "warning", "Check autopay"],
+    [undefined, false, "normal", "No due date"],
+  ])("%s days, autopay %s", (daysLeft, autopay, urgency, label) => {
+    const value = { card: card({ autopay }), daysLeft };
+    expect(billUrgency(value)).toBe(urgency);
+    expect(daysLeftLabel(value)).toBe(label);
+  });
+});
 
 describe("bill status", () => {
   it("uses the statement amount, never the outstanding", () => {
