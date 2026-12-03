@@ -14,6 +14,7 @@ import { BackupExportDialog } from "@/components/settings/backup-export-dialog";
 import { BackupRestoreDialog } from "@/components/settings/backup-restore-dialog";
 import { STORAGE_QUOTA_BYTES, fetchStorageUsage } from "@/components/settings/backup-service";
 import { EraseDataButton } from "@/components/settings/erase-data-button";
+import { SampleDataButton } from "@/components/settings/sample-data-button";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { formatBytes, usageSegments } from "@/components/settings/settings-format";
@@ -128,6 +129,15 @@ export function DataSettings() {
       <p className="px-1 text-xs/5 text-muted-foreground">
         Only the backup files you download are guaranteed. Vault doesn&apos;t keep copies of them, so store one somewhere safe.
       </p>
+
+      <SettingsGroup title="Sample data">
+        <SettingRow
+          label="Add sample data"
+          description="Add made-up documents, logins, cards and more to edit later. Items already in your vault are never changed."
+        >
+          <SampleDataButton />
+        </SettingRow>
+      </SettingsGroup>
 
       <SettingsGroup title="Danger zone" tone="destructive">
         <SettingRow
