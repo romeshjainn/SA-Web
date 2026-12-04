@@ -162,3 +162,6 @@ behaviour; that `eraseAll` keeps profile, contacts and preferences as WP1 report
 | D-2 | **Approved.** `lib/nav.ts` is split into a primary-nav definition and a route registry. Every legacy href stays in the registry (`collectionMeta`, offline warming); new routes are added. Orchestrator-owned. |
 | D-3 | Confirmed allowed under the UI-composition rule. Privacy-safe snippets are mandatory. |
 | D-4 – D-7 | Accepted as P5 verification items; tracked in `qa/` once P5 starts. |
+| D-8 | **Approved.** Device-local, non-sensitive UI preferences (e.g. re-mask timeout, single-key shortcut toggle) may be kept in `localStorage`. `docs/ARCHITECTURE.md` already allows "non-sensitive device preferences" there. No vault data or sensitive values, and the data contract is unchanged. |
+| D-9 | **Approved.** Remove the PWA `orientation: "portrait-primary"` lock in `app/manifest.ts` (WCAG 1.3.4), together with the RomOS manifest rename. The Android shell's orientation is native (`android/`, out of scope); logged as a P5 check. |
+| D-10 | **Verified fact for undo design:** the store's undo expires only when the delete scheduled cleanup (files/shares) (`lib/vault-store-core.ts:706-713`); other undos never expire while the store is alive. Undo UI must follow this, not a fixed timer. |
