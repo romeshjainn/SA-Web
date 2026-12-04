@@ -25,6 +25,7 @@ Legend: **FE** = presentation-layer fix possible during P5 · **PROTECTED** = to
 | B16 | **`jointHolder` is stored and searchable but can't be seen or edited** | `lib/types.ts:246`; `vault-search.ts:116` | Minor | FE (owner decides keep/drop) |
 | B17 | **Undo toast (4 s) is shorter than the store's undo window (10 s)** | Sonner default; `lib/vault-store-core.ts:150` | Minor | FE (R-DEST) |
 | B18 | **"Add bill" with "Already paid" leaves outstanding unchanged** (may be intended) | `use-bill-actions.tsx:223-232` | ? | Owner decision |
+| B19 | **Pending file/share cleanups are cancelled on session end without running**, so deleted files may stay orphaned in storage (found in P2) | `lib/vault-store-core.ts:847-851` | Minor | PROTECTED (backend phase) |
 
 Owner decision requested at G1: should FE-class bugs be fixed **as part of the redesign** (P5, recommended, since most are rebuilt anyway),
 or as separate work? PROTECTED items (B2, B15 conversion) wait for explicit approval or the backend phase. Meanwhile the redesigned UI must

@@ -1,11 +1,12 @@
 # Low-fidelity wireframes
 
-Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04
+Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04 · **Revised 2026-12-04 (brief 02b)**: word labels on row actions, Add out of the copy column,
+one chip row + Filters, no amounts in the Vault, bills only in Money, CVV separated, Open site on passwords, Mark paid as a labelled trailing button, privacy switch, T3 validates on press.
 **Monochrome, structure only.** No colour, type, brand or spacing decisions. Widths are indicative (phone ≈ 40 columns = 375 px; desktop ≈ 100
 columns = 1280 px). All data is fictional. Privacy mode is **on** in every frame unless noted.
 
 Legend: `[Button]` tappable button · `(•)` control · `▸` opens · `⧉` copy · `◉` reveal · `⋯` overflow · `•••• 4821` masked S2 · `₹ ••••` masked S3 ·
-`••••••••` S1 · `[⌕ …]` search field · `▔▔` sticky edge.
+`••••••••` S1 · `[⌕ …]` search field · `▔▔` sticky edge (unsticks on short screens) · `‖` divider/gap before CVV · `[Privacy on ●]` the privacy switch.
 
 ---
 
@@ -13,50 +14,55 @@ Legend: `[Button]` tappable button · `(•)` control · `▸` opens · `⧉` co
 
 ```
 ┌──────────────────────────────────────┐
-│ RomOS              (◉ Hidden) ⟳  (RJ)│  top bar: privacy state, sync, avatar
+│ RomOS          [Privacy on ●]  ⟳ (RJ)│  top bar: privacy switch, sync, avatar
 ├──────────────────────────────────────┤
-│ [⌕ Search everything               ] │  → /search (keyboard up)
-│                                      │
-│ QUICK ACCESS                Edit pins│
-│ ┌──────────────────────────────────┐ │
-│ │ ◆ Gmail          ravi@…   [⧉U][⧉P]│ │  pinned login: copy user / password
-│ │ ◆ HDFC NetBanking ravi01  [⧉U][⧉P]│ │
-│ │ ▣ PAN card   •••• 234F     [⧉ No.]│ │  pinned document
-│ │ ▭ HDFC Regalia •••• 4821          │ │  recently used card
-│ │   [⧉ Number] [⧉ 12/28] [⧉ CVV]    │ │  action strip
-│ │ ✎ Wi-Fi home   Note hidden        │ │  pinned note (privacy on)
-│ └──────────────────────────────────┘ │
+│ QUICK ACCESS                Edit pins│  no search field: the Search tab owns E1
+│ Pinned                               │
+│ ◆ Gmail          ravi@…              │
+│        [⧉ Username] [⧉ Password]     │  word labels
+│ ▣ PAN card   •••• 234F               │
+│        [◉ Show number] [⧉ Number]    │
+│ ▭ SBI Savings · Primary •••• 1234    │  primary bank account, by default
+│   [⧉ Account no.] [⧉ IFSC] [⧉ All]   │
+│ Recently used                        │
+│ ▭ HDFC Regalia •••• 4821             │  order frozen while Home is visible
+│   [⧉ Number] [⧉ Expiry 12/28] ‖ [⧉ CVV]
 │                                      │
 │ NEEDS YOU                            │
 │ Overdue and due today                │
-│ (○) Electricity bill  ₹ ••••  Today  │  (○) = Mark paid
-│ (○) Regalia card bill ₹ •••• 2d late │
+│ Electricity bill · Bill              │
+│   ₹ •••• · Today         [Mark paid] │  trailing, labelled
+│ Regalia card bill · Card · Autopay   │
+│   ₹ •••• · 2 d late      [Mark paid] │
+│   Show all 3 → Money › Bills & dues  │
 │ Expiring soon                        │
 │  ▸ Car insurance · expires in 12 days│  display only, no "remind me"
 │ Security · Score 72                  │
 │  ▸ 3 weak passwords          [Fix]   │
 │                                      │
-│ Net after card dues   ₹ ••••    ▸    │  → /money
-│ Updated 3 days ago  [Update balances]│  → /money/update
-│                                  (+) │  FAB: capture
+│ Net after card dues ₹ •••• [◉ Show]  │  single-value reveal; line → /money
+│ Last changed 3 days ago              │
+│                    [Update balances] │  → /money/update
+│ [+ Add]                              │  capture, left-aligned (never over copy)
 ├──────────────────────────────────────┤
 │  ⌂ Home   ▤ Vault   ₹ Money   ⌕ Search│  tab bar (4)
 └──────────────────────────────────────┘
 ```
-Empty attention → "Nothing needs you" (one line). Empty vault → welcome block: "Add your first…" [Login] [Card] [Document] [Note] + "or add sample data".
+Empty "Needs you" → "Nothing needs you" (one line). Empty vault → welcome block: "Add your first…" [Login] [Card] [Document] [Note] + "or add sample data".
+While a toast is visible it sits directly above the tab bar and the content gets matching bottom padding.
 
 ## W2. Desktop shell + Home (S-SHELL, S-HOME at 1280)
 
 ```
 ┌────────────────────┬───────────────────────────────────────────────────────────────────────────────┐
-│ RomOS          [«] │ Home                                               (◉ Privacy on)  ⟳ Up to date│
+│ RomOS          [«] │ Home                                            [Privacy on ●]  ⟳ Up to date│
 │ [⌕ Search…     ⌘K] ├───────────────────────────────────────────┬───────────────────────────────────┤
 │ [+ New]            │ QUICK ACCESS                     Edit pins │ NEEDS YOU                         │
-│                    │ ◆ Gmail       ravi@mail.com  [⧉ User][⧉ Pw]│ Overdue and due today             │
-│ ⌂ Home        ●    │ ◆ HDFC NetBanking  ravi01    [⧉ User][⧉ Pw]│ (○) Electricity bill ₹ •••• Today │
-│ ▤ Vault            │ ▣ PAN card  •••• 234F             [⧉ No.]  │ (○) Regalia bill ₹ •••• 2 d late  │
+│                    │ ◆ Gmail  ravi@mail.com [⧉Username][⧉Password]│ Overdue and due today             │
+│ ⌂ Home        ●    │ ◆ HDFC NetBanking  ravi01 [⧉Username][⧉Password]│ Electricity · ₹•••• Today [Mark paid]│
+│ ▤ Vault            │ ▣ PAN card  •••• 234F  [◉ Show][⧉ Number]  │ Regalia · ₹•••• 2 d late [Mark paid]│
 │ ₹ Money            │ ▭ HDFC Regalia •••• 4821                   │ Due in 7 days                     │
-│                    │      [⧉ Number] [⧉ Expiry 12/28] [⧉ CVV]   │ (○) Broadband ₹ •••• Fri          │
+│                    │   [⧉ Number] [⧉ Expiry 12/28] ‖ [⧉ CVV]    │ Broadband · ₹•••• Fri [Mark paid] │
 │                    │ ▭ SBI Savings •••• 1234                    │ Expiring soon                     │
 │                    │      [⧉ Acct no.] [⧉ IFSC] [⧉ All details] │  ▸ Car insurance · 12 days        │
 │                    │ ✎ Wi-Fi home  Note hidden                  │  ▸ Passport · 7 months (window)   │
@@ -66,16 +72,17 @@ Empty attention → "Nothing needs you" (one line). Empty vault → welcome bloc
 │ ────────────────── │                                            │ Net after card dues      ₹ ••••   │
 │ ⚙ Settings         │                                            │ Updated 3 days ago                │
 │ 🔒 Lock             │                                            │ [Update balances]   Open Money ▸  │
+│                    │                                            │ (Last changed 3 days ago)         │
 │ (RJ) Ravi          │                                            │                                   │
 └────────────────────┴────────────────────────────────────────────┴───────────────────────────────────┘
 ```
-Sidebar collapses to an icon rail (⌘B). No category grid, no KPI tiles.
+Sidebar collapses to an icon rail (⌘B outside text fields). No category grid, no KPI tiles, no search field in the content (the sidebar has it).
 
 ## W3. Tablet (768) rail
 
 ```
 ┌──────┬───────────────────────────────────────────────────────────┐
-│  ⌕   │ Vault › Logins                        (◉ Hidden) ⟳  (RJ)  │
+│  ⌕   │ Passwords                 [+ Add]  [Privacy on ●] ⟳ (RJ)  │
 │ [+]  ├──────────────────────────┬────────────────────────────────┤
 │  ⌂   │ list (portrait: full     │ detail (landscape only;        │
 │ Home │ width; detail pushes)    │ portrait = single pane + Back) │
@@ -89,120 +96,130 @@ Sidebar collapses to an icon rail (⌘B). No category grid, no KPI tiles.
 
 ---
 
-## W4. Global search, phone (S-SEARCH)
+## W4. Global search, phone (S-SEARCH: a plain results page, not a combobox)
 
-**W4a — empty (zero state)**
+**W4a — empty (zero state: a role distinct from Home)**
 ```
 ┌──────────────────────────────────────┐
-│ [⌕ Search everything           ] [✕] │  keyboard up (user opened it)
+│ [⌕ Search everything     ] [Clear ✕] │  keyboard up (user opened it)
 ├──────────────────────────────────────┤
-│ PINNED                               │
-│ ◆ Gmail                   [⧉U][⧉P]   │
-│ ▣ PAN card  •••• 234F      [⧉ No.]   │
-│ RECENTLY USED                        │
+│ GO TO                                │
+│ ▸ Passwords  ▸ Cards  ▸ Documents    │
+│ ▸ Bank accounts  ▸ Money  ▸ More…    │
+│ RECENTLY USED                        │  5 items, order frozen while visible
 │ ▭ HDFC Regalia •••• 4821             │
-│   [⧉ Number] [⧉ 12/28] [⧉ CVV]       │
+│   [⧉ Number] [⧉ Expiry 12/28] ‖ [⧉ CVV]
 │ ▭ SBI Savings •••• 1234              │
-│   [⧉ Acct no.] [⧉ IFSC] [⧉ Details]  │
+│   [⧉ Account no.] [⧉ IFSC] [⧉ All]   │
 │ ▣ Car insurance policy               │
-│ TRY                                  │
-│ ▸ Update balances   ▸ Add a login    │
+│ COMMANDS                             │
+│ ▸ Update balances  ▸ Add a password  │
+│ ▸ Generate password                  │
 │ (no search history is kept)          │
 ├──────────────────────────────────────┤
 │ ⌂ Home   ▤ Vault   ₹ Money  [⌕ Search]│
 └──────────────────────────────────────┘
 ```
 
-**W4b — typing "hdfc" (results with inline copy)**
+**W4b — typing "hdfc" (results with inline copy; re-rank only after 300 ms idle)**
 ```
 ┌──────────────────────────────────────┐
-│ [⌕ hdfc                        ] [✕] │
+│ [⌕ hdfc                  ] [Clear ✕] │
 ├──────────────────────────────────────┤
-│ (All 7) (Logins 2) (Cards 2) (Bank 1)│  type chips appear with results
-│ (Notes 1) (Bills 1)                  │
-│ LOGINS                               │
-│ ◆ HDFC NetBanking  ravi01 [⧉U][⧉P]   │
-│ ◆ HDFC Credit Card portal [⧉U][⧉P]   │
+│ (All 7) (Passwords 2) (Cards 2)      │  toggle buttons, appear with results
+│ (Bank 1) (Notes 1) (Bills 1)         │
+│ PASSWORDS                            │
+│ ◆ HDFC NetBanking  ravi01            │
+│   [⧉ Username] [⧉ Password]          │
+│   [↗ Open site]                      │
+│ ◆ HDFC Credit Card portal            │
+│   [⧉ Username] [⧉ Password]          │
+│   [↗ Open site]                      │
 │ CARDS                                │
 │ ▭ HDFC Regalia  Credit •••• 4821     │
-│   [⧉ Number] [⧉ 12/28] [⧉ CVV]       │
+│   [⧉ Number] [⧉ Expiry 12/28] ‖ [⧉ CVV]
 │ ▭ HDFC Millennia Debit •••• 7710     │
-│   [⧉ Number] [⧉ 03/27] [⧉ CVV]       │
+│   [⧉ Number] [⧉ Expiry 03/27] ‖[No CVV]  missing value: focusable, says why
 │ BANK ACCOUNTS                        │
 │ ▭ HDFC Savings  •••• 1234            │
-│   [⧉ Acct no.] [⧉ IFSC] [⧉ Details]  │
+│   [⧉ Account no.] [⧉ IFSC] [⧉ All]   │
 │ NOTES                                │
 │ ✎ Locker key  · Matches note text    │  privacy-safe snippet
-│ BILLS & DATES                        │
-│ (○) Regalia card bill  ₹ •••• 2d late│
-│ COMMANDS                             │
+│ BILLS (MONEY)                        │
+│ Regalia card bill · ₹ •••• 2 d late  │
+│                          [Mark paid] │
+│ COMMANDS                             │  always last, never the default row
 │ ▸ Add "hdfc" as a note               │
 └──────────────────────────────────────┘
 ```
-After tapping [⧉P]: toast above the tab bar → "Copied password for HDFC NetBanking · Clear your clipboard when you're done" (honest wording, §6).
+After tapping [⧉ Password]: toast directly above the tab bar → "Copied password for HDFC NetBanking · Clear your clipboard when you're done" (honest wording, §6);
+the list gets bottom padding so the toast covers no row. Status "7 results" is announced once typing pauses.
 
 **W4c — no results**
 ```
-│ [⌕ hdfx                        ] [✕] │
+│ [⌕ hdfx                  ] [Clear ✕] │
 │ Nothing matches "hdfx".              │
 │ Try a name, bank, tag, last 4 digits │
 │ or a word from a note.               │
-│ [Add "hdfx" as a note]   [Clear]     │
+│ [Add "hdfx" as a note] [Clear search]│
 ```
 
-## W5. Desktop palette (O-SEARCH)
+## W5. Desktop palette (O-SEARCH: modal dialog + grid combobox)
 
 ```
-                 ┌────────────────────────────────────────────────────────────────┐
-                 │ ⌕ regalia                                                  Esc │
-                 ├────────────────────────────────────────────────────────────────┤
-                 │ CARDS                                                          │
-                 │▶▭ HDFC Regalia  Credit •••• 4821   [⧉ Number][⧉ 12/28][⧉ CVV]  │ active row
-                 │ BILLS & DATES                                                  │
-                 │  (○) Regalia card bill   ₹ ••••   Overdue 2 days   [Mark paid] │
-                 │ COMMANDS                                                       │
-                 │  ▸ Update balances                                             │
-                 ├────────────────────────────────────────────────────────────────┤
-                 │ ↑↓ move  →← actions  Enter open  ⌘C copy number  ⌘↵ all results│
-                 └────────────────────────────────────────────────────────────────┘
+                 ┌────────────────────────────────────────────────────────────────────┐
+                 │ Search RomOS                                               [Close] │  dialog
+                 │ ⌕ regalia▏                                                         │  combobox (Editing)
+                 ├────────────────────────────────────────────────────────────────────┤
+                 │ CARDS                                                              │  grid rows
+                 │▶[▭ HDFC Regalia  Credit •••• 4821] [⧉ Number][⧉ Expiry] ‖ [⧉ CVV] │  ↓ → Navigating; item cell active
+                 │ BILLS (MONEY)                                                      │
+                 │  [Regalia card bill   ₹ ••••   Overdue 2 days]       [Mark paid]   │
+                 │ COMMANDS                                                           │
+                 │  [▸ Update balances]                                               │
+                 ├────────────────────────────────────────────────────────────────────┤
+                 │ ↓ results  →← actions  Enter open/run  ⌘⇧C copy number  Esc back   │
+                 │ ⌘↵ all results · Ctrl+K is RomOS's while it has focus              │
+                 └────────────────────────────────────────────────────────────────────┘
 ```
+Enter on an action cell runs it and keeps the palette open; Enter on the item cell opens the item and closes the palette. ⌘⇧C never copies a password.
 
 ---
 
-## W6. Passwords (Vault › Logins), phone: list → detail
+## W6. Passwords (Vault › Passwords), phone: list → detail
 
-**W6a — list (S-VAULT[logins])**
+**W6a — list (S-VAULT[logins]): three chrome rows above the first item**
 ```
 ┌──────────────────────────────────────┐
-│ Vault              (◉ Hidden) ⟳  (RJ)│
+│ Passwords  [+ Add] [Privacy on ●] (RJ)│ 1 top bar ("Add" = "Add password"); sync in avatar at 320
 ├──────────────────────────────────────┤
-│ [⌕ Filter logins                   ] │
-│ (All) (Logins●) (Cards) (Documents) ▸│  scrollable chips…
-│                         [All types ▾]│  …with a visible full list
-│ 42 saved · 3 weak · 1 reused · 2 old │  each count links to a filter
-│ (All) (Needs attention 6) (Banking)… │
-│ Sort: Name ▾                         │
-│ PINNED                               │
-│ ◆ Gmail       ravi@mail.com [⧉U][⧉P] │
-│ ◆ HDFC NetBanking ravi01    [⧉U][⧉P] │
-│ ALL LOGINS                           │
-│ A                                    │
-│ ◆ Amazon       ravi@mail.com [⧉U][⧉P]│
+│ [⌕ Filter passwords                ] │ 2 filter field
+│ [All types]│(All)(Passwords●)(Cards)…│[Filters]│ 3 fixed · scrolls · fixed
+│ PINNED · 42 saved · 3 weak · 1 reused│  summary lives in the first section header
+│ ◆ Gmail       ravi@mail.com          │
+│        [⧉ Username] [⧉ Password]     │
+│        [↗ Open site]                 │
+│ ◆ HDFC NetBanking  ravi01            │
+│        [⧉ Username] [⧉ Password]     │
+│        [↗ Open site]                 │
+│ ALL PASSWORDS · A                    │
+│ ◆ Amazon       ravi@mail.com         │
+│        [⧉ Username] [⧉ Password]     │
 │ amazon.in (2 logins)                 │  same site = label, not accordion
-│ ◆ Amazon (work) r.j@work.in  [⧉U][⧉P]│
-│ ◆ Amazon Pay   98•• …        [⧉U][⧉P]│
-│ B                                    │
-│ ◆ BookMyShow ⚠ weak          [⧉U][⧉P]│
-│                                  (+) │  → F-LOGIN
+│ ◆ Amazon (work) r.j@work.in          │
+│        [⧉ Username] [⧉ Password]     │
+│ ◆ Amazon Pay   98•• …                │
+│     [No username] [⧉ Password]       │  missing value keeps its slot
 ├──────────────────────────────────────┤
 │ ⌂ Home  [▤ Vault]  ₹ Money   ⌕ Search│
 └──────────────────────────────────────┘
 ```
+Filter "netfl" with no local match → "Elsewhere in your vault (1)" with Netflix's row (inline copy) at the top, then "Search everywhere".
 
 **W6b — detail (D-LOGIN, full-screen page)**
 ```
 ┌──────────────────────────────────────┐
-│ ‹ Back          Gmail       [Edit] ⋯ │  ⋯ = Pin, Share?, Delete (last)
+│ ‹ Back          Gmail       [Edit] ⋯ │  ⋯ = Pin, Delete (last); context "Vault › Passwords"
 ├──────────────────────────────────────┤
 │ ◆ Gmail                              │
 │   mail.google.com · Email            │
@@ -210,10 +227,10 @@ After tapping [⧉P]: toast above the tab bar → "Copied password for HDFC NetB
 │ Username · Personal email            │
 │ ravi@mail.com                    [⧉] │
 │ Password                             │
-│ ••••••••                    [◉] [⧉]  │  S1: masked even with privacy off
+│ ••••••••          [◉ Show] [⧉ Copy]  │  S1: masked even with privacy off
 │ Strength: strong                     │
 │ Website                              │
-│ mail.google.com            [⧉] [↗]   │
+│ mail.google.com   [⧉ Copy] [↗ Open site]
 │                                      │
 │ ⚠ Reused in 1 other login (Drive)    │  alert section, expanded
 │   [Update saved password]            │
@@ -225,21 +242,22 @@ After tapping [⧉P]: toast above the tab bar → "Copied password for HDFC NetB
 └──────────────────────────────────────┘
 ```
 
-**W6c — desktop split**
+**W6c — desktop split (Enter on a row moves focus to the detail; Esc returns it)**
 ```
-┌────────────────────┬──────────────────────────────────┬───────────────────────────────────────────┐
-│ sidebar            │ Vault                            │ Gmail                         [Edit] [⋯]  │
-│                    │ [⌕ Filter logins            /]   │ mail.google.com · Email                   │
-│                    │ (All)(Logins●)(Cards)(Documents) │                                           │
-│                    │ (Bank)(Notes)(Emails & phones)   │ Username   ravi@mail.com            [⧉]   │
-│                    │ (Bills & dates)(Vehicles)(Shared)│ Password   ••••••••            [◉]  [⧉]   │
-│                    │ 42 saved · 3 weak · 1 reused     │ Website    mail.google.com     [⧉]  [↗]   │
-│                    │ PINNED                           │ ⚠ Reused in 1 other login [Update]        │
-│                    │▶◆ Gmail        ravi@…  [⧉U][⧉P]  │ ▸ Recovery · ▸ Custom fields · ▸ Notes    │
-│                    │ ◆ HDFC NetBanking      [⧉U][⧉P]  │ ▸ Related items (2)                       │
-│                    │ ALL LOGINS …                     │                                           │
-└────────────────────┴──────────────────────────────────┴───────────────────────────────────────────┘
+┌────────────────────┬──────────────────────────────────────┬───────────────────────────────────────────┐
+│ sidebar            │ Passwords                   [+ Add]  │ Vault › Passwords                         │
+│                    │ [⌕ Filter passwords            /]    │ Gmail                         [Edit] [⋯]  │
+│                    │ (All)(My details)(Passwords●)(Cards) │ mail.google.com · Email                   │
+│                    │ (Documents)(Bank)(Notes)(Emails &    │ Username   ravi@mail.com          [⧉ Copy]│
+│                    │ phones)(Dates)(Vehicles)(Shared)     │ Password   ••••••••    [◉ Show]  [⧉ Copy] │
+│                    │ [Filters · 0]                        │ Website    mail.google.com [⧉][↗ Open site]│
+│                    │ PINNED · 42 saved · 3 weak · 1 reused│ ⚠ Reused in 1 other login [Update]        │
+│                    │▶◆ Gmail  ravi@… [⧉Username][⧉Password]│ ▸ Recovery · ▸ Custom fields · ▸ Notes    │
+│                    │ ◆ HDFC NetBanking [⧉Username][⧉Password]│ ▸ Related items (2)    [Back to list]   │
+│                    │ ALL PASSWORDS …                      │                                           │
+└────────────────────┴──────────────────────────────────────┴───────────────────────────────────────────┘
 ```
+At 1024–1279 the sidebar collapses to the rail while a detail is open, keeping the list ≥ 375 px.
 
 ---
 
@@ -255,19 +273,20 @@ After tapping [⧉P]: toast above the tab bar → "Copied password for HDFC NetB
 │ └──────────────────────────────────┘ │
 │ BILL                                 │  open bill first (alert section)
 │ ₹ ••••   Due 25 Dec · Overdue 2 days │
+│ Previous bill not paid               │  carried-over marker
 │ [Mark paid]            [Edit bill]   │
 │                                      │
 │ Card number                          │
 │ •••• •••• •••• 4821         [◉] [⧉]  │
 │ Expiry                               │
 │ 12/28                            [⧉] │  copy now exists (C-U11)
-│ CVV                                  │
-│ •••                         [◉] [⧉]  │  S1
 │ Name on card                         │
 │ RAVI JAIN                        [⧉] │
-│ [⧉ Copy summary]   [Share summary]   │
+│ CVV                                  │  separated from Number by two rows
+│ •••                [◉ Show] [⧉ Copy] │  S1
+│ [⧉ Copy summary]   [Share summary]   │  end of the primary block (DEB-09)
 │                                      │
-│ Owed  ₹ ••••  of ₹ ••••  [Edit]      │  utilisation masked
+│ Owed  ₹ •••• of ₹ •••• [◉ Show][Update]│  amount + Update in the detail too
 │ ▸ Billing · statement 5th, due 25th  │
 │ ▸ Bill history · 6                   │
 │ ▸ Balance history                    │
@@ -281,32 +300,39 @@ Notification `/credit-cards?id=…` lands here, scrolled to BILL.
 
 ## W8. Money + bulk balance update
 
-**W8a — Money, phone (S-MONEY)**
+**W8a — Money, phone (S-MONEY): the single home for bills**
 ```
 ┌──────────────────────────────────────┐
-│ Money              (◉ Hidden) ⟳  (RJ)│
+│ Money          [Privacy on ●]  ⟳ (RJ)│
 ├──────────────────────────────────────┤
 │ Net after card dues                  │
-│ ₹ ••••                               │
+│ ₹ ••••                     [◉ Show]  │  single value, privacy stays on
 │ In accounts, wallets, investments ₹••│
 │ Owed on cards                   ₹ •• │
-│ [Update all]        [Move money] [+] │
+│ [Update all]  [Move money]  [+ Add]  │
 │                                      │
-│ BANK ACCOUNTS               ₹ ••••   │
-│ HDFC Savings  ₹ ••••  3 d ago  [Edit]│  tap amount = inline edit
-│ SBI Salary    ₹ ••••  3 d ago  [Edit]│
-│ CREDIT CARDS · owed         ₹ ••••   │
-│ HDFC Regalia  ₹ ••••  of ₹ •••• [Edit]│
-│ Credit used ••%  (masked)            │
-│ BILLS & DUES · next 30 days          │
-│ (○) Regalia card bill ₹ •••• 2d late │
-│ (○) Electricity       ₹ ••••  Today  │
-│ (○) Broadband         ₹ ••••  Fri    │
-│ WALLETS & CASH                       │
-│ Paytm wallet  ₹ ••••           [Edit]│
-│ Cash          ₹ ••••           [Edit]│
-│ INVESTMENTS                          │
-│ Index fund    ₹ ••••  invested ₹ ••  │
+│ BILLS & DUES               [+ Add bill]  every status, no 30-day cap
+│ Overdue                              │
+│ Regalia card bill · Card             │
+│  ₹ •••• · 2 d late · Autopay HDFC    │
+│  Previous bill not paid  [Mark paid] │
+│ Due in 7 days                        │
+│ Electricity · Bill ₹ •••• Today      │
+│                          [Mark paid] │
+│ Later                                │
+│ Amex card bill · Card · 18 Jan       │
+│  No amount yet           [Mark paid] │
+│ ▸ Completed · 6                      │  collapsed
+│ BANK ACCOUNTS      ₹ ••••   [+ Add]  │
+│ HDFC Savings ₹ •••• · 3 d   [Update] │  row → detail; Update = inline field
+│ SBI Salary   ₹ •••• · 3 d   [Update] │
+│ CREDIT CARDS · owed  ₹ ••••  [+ Add] │
+│ HDFC Regalia ₹ •••• of ₹ •••• [Update]
+│ WALLETS & CASH              [+ Add]  │  Cash's Add hidden once cash exists
+│ Paytm wallet ₹ ••••         [Update] │
+│ Cash         ₹ ••••         [Update] │
+│ INVESTMENTS                 [+ Add]  │
+│ Index fund ₹ •••• invested ₹ ••[Update]
 │ SMS · last checked 10:42 · 2 updates │  Android only
 ├──────────────────────────────────────┤
 │ ⌂ Home   ▤ Vault  [₹ Money]  ⌕ Search│
@@ -319,36 +345,38 @@ Notification `/credit-cards?id=…` lands here, scrolled to BILL.
 │ ‹ Money     Update balances   [Done] │
 ├──────────────────────────────────────┤
 │ Type the latest amount, or tap       │
-│ "Still right". Each one saves when   │
-│ you move on.                         │
+│ "No change". RomOS records when a    │
+│ balance changes, not when you check. │
 │ BANK ACCOUNTS                        │
-│ HDFC Savings      was ₹ •••• · 3 d   │
-│ [Enter new balance      ] [Still right]
-│ SBI Salary        was ₹ •••• · 3 d   │
+│ HDFC Savings  was ₹ •••• [◉] · 3 d   │  single-value reveal
+│ New balance                          │  visible label (not a placeholder)
+│ [                       ] [No change]│
+│ SBI Salary    was ₹ •••• · 3 d       │
 │ [ 84,250             ✓ Saved · Undo] │  just saved
+│ ICICI         was ₹ •••• · 9 d       │
+│ Checked · no change                  │  session only; age not reset
 │ CREDIT CARDS · amount owed           │
-│ HDFC Regalia      was ₹ •••• · 9 d   │
-│ [Enter amount owed      ] [Still right]
-│ WALLETS & CASH                       │
-│ Paytm wallet      was ₹ •••• · 20 d  │
-│ [Enter new balance      ] [Still right]
+│ HDFC Regalia  was ₹ •••• · 9 d       │
+│ Amount owed                          │
+│ [                       ] [No change]│
 │ INVESTMENTS …                        │
 │▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔│
-│ Net after card dues  ₹ ••••   [Done] │  sticky above the keyboard
+│ Net after card dues  ₹ ••••   [Done] │  sticky above the keyboard (unsticks on short screens)
 └──────────────────────────────────────┘
 ```
-Enter = save + next row. "Still right" writes nothing ("Unchanged") and moves on. The field never reveals the old value on focus.
+Enter = save + next row; Enter on an empty field = No change. "No change" writes nothing (no existing save refreshes the date) and moves on, announcing
+"No change for ICICI. Next: HDFC Regalia". Done → "2 changed, 4 checked". The field never reveals the old value on focus.
 
 **W8c — Money, desktop**
 ```
 ┌────────────┬───────────────────────────────────────────┬──────────────────────────────────────┐
-│ sidebar    │ Money                     (◉ Privacy on)  │ HDFC Savings                [Edit][⋯]│
-│            │ Net after card dues ₹ ••••                │ Balance  ₹ ••••  Updated 3 d  [Edit] │
-│            │ [Update all] [Move money] [+ Add]         │ Account no. •••• 1234     [◉][⧉]     │
-│            │ BANK ACCOUNTS                             │ IFSC HDFC0001234              [⧉]    │
-│            │▶HDFC Savings  ₹ ••••  3 d ago  [Edit]     │ [⧉ Copy all details] [Share details] │
-│            │ SBI Salary    ₹ ••••  3 d ago  [Edit]     │ ▸ Balance history ▸ Linked cards (2) │
-│            │ CREDIT CARDS … BILLS & DUES … WALLETS …   │ ▸ Branch ▸ Account info              │
+│ sidebar    │ Money                    [Privacy on ●]   │ Money › HDFC Savings        [Edit][⋯]│
+│            │ Net after card dues ₹ ••••  [◉ Show]      │ Balance  ₹ ••••  Changed 3 d [Update]│
+│            │ [Update all] [Move money] [+ Add]         │ Account no. •••• 1234 [◉ Show][⧉ Copy]│
+│            │ BILLS & DUES (3 overdue) …  BANK ACCOUNTS │ IFSC HDFC0001234              [⧉]    │
+│            │▶HDFC Savings  ₹ ••••  3 d ago  [Update]   │ [⧉ Copy all details] [Share details] │
+│            │ SBI Salary    ₹ ••••  3 d ago  [Update]   │ ▸ Balance history ▸ Linked cards (2) │
+│            │ CREDIT CARDS … WALLETS … INVESTMENTS …    │ ▸ Branch ▸ Account info              │
 └────────────┴───────────────────────────────────────────┴──────────────────────────────────────┘
 ```
 
@@ -359,22 +387,22 @@ Enter = save + next row. "Still right" writes nothing ("Unchanged") and moves on
 **W9a — list (S-VAULT[documents])**
 ```
 ┌──────────────────────────────────────┐
+│ Documents [+ Add] [Privacy on ●] (RJ)│
 │ [⌕ Filter documents (#tag)         ] │
-│ (All) (Favorites) (Due soon 2)       │
-│ (Expired) (Missing info) (Vehicle    │
-│ papers) …  Sort: Most urgent ▾ [Select]
-│ NEEDS ATTENTION                      │
+│ [All types]│(Passwords)(Cards)(Docs●)…│[Filters · 1]
+│ EXPIRING OR MISSING INFO    [Select] │  Select = the Documents extension
 │ ▣ Car insurance  expires in 12 days  │
 │ IDENTITY                             │
-│ ▣ PAN card   •••• 234F   [◉] [⧉ No.] │
-│ ▣ Passport   •••• 7781   [◉] [⧉ No.] │
-│ ▣ Aadhaar    •••• 9012   [◉] [⧉ No.] │
+│ ▣ PAN card   •••• 234F               │
+│        [◉ Show number] [⧉ Number]    │
+│ ▣ Passport   •••• 7781               │
+│        [◉ Show number] [⧉ Number]    │
 │ HEALTH & INSURANCE                   │
-│ ▣ Health policy •••• 0045 [◉][⧉ No.] │
+│ ▣ Health policy •••• 0045            │
+│        [◉ Show number] [⧉ Number]    │
 │ VEHICLE PAPERS                       │
 │ ▤ Swift · RC          2 files        │  presented from Vehicle.documents
 │ ▤ Swift · PUC   expires in 40 days   │
-│                                  (+) │
 └──────────────────────────────────────┘
 ```
 
@@ -393,10 +421,11 @@ Enter = save + next row. "Still right" writes nothing ("Unchanged") and moves on
 │ └──────────────────────────────────┘ │
 │ [◻ front] [◻ back]    2 files        │  thumbnails
 │ [Open full screen] [Download]        │
-│ [Share…]                             │  primary for E5
+│ [Share…]                             │  primary block (FP-9)
+│ SHARING · 1 active link              │  expanded when links are live
+│  Visa agent · 23 h left  [⧉ Copy link]  row → D-SHARE (Revoke lives there)
 │ ▸ Details · holder, DOB, place       │  S4 masked inside
 │ ▸ Dates & issuer                     │
-│ ▸ Sharing · 1 active link            │
 │ ▸ Related items · 1                  │
 └──────────────────────────────────────┘
 ```
@@ -430,14 +459,14 @@ Enter = save + next row. "Still right" writes nothing ("Unchanged") and moves on
 │ [Create another]   [Done]            │
 └──────────────────────────────────────┘
 ```
-Offline: "Create link" is disabled with "Needs a connection".
+Offline: "Create link" stays focusable; pressing it (or the visible text next to it) says "Needs a connection". Back is blocked while encrypting/uploading, with "Creating link… Please wait".
 
 ---
 
 ## W10. Add / capture flow (O-CAPTURE → F-LOGIN), phone
 
 ```
- Home  ── tap (+) ──►
+ Home  ── tap [+ Add] ──►   (in a Vault type view, [+ Add] opens that type's form directly)
 ┌──────────────────────────────────────┐
 │ ▁▁▁▁                               ✕ │  bottom sheet (one at a time)
 │ ┌──────────────────────────────────┐ │
@@ -481,9 +510,11 @@ Note path: type text in the sheet → [Save] → toast "Note added · Open". Che
  tap (RJ) ─►                              ┌──────────────────────────────────────┐
 ┌──────────────────────┐                  │ ‹ Back        Settings               │
 │ Ravi Jain            │                  ├──────────────────────────────────────┤
-│ ▸ My details         │                  │ ▸ My details                         │
-│ ▸ Settings           │ ── Settings ──►  │ ▸ Security     Recovery key set      │
-│ 🔒 Lock vault         │                  │ ▸ Privacy      On                    │
+│ 🔒 Lock vault         │                  │ ACCOUNT  Ravi Jain · ravi@mail.com   │
+│ ▸ My details         │ ── Settings ──►  │ Member since 2023 · Vault ID ••••    │
+│ ▸ Settings           │                  │ ▸ My details                         │
+│                      │                  │ ▸ Security     Recovery key set      │
+│                      │                  │ ▸ Privacy      On                    │
 │ ⎋ Sign out           │                  │ ▸ Notifications  Card reminders on   │
 └──────────────────────┘                  │ ▸ Appearance   System                │
                                           │ ▸ Data & backup                      │
@@ -491,11 +522,11 @@ Note path: type text in the sheet → [Save] → toast "Note added · Open". Che
                                           │ ▸ About        v4.2                  │
                                           └──────────────────────────────────────┘
 ```
-Desktop: Settings in the sidebar footer, two-pane (index | section).
+Desktop: Settings in the sidebar footer, two-pane (index | section). Phone also reaches My details from the Vault chip "My details".
 
 ---
 
-## W12. Erase vault — T3 flow (O-T3-ERASE), phone full-screen page
+## W12. Erase vault — T3 flow (O-T3-ERASE), a page on phone and desktop
 
 ```
 ┌──────────────────────────────────────┐
@@ -505,19 +536,19 @@ Desktop: Settings in the sidebar footer, two-pane (index | section).
 │ on every device. It can't be undone. │
 │                                      │
 │ 1  WHAT WILL BE ERASED               │
-│    Logins ............... 42         │
-│    Cards ................. 6         │
-│    Bank accounts ......... 3         │
-│    Documents ............ 18         │
-│    Notes ................ 37         │
-│    Bills & dates ........ 12         │
-│    Vehicles .............. 1         │
-│    Wallets & investments . 5         │
-│    Files (documents, vehicle         │
-│    papers, attachments) . 47         │  B6: every file source
-│    Active share links .... 2 stop    │
-│    Kept: profile, emails & phones,   │
-│    preferences                       │
+│    Passwords: 42                     │
+│    Cards: 6                          │
+│    Bank accounts: 3                  │
+│    Documents: 18                     │
+│    Notes: 37                         │
+│    Bills and dates: 12               │
+│    Vehicles: 1                       │
+│    Wallets & investments: 5          │
+│    Files (documents, vehicle papers, │
+│    attachments): 47                  │  B6: every file source
+│    Share links: 2 stop working       │
+│ KEPT: your profile, emails & phones, │  verified KEPT_ON_ERASE
+│ and preferences                      │
 │                                      │
 │ 2  BACK IT UP FIRST                  │
 │    [Export backup]                   │
@@ -526,20 +557,24 @@ Desktop: Settings in the sidebar footer, two-pane (index | section).
 │ 3  MASTER PASSWORD                   │
 │    [ ••••••••••••            ] [◉]   │
 │                                      │
-│ 4  TYPE  ERASE  TO CONFIRM           │
+│ 4  Type ERASE to confirm             │  phrase in the label; no autocaps/autocorrect
 │    [ erase                     ]     │  case-insensitive, trimmed
 │                                      │
 │▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔│
-│ [ Erase 124 items and 47 files ]     │  disabled until 3 + 4 are valid
+│ [ Erase 124 items and 47 files ]     │  always enabled; validates on press
+│ (on press with errors: inline at 3/4,│
+│  focus to the first; nothing erased) │
 └──────────────────────────────────────┘
           ↓
 ┌──────────────────────────────────────┐
 │ Your vault is empty.                 │
-│ Your profile and contacts were kept. │
+│ Your profile, emails & phones were   │
+│ kept.                                │
 │ [Go to Home]                         │
 └──────────────────────────────────────┘
 ```
-Delete account uses the same page with `DELETE`, "Nothing is kept", and "You'll be signed out on every device". Android Back at any step = cancel.
+Delete account uses the same page with `DELETE`, "Nothing is kept", and "You'll be signed out on 3 devices" (count from the sessions list when available; otherwise "every device", no estimate).
+Android Back at any step = cancel; while erasing, Back does nothing and announces "Erasing… Please wait". On desktop this is a page in the Settings pane; Export backup is the only dialog over it.
 
 ## W13. T1 delete with undo and a T2 confirm (for contrast)
 
@@ -550,7 +585,7 @@ T1 (delete a bank account, from D-BANK ⋯ → Delete)          T2 (delete one f
 │                                      │                │ It's removed from Passport for good. │
 │┌────────────────────────────────────┐│                │ This can't be undone.                │
 ││ Deleted HDFC Savings and 1 linked  ││                │                                      │
-││ debit card.               [Undo]   ││ 10 s           │ [Cancel]  (focused)                  │
+││ debit card.     [Undo] [Close]     ││ until closed   │ [Cancel]  (focused)                  │
 │└────────────────────────────────────┘│                │ [Delete passport-back.jpg]           │
 └──────────────────────────────────────┘                └──────────────────────────────────────┘
 ```

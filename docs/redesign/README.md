@@ -126,7 +126,7 @@ The UI is branded **RomOS**: navigation, branding, login, metadata and manifest 
 |---|---|---|
 | G0 | Plan & open decisions | ✅ Approved 2026-12-04 |
 | G1 | Discovery findings accepted | ✅ Approved 2026-12-04 (all 11 decisions, see `decisions-g1.md`) |
-| G2 | UX architecture (IA, navigation, journeys) | In progress (brief: `briefs/02-ux-architecture.md`) |
+| G2 | UX architecture (IA, navigation, journeys) | **Awaiting owner** (package: `ux/summary.md`) |
 | G3 | Visual direction selected | — |
 | G4 | Design system finalized | — |
 | G5 | Start full implementation | — |
