@@ -88,6 +88,17 @@ function defaultIsOffline() {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
+function sameKdf(a: KdfParams, b: KdfParams) {
+  return (
+    a.alg === b.alg &&
+    a.v === b.v &&
+    a.memoryKiB === b.memoryKiB &&
+    a.iterations === b.iterations &&
+    a.parallelism === b.parallelism &&
+    a.salt === b.salt
+  );
+}
+
 function sameEnvelope(a: Envelope | null, b: Envelope | null) {
   if (a === null || b === null) return a === b;
   return a.iv === b.iv && a.ct === b.ct;
@@ -233,14 +244,17 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     if (state.status !== "unlocked" || !material) throw new VaultSessionError("locked");
   }
 
-  async function unwrapWithPassword(password: string, record: KeyringRecord): Promise<CryptoKey> {
-    let masterKey: CryptoKey;
+  async function masterKeyFor(password: string, record: KeyringRecord): Promise<CryptoKey> {
     try {
-      masterKey = await deriveMasterKey(password, record.kdf);
+      return await deriveMasterKey(password, record.kdf);
     } catch (error) {
       if (isVaultCryptoError(error) && error.code === "invalid_kdf_params") throw new VaultSessionError("corrupt_keyring");
       throw new VaultSessionError("not_ready");
     }
+  }
+
+  async function unwrapWithPassword(password: string, record: KeyringRecord, derived?: Promise<CryptoKey>): Promise<CryptoKey> {
+    const masterKey = await (derived ?? masterKeyFor(password, record));
     try {
       return await unwrapKey(record.wrappedKey, masterKey, masterAad, { extractable: true });
     } catch (error) {
@@ -331,13 +345,16 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
   }
 
   async function loadKeyring(): Promise<KeyringRecord | null> {
-    if (!(await readCache())) return repo.load(userId);
-    if (isOffline()) throw new VaultSessionError("network");
+    const loading = isOffline() ? null : repo.load(userId);
+    loading?.catch(() => undefined);
+    const cached = await readCache();
+    if (!cached) return loading ?? repo.load(userId);
+    if (!loading) throw new VaultSessionError("network");
     let timer: ReturnType<typeof setTimeout> | undefined;
     const slow = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new VaultSessionError("network")), SAVED_KEYRING_WAIT_MS);
     });
-    return Promise.race([repo.load(userId), slow]).finally(() => clearTimeout(timer));
+    return Promise.race([loading, slow]).finally(() => clearTimeout(timer));
   }
 
   async function freshKeyring(fallback: KeyringRecord): Promise<KeyringRecord> {
@@ -399,6 +416,24 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     return true;
   }
 
+  async function restoreSaved(token: number): Promise<boolean> {
+    if (keyring || !deviceKeys || !isStayUnlocked() || !canRestoreDeviceKey()) return false;
+    if (isOffline() && !isOfflineEnabled()) return false;
+    const startEpoch = epoch;
+    let saved: DeviceKey | null;
+    try {
+      saved = await deviceKeys.get(userId);
+    } catch {
+      return false;
+    }
+    if (!saved || stale(token) || startEpoch !== epoch || keyring || !isStayUnlocked()) return false;
+    setKeyring(saved.keyring, "cache");
+    material = saved.material;
+    setState({ status: "unlocked", loadError: null, lockNotice: null });
+    void verifyKeyring();
+    return true;
+  }
+
   async function open(extractableVaultKey: CryptoKey, startEpoch: number) {
     const next = await splitVaultKey(extractableVaultKey);
     if (disposed || startEpoch !== epoch) return;
@@ -429,6 +464,8 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     const token = ++loadToken;
     if (state.status === "unlocked") return;
     setState({ loadError: null });
+    if (await restoreSaved(token)) return;
+    if (stale(token)) return;
     try {
       const record = await loadKeyring();
       if (stale(token)) return;
@@ -560,8 +597,10 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       if (typeof password !== "string" || password.length === 0) throw new VaultSessionError("wrong_password");
       assertAttemptAllowed();
       const startEpoch = epoch;
+      const early = masterKeyFor(password, held);
+      early.catch(() => undefined);
       const record = await freshKeyring(held);
-      const vaultKey = await unwrapWithPassword(password, record);
+      const vaultKey = await unwrapWithPassword(password, record, sameKdf(record.kdf, held.kdf) ? early : undefined);
       clearAttempts();
       await open(vaultKey, startEpoch);
     },

@@ -1,4 +1,4 @@
-import { argon2id } from "hash-wasm";
+import { hashArgon2id } from "@/lib/crypto/argon2";
 import { fromBase64Url, toBase64Url, utf8Encode } from "@/lib/crypto/encoding";
 import { assertKdfParams, defaultKdfParams } from "@/lib/crypto/kdf";
 import type { KdfParams } from "@/lib/crypto/types";
@@ -24,14 +24,13 @@ export async function deriveLoginVerifier(password: string, kdf: KdfParams): Pro
   let raw: Uint8Array<ArrayBuffer> | undefined;
   try {
     raw = new Uint8Array(
-      await argon2id({
+      await hashArgon2id({
         password: passwordBytes,
         salt: fromBase64Url(kdf.salt),
         parallelism: kdf.parallelism,
         iterations: kdf.iterations,
-        memorySize: kdf.memoryKiB,
+        memoryKiB: kdf.memoryKiB,
         hashLength: 32,
-        outputType: "binary",
       }),
     );
     const base = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveBits"]);

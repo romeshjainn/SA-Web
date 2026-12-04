@@ -254,7 +254,9 @@ row is final; signing in again registers a new row.
 
 **Stay unlocked.** Off by default, per browser, separate from trust, and available only with auto-lock set
 to Never and lock-on-hide off. The vault key is saved in IndexedDB as non-extractable `CryptoKey`s and
-restored on load without the master password, if the keyring is unchanged. Anyone with access to the
+restored on load without the master password. The vault opens straight away and the keyring is then
+checked against the server; if the password or keys changed elsewhere it locks, and if the session ended
+it wipes. Anyone with access to the
 browser profile can therefore open the vault; malware that reads the profile's files may recover the raw
 key. Locking, sign-out, session revocation, master password or recovery key changes, and turning the
 option off delete it. A device that stays offline cannot receive a revocation, and with offline mode on

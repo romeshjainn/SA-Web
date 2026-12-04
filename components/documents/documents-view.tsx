@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Plus, SearchX } from "lucide-react";
+import { CalendarClock, FileText, Plus, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { ShareRequestError } from "@/lib/sharing/client";
 import type { DocumentFile, Share, VaultDocument } from "@/lib/types";
 import {
   allDocumentTags,
+  documentCategories,
   documentExpiryStatus,
   documentTags,
   documentTypes,
@@ -31,6 +32,7 @@ import { FormOverlay } from "@/components/common/form-overlay";
 import { ALL_TAGS, DocumentToolbar, type DocumentFilter } from "@/components/documents/document-toolbar";
 import { DocumentDetailSheet } from "@/components/documents/document-detail-sheet";
 import { DocumentList } from "@/components/documents/document-list";
+import { DocumentGroups, type DocumentGroup } from "@/components/documents/document-groups";
 import { DocumentForm, type DocumentSubmit, type DocumentTemplate } from "@/components/documents/document-form";
 import { storedFileRef } from "@/components/files/attachment-ref";
 import { useDownloadFiles } from "@/components/files/use-download-files";
@@ -79,6 +81,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const deleted = useRef(false);
   const [share, setShare] = useState<ShareTarget>({ ids: [], fromDetail: false, key: 0 });
   const [link, setLink] = useState({ initialId, startAdding });
+  const [openGroups, setOpenGroups] = useState<string[] | null>(null);
 
   if (link.initialId !== initialId || link.startAdding !== startAdding) {
     setLink({ initialId, startAdding });
@@ -125,15 +128,18 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     );
     return sortDocuments(matched, sort);
   }, [documents, query, filter, activeTag, sort]);
-  const urgent = sort === "urgency" ? visible.filter(needsDocumentRenewal) : [];
-  const groups =
-    urgent.length > 0 && urgent.length < visible.length
-      ? [
-          { title: "Needs attention", docs: urgent },
-          { title: "Other documents", docs: visible.filter((doc) => !needsDocumentRenewal(doc)) },
-        ]
-      : [{ title: undefined, docs: visible }];
+  const urgent = visible.filter(needsDocumentRenewal);
+  const groups: DocumentGroup[] = [
+    { id: "attention", label: "Needs attention", icon: CalendarClock, docs: urgent, attention: true },
+    ...documentCategories.map((category) => ({
+      id: category.id,
+      label: category.label,
+      icon: category.icon,
+      docs: visible.filter((doc) => category.types.includes(doc.type) && !needsDocumentRenewal(doc)),
+    })),
+  ].filter((group) => group.docs.length > 0);
   const filtered = Boolean(query.trim()) || filter !== "all" || activeTag !== ALL_TAGS;
+  const expanded = openGroups ?? (filtered ? groups.map((group) => group.id) : groups.slice(0, 1).map((group) => group.id));
 
   const visiblePicked = picked.filter((id) => visible.some((doc) => doc.id === id));
 
@@ -145,16 +151,19 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   function changeQuery(value: string) {
     setQuery(value);
     setPicked([]);
+    setOpenGroups(null);
   }
 
   function changeFilter(value: DocumentFilter) {
     setFilter(value);
     setPicked([]);
+    setOpenGroups(null);
   }
 
   function changeTag(value: string) {
     setTagFilter(value);
     setPicked([]);
+    setOpenGroups(null);
   }
 
   function resetFilters() {
@@ -363,25 +372,18 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
           </Button>
         </EmptyState>
       ) : (
-        <div className="space-y-5">
-          {groups.map((group) => (
-            <section key={group.title ?? "all"} aria-label={group.title ?? "Documents"} className="space-y-3">
-              {group.title && (
-                <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex items-baseline gap-2 bg-background py-2 text-sm font-semibold tracking-tight md:top-16">
-                  {group.title}
-                  <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{group.docs.length}</span>
-                </h3>
-              )}
-              <DocumentList
-                documents={group.docs}
-                stacked={!selecting && !filtered}
-                selectedIds={selecting ? picked : undefined}
-                onOpen={open}
-                onAddToSet={addToSet}
-              />
-            </section>
-          ))}
-        </div>
+        <DocumentGroups groups={groups} open={expanded} onOpenChange={setOpenGroups}>
+          {(group) => (
+            <DocumentList
+              documents={group.docs}
+              stacked={!selecting && !filtered}
+              wide={group.attention}
+              selectedIds={selecting ? picked : undefined}
+              onOpen={open}
+              onAddToSet={addToSet}
+            />
+          )}
+        </DocumentGroups>
       )}
 
       {selecting && (

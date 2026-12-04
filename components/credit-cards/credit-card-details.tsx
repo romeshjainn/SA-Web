@@ -8,16 +8,8 @@ import { expiryTextClass, formatDate, formatShortDate, lastFour } from "@/lib/fo
 import { billToneClass, getCardBills, isOpenBill, statementsOf } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
 import { creditCardFace, formatCardNumber, getCardExpiry, networkLabels } from "@/lib/cards";
-import { cardEntry } from "@/lib/money";
 import { accountLabel } from "@/lib/selectors";
-import {
-  amount,
-  annualFeeLabel,
-  availableOf,
-  nextDateForDay,
-  ordinal,
-  utilizationOf,
-} from "@/lib/credit-cards";
+import { amount, annualFeeLabel, nextDateForDay, ordinal } from "@/lib/credit-cards";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardActions } from "@/components/cards/card-actions";
@@ -27,9 +19,8 @@ import { DetailAccordion, DetailAccordionSection } from "@/components/common/det
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 import { SecretField } from "@/components/credit-cards/secret-field";
-import { UtilizationMeter } from "@/components/credit-cards/utilization-meter";
+import { CardUsage } from "@/components/credit-cards/card-usage";
 import { BalanceHistory } from "@/components/money/balance-history";
-import { EditableBalance } from "@/components/money/editable-balance";
 
 type CreditCardDetailsProps = {
   card: CreditCard;
@@ -58,8 +49,6 @@ export function CreditCardDetails({
   const expiry = getCardExpiry(card.expiry);
   const bills = getCardBills(card, useToday());
   const statements = statementsOf(card);
-  const used = utilizationOf(card);
-  const hasLimit = card.creditLimit > 0;
   const history = card.balanceHistory ?? [];
   const digits = card.number.replace(/\D/g, "");
 
@@ -70,37 +59,40 @@ export function CreditCardDetails({
       aria-labelledby={stripTabId(card.id)}
       className="space-y-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
-      <section aria-label={`${card.nickname} overview`} className="rounded-xl border bg-card shadow-card">
-        <div className="space-y-3 p-4 md:p-5">
-          <div className="flex items-center gap-2">
-            <h2 className="truncate text-base font-semibold tracking-tight">{card.nickname}</h2>
-            {expiry && expiry.tone !== "valid" && (
-              <Badge variant="outline" className={cn("shrink-0", expiryTextClass[expiry.tone])}>
-                {expiry.label}
-              </Badge>
-            )}
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <EditableBalance entry={cardEntry(card)} label="You owe" show={showAmounts} />
-            {bills[0].tone === "idle" && card.outstanding > 0 && (
-              <Button variant="outline" className="h-11 shrink-0 px-3 md:h-9" onClick={() => onMarkPaid()}>
-                <CircleCheck aria-hidden />
-                Clear amount owed
-              </Button>
-            )}
-          </div>
-          {hasLimit && (
-            <div className="space-y-1.5">
-              <UtilizationMeter value={used} label={`${card.nickname} credit used`} />
-              <p className="text-xs text-muted-foreground">
-                <span className="font-mono tabular-nums">{amount(availableOf(card), showAmounts)}</span> available of{" "}
-                <span className="font-mono tabular-nums">{amount(card.creditLimit, showAmounts)}</span>
-              </p>
-            </div>
-          )}
-        </div>
+      <CardUsage card={card} show={showAmounts} />
 
-        <ul aria-label="Bills" className="divide-y border-t">
+      <section aria-label="Card details" className="rounded-xl border bg-card shadow-card">
+        <dl className="px-4 pt-2 md:px-5">
+          <SecretField
+            label="Card number"
+            value={digits}
+            display={formatCardNumber(digits)}
+            masked={`•••• •••• •••• ${lastFour(card.number)}`}
+            revealed={revealed}
+            onRevealedChange={onRevealedChange}
+            badge={
+              expiry &&
+              expiry.tone !== "valid" && (
+                <Badge variant="outline" className={cn("shrink-0", expiryTextClass[expiry.tone])}>
+                  {expiry.label}
+                </Badge>
+              )
+            }
+          />
+        </dl>
+        <CardActions face={face} name={card.nickname} onEdit={onEdit} onDelete={onDelete} className="px-4 pt-1 pb-4 md:px-5" />
+        <dl className="border-t px-4 py-1 md:px-5">
+          <div className="flex min-h-12 flex-col justify-center py-2">
+            <dt className="text-xs text-muted-foreground">CVV</dt>
+            <dd className="mt-0.5">
+              <CvvValue value={card.cvv} />
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section aria-label="Bills" className="rounded-xl border bg-card shadow-card">
+        <ul className="divide-y">
           {bills.map((bill) => {
             const open = isOpenBill(bill);
             const { statement } = bill;
@@ -121,11 +113,17 @@ export function CreditCardDetails({
                   {bill.detail && <p className="mt-0.5 text-xs text-muted-foreground">{bill.detail}</p>}
                   {bill.carried && <p className="mt-0.5 text-xs text-destructive">{formatShortDate(bill.carried.statementDate)} bill not paid</p>}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {open && statement && (
                     <Button className="h-11 px-3 md:h-9" onClick={() => onMarkPaid(statement)}>
                       <CircleCheck aria-hidden />
                       Mark paid
+                    </Button>
+                  )}
+                  {bill.tone === "idle" && card.outstanding > 0 && (
+                    <Button variant="outline" className="h-11 px-3 md:h-9" onClick={() => onMarkPaid()}>
+                      <CircleCheck aria-hidden />
+                      Clear amount owed
                     </Button>
                   )}
                   {statement ? (
@@ -144,30 +142,6 @@ export function CreditCardDetails({
             );
           })}
         </ul>
-
-      </section>
-
-      <section aria-label="Card details" className="rounded-xl border bg-card shadow-card">
-        <dl className="divide-y px-4 py-2 md:px-5">
-          <SecretField
-            label="Card number"
-            value={digits}
-            display={formatCardNumber(digits)}
-            masked={`•••• •••• •••• ${lastFour(card.number)}`}
-            revealed={revealed}
-            onRevealedChange={onRevealedChange}
-          />
-          <div className="divide-y">
-            <CopyField label="Expiry" value={card.expiry} mono />
-            <div className="flex min-h-12 flex-col justify-center py-2">
-              <dt className="text-xs text-muted-foreground">CVV</dt>
-              <dd className="mt-0.5">
-                <CvvValue value={card.cvv} />
-              </dd>
-            </div>
-          </div>
-        </dl>
-        <CardActions face={face} name={card.nickname} onEdit={onEdit} onDelete={onDelete} className="border-t p-3 md:px-5" />
       </section>
 
       <h3 className="pt-2 text-sm font-semibold tracking-tight">More details</h3>

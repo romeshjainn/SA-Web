@@ -139,7 +139,9 @@ Implementation notes (`lib/vault/`, `components/lock/`):
   `vault:stay-unlocked` ("1"/"0", default off; effective only with auto-lock `0` and lock-on-hide off) and
   `vault:device-key:<userId>` (random id; the saved key is ignored unless it matches).
 - Stay unlocked (`lib/vault/device-key-store.ts`): idb database `vault-device-key` holds the non-extractable session keys and the
-  keyring they were opened with. `load()` restores them only if that keyring still matches; any lock except dispose deletes them.
+  keyring they were opened with. On the first `load()` they are restored at once (not when offline with offline mode off), then
+  `verifyKeyring()` checks the server in the background and locks (keyring changed) or wipes (session ended) on a mismatch; any
+  lock except dispose deletes them.
 - Offline keyring cache uses its own idb database `vault-keyring` (store `keyring`, key = userId) instead of the sync `meta`
   store, to avoid schema-version coupling. It is written only while `vault:offline-enabled` is `"1"`/`"true"` and deleted on the
   next load otherwise; `clearCachedKeyring(userId)` (`lib/vault/keyring-cache.ts`) clears it immediately.

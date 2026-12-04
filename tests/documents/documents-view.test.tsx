@@ -191,6 +191,14 @@ async function waitForDialog(text: string) {
   return find()!;
 }
 
+async function expandAll() {
+  for (const trigger of container.querySelectorAll("[data-slot=accordion-trigger][aria-expanded=false]")) await click(trigger);
+}
+
+function groupTrigger(label: string) {
+  return byText(container, "[data-slot=accordion-trigger]", new RegExp(`^${label}`));
+}
+
 function rowTitles() {
   return [...container.querySelectorAll("[data-slot=document-title]")].map((el) => el.textContent);
 }
@@ -198,6 +206,11 @@ function rowTitles() {
 describe("DocumentsView", () => {
   it("searches across number, tags and custom type, filters by smart chips and sorts", async () => {
     await mount();
+    expect(groupTrigger("Needs attention").getAttribute("aria-expanded")).toBe("true");
+    expect(groupTrigger("Identity").getAttribute("aria-expanded")).toBe("false");
+    expect(groupTrigger("Identity").textContent).toContain("PAN card");
+    expect(rowTitles()).toEqual(["Passport"]);
+    await expandAll();
     expect(rowTitles()).toEqual(["Passport", "PAN card", "Star Health"]);
     expect(container.textContent).toContain("Insurance policy");
 
@@ -211,6 +224,8 @@ describe("DocumentsView", () => {
     await type(search, "nothing-here");
     expect(container.textContent).toContain("No results for");
     await click(byText(container, "button", "Clear filters"));
+    expect(rowTitles()).toEqual(["Passport"]);
+    await expandAll();
     expect(rowTitles()).toHaveLength(3);
 
     await click(byText(container, "button", /^Due soon\s*1$/));
@@ -351,6 +366,7 @@ describe("DocumentsView", () => {
     await click(byText(form, "button", /^More details/));
     await type(form.querySelector<HTMLInputElement>("input[id$='-holder']")!, "");
     await click(byText(form, "button", "Save changes"));
+    await expandAll();
     await waitFor(() => !container.querySelector("[data-slot=document-row][aria-label='Open Star Health']")?.textContent?.includes("Asha Rao"));
     expect(container.textContent).toContain("Insurance policy");
     await act(async () => root.unmount());
@@ -388,6 +404,7 @@ describe("DocumentsView", () => {
     await click(byText(document, "button", "Save document"));
     await waitFor(() => !document.querySelector('[role="dialog"][data-state="open"]'));
 
+    await expandAll();
     expect(rowTitles()).not.toContain("Semester 1");
     await click(byLabel(container, "Open set B.Tech, 2 documents"));
     expect(rowTitles().filter((title) => title?.startsWith("Semester"))).toEqual(["Semester 1", "Semester 2"]);
@@ -405,6 +422,7 @@ describe("DocumentsView", () => {
 
   it("hides the number on a card until it is shown", async () => {
     await mount();
+    await expandAll();
     expect(container.textContent).not.toContain("ABCPE1234F");
     await click(byLabel(container, "Show PAN of PAN card"));
     expect(container.textContent).toContain("ABCPE1234F");
@@ -413,6 +431,7 @@ describe("DocumentsView", () => {
   it("deletes several documents at once and can undo it", async () => {
     await mount();
     await click(byLabel(container, "Select documents"));
+    await expandAll();
     await click(byLabel(container, "Select Passport"));
     await click(byLabel(container, "Select Star Health"));
     await click(byLabel(container, "Delete selected documents"));

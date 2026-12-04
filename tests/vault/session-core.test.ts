@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAttemptLimiter } from "@/lib/vault/backoff";
+import type { DeviceKey, DeviceKeyStore } from "@/lib/vault/device-key-store";
 import { isVaultSessionError, VaultSessionError } from "@/lib/vault/errors";
 import {
   NEW_PASSWORD,
@@ -11,6 +12,7 @@ import {
   encryptProbe,
   makeCore,
   MemoryStorage,
+  type MemoryRepo,
 } from "./fixtures";
 
 async function codeOf(promise: Promise<unknown>) {
@@ -356,3 +358,114 @@ describe("vault session core — offline keyring cache", () => {
   });
 });
 
+
+function createMemoryDeviceKeys(): DeviceKeyStore & { map: Map<string, DeviceKey> } {
+  const map = new Map<string, DeviceKey>();
+  return {
+    map,
+    async get(userId) {
+      return map.get(userId) ?? null;
+    },
+    async put(userId, deviceKey) {
+      map.set(userId, deviceKey);
+    },
+    async delete(userId) {
+      map.delete(userId);
+    },
+  };
+}
+
+function holdLoads(repo: MemoryRepo) {
+  const load = repo.load.bind(repo);
+  const waiting: (() => void)[] = [];
+  repo.load = (userId) => new Promise<void>((resolve) => waiting.push(resolve)).then(() => load(userId));
+  return {
+    release() {
+      for (const resolve of waiting.splice(0)) resolve();
+    },
+  };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("vault session core — quick unlock", () => {
+  async function trustedDevice() {
+    const { repo } = await setUpVault();
+    const deviceKeys = createMemoryDeviceKeys();
+    const first = makeCore({ repo, deviceKeys, isStayUnlocked: () => true });
+    await first.core.load();
+    await first.core.unlock(PASSWORD);
+    await settle();
+    expect(deviceKeys.map.size).toBe(1);
+    const probe = await encryptProbe(first.core.getVaultKey());
+    first.core.dispose();
+    return { repo, deviceKeys, probe };
+  }
+
+  it("reopens from the saved device key without waiting for the server", async () => {
+    const { repo, deviceKeys, probe } = await trustedDevice();
+    const held = holdLoads(repo);
+    const ctx = makeCore({ repo, deviceKeys, isStayUnlocked: () => true });
+    await ctx.core.load();
+    expect(ctx.core.getState()).toMatchObject({ status: "unlocked", keyringSource: "cache" });
+    expect(await decryptProbe(ctx.core.getVaultKey(), probe)).toBe("probe");
+    held.release();
+    await settle();
+    expect(ctx.core.getState()).toMatchObject({ status: "unlocked", keyringSource: "server" });
+  });
+
+  it("locks a reopened vault when the server shows the password changed elsewhere", async () => {
+    const { repo, deviceKeys } = await trustedDevice();
+    const other = await freshCoreOn(repo);
+    await other.unlock(PASSWORD);
+    await other.changeMasterPassword(PASSWORD, NEW_PASSWORD);
+    const held = holdLoads(repo);
+    const ctx = makeCore({ repo, deviceKeys, isStayUnlocked: () => true });
+    await ctx.core.load();
+    expect(ctx.core.getState().status).toBe("unlocked");
+    held.release();
+    await settle();
+    expect(ctx.core.getState()).toMatchObject({ status: "locked", lockNotice: "password_changed_elsewhere" });
+    expect(() => ctx.core.getVaultKey()).toThrow(VaultSessionError);
+    expect(deviceKeys.map.size).toBe(0);
+  });
+
+  it("wipes a reopened vault when the server session has ended", async () => {
+    const { repo, deviceKeys } = await trustedDevice();
+    const held = holdLoads(repo);
+    const ctx = makeCore({ repo, deviceKeys, isStayUnlocked: () => true });
+    await ctx.core.load();
+    repo.record = null;
+    repo.sessionActive = false;
+    held.release();
+    await settle();
+    expect(ctx.core.getState()).toMatchObject({ status: "loading", loadError: "signed_out" });
+    expect(deviceKeys.map.size).toBe(0);
+  });
+
+  it("does not restore when stay unlocked is off", async () => {
+    const { repo, deviceKeys } = await trustedDevice();
+    const ctx = makeCore({ repo, deviceKeys, isStayUnlocked: () => false });
+    await ctx.core.load();
+    expect(ctx.core.getState().status).toBe("locked");
+  });
+
+  it("rejects the old password on a session still holding the old keyring", async () => {
+    const { repo } = await setUpVault();
+    const stale = await freshCoreOn(repo);
+    const other = await freshCoreOn(repo);
+    await other.unlock(PASSWORD);
+    await other.changeMasterPassword(PASSWORD, NEW_PASSWORD);
+    expect(await codeOf(stale.unlock(PASSWORD))).toBe("wrong_password");
+  });
+
+  it("unlocks with the new password on a session still holding the old keyring", async () => {
+    const { repo } = await setUpVault();
+    const stale = await freshCoreOn(repo);
+    const other = await freshCoreOn(repo);
+    await other.unlock(PASSWORD);
+    await other.changeMasterPassword(PASSWORD, NEW_PASSWORD);
+    await stale.unlock(NEW_PASSWORD);
+    expect(stale.getState().status).toBe("unlocked");
+  });
+});

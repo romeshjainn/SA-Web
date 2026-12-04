@@ -4,13 +4,13 @@ import type { DocumentTypeId, VaultDocument } from "@/lib/types";
 import { documentTypeLabel, getDocumentType } from "@/lib/document-types";
 import { formatDate, maskNumber } from "@/lib/format";
 
-type DocumentFaceProps = { document: VaultDocument; revealed: boolean };
+type DocumentFaceProps = { document: VaultDocument; revealed: boolean; compact?: boolean };
 
 type Layout = "identity" | "paper";
 
 type FaceStyle = { layout: Layout; surface: string; heading?: string; subheading?: string };
 
-const faceStyles: Record<DocumentTypeId, FaceStyle> = {
+export const faceStyles: Record<DocumentTypeId, FaceStyle> = {
   aadhaar: { layout: "identity", surface: "bg-id-paper text-id-ink", heading: "आधार", subheading: "Aadhaar" },
   pan: { layout: "identity", surface: "bg-id-pan text-id-ink", heading: "Permanent Account Number", subheading: "PAN card" },
   passport: { layout: "identity", surface: "bg-id-passport text-id-gold", heading: "Passport", subheading: "पासपोर्ट" },
@@ -51,7 +51,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Signature({ type }: { type: DocumentTypeId }) {
+export function Signature({ type, compact }: { type: DocumentTypeId; compact?: boolean }) {
   switch (type) {
     case "aadhaar":
       return (
@@ -61,13 +61,23 @@ function Signature({ type }: { type: DocumentTypeId }) {
         </span>
       );
     case "driving-license":
-      return <span aria-hidden className="absolute top-4 right-4 h-6 w-8 rounded-md bg-face-chip ring-1 ring-id-ink/15 ring-inset" />;
+      return (
+        <span
+          aria-hidden
+          className={cn(
+            "absolute rounded-md bg-face-chip ring-1 ring-id-ink/15 ring-inset",
+            compact ? "top-3 right-3 h-4 w-5 rounded-sm" : "top-4 right-4 h-6 w-8"
+          )}
+        />
+      );
     case "passport":
-      return <span aria-hidden className="absolute inset-2 rounded-xl border border-id-gold/35" />;
+      return <span aria-hidden className={cn("absolute border border-id-gold/35", compact ? "inset-1.5 rounded-lg" : "inset-2 rounded-xl")} />;
     case "voter-id":
       return <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-doc-voter" />;
     case "certificate":
-      return <span aria-hidden className="absolute inset-2 rounded-lg border-2 border-double border-id-ink/25" />;
+      return (
+        <span aria-hidden className={cn("absolute border-double border-id-ink/25", compact ? "inset-1.5 rounded-md border-[3px]" : "inset-2 rounded-lg border-2")} />
+      );
     default:
       return null;
   }
@@ -145,20 +155,46 @@ function PaperFace({ document, number }: { document: VaultDocument; number: stri
   );
 }
 
-export function DocumentFace({ document, revealed }: DocumentFaceProps) {
+function CompactFace({ document, number }: { document: VaultDocument; number: string }) {
+  const Icon = getDocumentType(document.type).icon;
+  const typeLabel = documentTypeLabel(document);
+  return (
+    <>
+      <p className="flex min-w-0 items-center gap-1.5 pr-6">
+        <Icon className="size-3.5 shrink-0 opacity-70" aria-hidden />
+        <span className="truncate text-xs font-semibold tracking-tight">{typeLabel}</span>
+      </p>
+      <div className="min-w-0 pr-7">
+        <p className="truncate text-xs opacity-80">{document.holder || document.issuer || document.title}</p>
+        <p className="truncate font-mono text-xs font-semibold tracking-wide tabular-nums">{number || "No number"}</p>
+      </div>
+    </>
+  );
+}
+
+export function DocumentFace({ document, revealed, compact }: DocumentFaceProps) {
   const style = faceStyles[document.type] ?? faceStyles.custom;
-  const number = document.number ? (revealed ? document.number : maskNumber(document.number)) : "";
+  const number = document.number
+    ? revealed
+      ? document.number
+      : compact
+        ? `•••• ${document.number.replace(/[^a-z0-9]/gi, "").slice(-4)}`
+        : maskNumber(document.number)
+    : "";
 
   return (
     <div
       data-slot="document-face"
       className={cn(
-        "@container relative flex aspect-[1.586/1] min-h-48 w-full flex-col justify-between overflow-hidden rounded-2xl p-4 text-left shadow-card ring-1 ring-id-ink/10 ring-inset select-none",
+        "@container relative flex aspect-[1.586/1] w-full flex-col justify-between overflow-hidden text-left shadow-card ring-1 ring-id-ink/10 ring-inset select-none",
+        compact ? "rounded-xl p-3" : "min-h-48 rounded-2xl p-4",
         style.surface
       )}
     >
-      <Signature type={document.type} />
-      {style.layout === "identity" ? (
+      <Signature type={document.type} compact={compact} />
+      {compact ? (
+        <CompactFace document={document} number={number} />
+      ) : style.layout === "identity" ? (
         <IdentityFace document={document} number={number} style={style} />
       ) : (
         <PaperFace document={document} number={number} />

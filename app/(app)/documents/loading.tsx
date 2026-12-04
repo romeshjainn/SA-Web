@@ -14,11 +14,31 @@ export default function DocumentsLoading() {
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-x-4 gap-y-6">
-        {[0, 1, 2, 3, 4, 5].map((card) => (
-          <div key={card}>
-            <Skeleton className="aspect-[1.586/1] w-full rounded-2xl" />
-            <Skeleton className="mt-2 h-4 w-32" />
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
+        <div className="rounded-2xl border bg-card px-3 pb-4 md:px-4">
+          <div className="flex min-h-16 items-center gap-3">
+            <Skeleton className="size-9 shrink-0 rounded-lg" />
+            <Skeleton className="h-4 w-28" />
+          </div>
+          <div className="grid grid-cols-1 max-md:divide-y md:grid-cols-3 md:gap-x-4 md:gap-y-4 lg:grid-cols-2">
+            {[0, 1, 2, 3].map((card) => (
+              <div key={card} className="flex items-center gap-3 py-2.5 md:block md:py-0">
+                <Skeleton className="aspect-[1.586/1] w-16 shrink-0 rounded-lg md:w-full md:rounded-xl" />
+                <div className="min-w-0 flex-1">
+                  <Skeleton className="h-4 w-3/4 md:mt-2" />
+                  <Skeleton className="mt-1.5 h-3 w-1/2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-3 md:px-4">
+            <Skeleton className="size-9 shrink-0 rounded-lg" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-3 w-40" />
+            </div>
           </div>
         ))}
       </div>

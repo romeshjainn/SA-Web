@@ -12,16 +12,20 @@ type SecretFieldProps = {
   masked: string;
   revealed: boolean;
   onRevealedChange: (revealed: boolean) => void;
+  badge?: React.ReactNode;
 };
 
-export function SecretField({ label, value, display, masked, revealed, onRevealedChange }: SecretFieldProps) {
+export function SecretField({ label, value, display, masked, revealed, onRevealedChange, badge }: SecretFieldProps) {
   const { copied, copy } = useCopy();
   const name = label.toLowerCase();
 
   return (
     <div className="flex min-h-12 items-center gap-1 py-2">
       <div className="min-w-0 flex-1">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
+        <dt className="flex items-center gap-2 text-xs text-muted-foreground">
+          {label}
+          {badge}
+        </dt>
         <dd
           key={String(revealed)}
           className={cn(

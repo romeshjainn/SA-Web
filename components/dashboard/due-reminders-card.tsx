@@ -5,7 +5,7 @@ import { CalendarClock, ReceiptText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { upcomingReminders, IMPORTANT_DATES_HREF, reminderDistance, reminderHref, reminderTone, reminderWhen } from "@/lib/important-dates";
 import { useVault } from "@/lib/vault-store";
-import { DashboardSection } from "@/components/dashboard/dashboard-section";
+import { DashboardSection, dashboardListClass, dashboardRowClass } from "@/components/dashboard/dashboard-section";
 import { useNow } from "@/components/important-dates/use-now";
 
 const LIMIT = 3;
@@ -18,16 +18,28 @@ export function DueRemindersCard() {
   if (due.length === 0) return null;
 
   return (
-    <DashboardSection id="home-dates" title="Bills & dates" description="Overdue or due in the next 7 days" className="scroll-mt-20">
-      <ul className="list-in px-2 pb-2 md:px-3 md:pb-3">
+    <DashboardSection
+      id="home-dates"
+      title="Bills & dates"
+      description="Overdue or due in the next 7 days"
+      className="scroll-mt-20"
+      action={
+        due.length > LIMIT && (
+          <Link
+            href={IMPORTANT_DATES_HREF}
+            className="flex h-11 shrink-0 items-center rounded-lg px-2 text-sm text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-9"
+          >
+            Show all {due.length}
+          </Link>
+        )
+      }
+    >
+      <ul className={dashboardListClass}>
         {due.slice(0, LIMIT).map((reminder) => (
           <li key={reminder.id}>
-            <Link
-              href={reminderHref(reminder.id)}
-              className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            <Link href={reminderHref(reminder.id)} className={dashboardRowClass}>
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-cat-bill/10 text-cat-bill">
-                {reminder.bill ? <ReceiptText className="size-5" aria-hidden /> : <CalendarClock className="size-5" aria-hidden />}
+                {reminder.bill ? <ReceiptText className="size-4" aria-hidden /> : <CalendarClock className="size-4" aria-hidden />}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">{reminder.title}</span>
@@ -38,16 +50,6 @@ export function DueRemindersCard() {
           </li>
         ))}
       </ul>
-      {due.length > LIMIT && (
-        <div className="border-t px-2 py-2 md:px-3">
-          <Link
-            href={IMPORTANT_DATES_HREF}
-            className="flex h-11 items-center justify-center rounded-lg text-sm text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-9"
-          >
-            Show all {due.length}
-          </Link>
-        </div>
-      )}
     </DashboardSection>
   );
 }

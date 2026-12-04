@@ -12,7 +12,7 @@ import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
-import { CategoryGrid } from "@/components/dashboard/category-grid";
+import { CategoryList } from "@/components/dashboard/category-list";
 import { DUE_WINDOW_DAYS, DueRemindersCard } from "@/components/dashboard/due-reminders-card";
 import { HomeKpis, type HomeKpi } from "@/components/dashboard/home-kpis";
 import { RecentList } from "@/components/dashboard/recent-list";
@@ -71,9 +71,11 @@ export function DashboardView() {
     },
   ];
 
-  return (
-    <div className="space-y-6 md:space-y-8">
-      {empty ? (
+  const counts = getCounts(state);
+
+  if (empty) {
+    return (
+      <div className="space-y-6 md:space-y-8">
         <EmptyState icon={Vault} title="Nothing stored yet" description="Add your first document, card or password to see it here.">
           <QuickAddMenu align="center">
             <Button className="h-11 gap-1.5 px-4 md:h-9">
@@ -82,10 +84,19 @@ export function DashboardView() {
             </Button>
           </QuickAddMenu>
         </EmptyState>
-      ) : (
-        <>
-          <HomeKpis items={kpis} />
-          <DueRemindersCard />
+        <CategoryList counts={counts} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 md:space-y-8">
+      <HomeKpis items={kpis} />
+
+      <div className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <CategoryList counts={counts} className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+
+        <div className="min-w-0 space-y-6 empty:hidden md:space-y-8 lg:col-start-1">
           {state.creditCards.length > 0 && (
             <div id="home-bills" className="scroll-mt-20">
               <BillList bills={cardBills} show={show} onToggleShow={toggleShow} limit={4} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill}>
@@ -93,12 +104,11 @@ export function DashboardView() {
               </BillList>
             </div>
           )}
-        </>
-      )}
+          <DueRemindersCard />
+        </div>
 
-      <CategoryGrid counts={getCounts(state)} />
-
-      {recent.length > 0 && <RecentList items={recent} />}
+        {recent.length > 0 && <RecentList items={recent} className="min-w-0 self-start lg:col-start-1" />}
+      </div>
 
       {billing.overlay}
     </div>

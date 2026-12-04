@@ -1,4 +1,4 @@
-import { argon2id } from "hash-wasm";
+import { hashArgon2id } from "./argon2";
 import { fromBase64Url, utf8Encode } from "./encoding";
 import { VaultCryptoError } from "./errors";
 import { randomToken } from "./random";
@@ -64,14 +64,13 @@ export async function deriveMasterKey(password: string, params: KdfParams): Prom
   let raw: Uint8Array | undefined;
   let keyBytes: Uint8Array<ArrayBuffer> | undefined;
   try {
-    raw = await argon2id({
+    raw = await hashArgon2id({
       password: passwordBytes,
       salt,
       parallelism: params.parallelism,
       iterations: params.iterations,
-      memorySize: params.memoryKiB,
+      memoryKiB: params.memoryKiB,
       hashLength: KEY_BYTES,
-      outputType: "binary",
     });
     keyBytes = new Uint8Array(raw);
     return await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, [

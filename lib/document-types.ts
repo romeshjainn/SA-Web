@@ -6,7 +6,9 @@ import {
   FileText,
   Fingerprint,
   Globe,
+  GraduationCap,
   HeartPulse,
+  IdCard,
   Umbrella,
   Vote,
   type LucideIcon,
@@ -248,6 +250,15 @@ export const documentTypes: DocumentTypeConfig[] = [
 export function getDocumentType(id: DocumentTypeId) {
   return documentTypes.find((type) => type.id === id) ?? documentTypes[documentTypes.length - 1];
 }
+
+export type DocumentCategory = { id: string; label: string; icon: LucideIcon; types: DocumentTypeId[] };
+
+export const documentCategories: DocumentCategory[] = [
+  { id: "identity", label: "Identity", icon: IdCard, types: ["aadhaar", "pan", "passport", "driving-license", "voter-id"] },
+  { id: "education", label: "Education", icon: GraduationCap, types: ["certificate", "marksheet"] },
+  { id: "health", label: "Health and insurance", icon: HeartPulse, types: ["medical", "insurance"] },
+  { id: "other", label: "Other", icon: FileText, types: ["custom"] },
+];
 
 export const DOCUMENT_LIMITS = { holder: 120, issuer: 120, number: 40, customTypeLabel: 40, set: 60, field: 200 } as const;
 
