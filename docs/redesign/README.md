@@ -76,6 +76,7 @@ change the data layer.
 - **No existing functionality is silently removed.** Any removal or merge is listed and approved at a gate.
 - The final frontend is independently reviewed.
 - Backend integration is a separate future phase. No backend, database, auth or encryption work.
+- **R-PRIV** (`discovery/requirements-privacy.md`) and **R-DEST** (`discovery/requirements-destructive-actions.md`) bind every later phase.
 
 ## Data contract (from G0)
 - The existing `useVault` store (`lib/vault-store.tsx`, `lib/vault-store-core.ts`) is the fixed data contract. Its implementation is never modified.
@@ -106,13 +107,15 @@ The UI is branded **RomOS**: navigation, branding, login, metadata and manifest 
 | 2026-12-04 | Redesign docs live in `docs/redesign/`; existing `docs/*.md` (architecture, security) remain authoritative for the backend | Orchestrator |
 | 2026-12-04 | G0 approved: data contract, local Supabase test env, WIP baseline + `redesign/romos`, RomOS name, 7 gates, installs | Owner |
 | 2026-12-04 | Installed `ui-ux-pro-max`, `impeccable`, `emil-design-eng` (user scope) and Playwright (isolated venv). See `TEAM.md` | Orchestrator |
+| 2026-12-04 | Owner added binding requirements R-PRIV (privacy mode, high) and R-DEST (destructive actions, critical); see `discovery/requirements-*.md`. No auth, privacy, deletion or encryption logic changes | Owner |
+| 2026-12-04 | Discovery package complete (3 inventories + synthesis); screenshot pass pending Docker | Orchestrator |
 | 2026-12-04 | Project `CLAUDE.md` is stale ("UI only, mock data, no backend") and lists six project skills that do not exist. Flagged to the owner; left unedited | Orchestrator |
 
 ## Gate status
 | Gate | Name | Status |
 |---|---|---|
 | G0 | Plan & open decisions | ✅ Approved 2026-12-04 |
-| G1 | Discovery findings accepted | — |
+| G1 | Discovery findings accepted | **Awaiting owner** (package: `discovery/summary.md`) |
 | G2 | UX architecture (IA, navigation, journeys) | — |
 | G3 | Visual direction selected | — |
 | G4 | Design system finalized | — |
