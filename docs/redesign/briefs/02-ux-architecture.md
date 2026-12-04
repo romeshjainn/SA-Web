@@ -35,6 +35,28 @@ personal info, search, notes and bank balances (frequent); balance updates, bill
 | WP5 Reviews | UX & Accessibility Specialist; Independent critic | `reviews/a11y-usability.md`, `reviews/critique.md` |
 | WP6 G2 package | Orchestrator | `ux/summary.md` + revisions |
 
+## Owner additions (2026-12-04, binding)
+**Prioritize retrieval before management.** The five most important experiences, in order:
+1. **Global search across the entire vault**
+2. **Quick access to frequently used information**
+3. **Copying passwords, card details and bank information**
+4. **Updating bank balances conveniently**
+5. **Finding, previewing and sharing documents**
+
+- **Concept scoring:** every IA concept is scored primarily against E1–E5 (taps, time-to-value, discoverability, error risk, on phone **and**
+  desktop), weighted by the owner's frequency profile. Visual simplicity alone earns no points. Secondary criteria (learnability, scalability,
+  coverage, privacy/safety fit, build risk) are scored separately and shown.
+- **No swipe-only navigation on mobile.** Every swipe or carousel interaction has a visible, tappable, keyboard-reachable equivalent.
+- **Frequently used actions are immediately accessible**: no "More" menu, collapsed group or detail view standing between the user and copy,
+  search or balance update for very frequent and frequent jobs.
+- The three concepts must be **structurally** different (different organising principle and navigation model), not variants of one.
+- The independent critique explicitly tests every concept and the recommendation for reversion to the old 13-destination structure.
+
+### G2 presentation must contain
+Three complete structural concepts · comparative scoring · recommended architecture · low-fidelity wireframes · desktop and mobile
+navigation · complete function mapping (every catalogue ID) · resolution plan for all 18 frontend defects · accessibility findings ·
+independent critique · clear trade-offs and design rationale. **No visual styling.**
+
 ## Quality bar
 Every element justifies its existence. Usability over decoration. Fewer destinations, fewer taps for frequent jobs, one consistent
 model for "find → open → act". Progressive disclosure for occasional management. One mental model across all objects.
