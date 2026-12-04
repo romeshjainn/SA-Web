@@ -17,7 +17,7 @@ Legend: **FE** = presentation-layer fix possible during P5 · **PROTECTED** = to
 | B8 | **Profile primary email/mobile and Contact "primary" can disagree** | `profile-details.tsx:125,137-139`; `contacts-view.tsx:125-138` | Major | FE (both updates exist in store) |
 | B9 | **Inline balance "Save" button has no handler**; it works only because the input loses focus | `components/money/money-row.tsx:46`; `editable-balance.tsx:36`; `card-usage.tsx` | Minor | FE, VERIFY on touch |
 | B10 | **Input `maxLength` is longer than validation allows** (e.g. credit nickname 60 vs 40), so the user types and then gets an error | `credit-card-form-sheet.tsx`; `bank-account-form.tsx:208-349` | Minor | FE |
-| B11 | **"Remove this bill" deletes with no confirm and no undo** | `components/credit-cards/bill-form.tsx:147` | Minor | FE (R-DEST T1) |
+| B11 | **"Remove this bill" has no confirm** (corrected in WP1: it *does* offer Undo, `use-bill-actions.tsx:31-35,62-65`). Under R-DEST T1 an undoable delete needs no confirm, so the real defect is only the 4 s undo (see B17) | `components/credit-cards/bill-form.tsx:147` | Minor | FE (R-DEST T1) |
 | B12 | **`/money/update` shows the Money skeleton while loading** (prefix match) | `components/layout/vault-content.tsx:31,63-66` | Minor | FE |
 | B13 | **Unknown `?id=` silently selects another item** in carousel modules | inventory-c §9 | Minor | FE |
 | B14 | **Debit form's "Add a bank account" link may leave without the discard prompt** | `debit-card-form.tsx:193-199`; `form-overlay.tsx:55-76` | Minor | VERIFY |
