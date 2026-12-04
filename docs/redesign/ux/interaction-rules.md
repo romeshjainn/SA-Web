@@ -81,7 +81,7 @@ appears on a Vault row or Vault header.
 | Note | preview (hidden while privacy is on) · tags | — | Pin · Favourite · checklist rows: **the first 2 unticked items, each a checkbox** [G-17] | Notes are read, not copied, from the list. Ticking from the list is kept (NOTE-11) |
 | Link note | site | — | **Copy link · Open link** | |
 | Date / birthday (Vault › Dates) | when · repeats | overdue / today | **Mark done** (trailing, labelled) [TT-04] | J4 |
-| Bill / card bill (Money › Bills & dues, Home Needs you) | when · amount (S3) · marker "Card" / "Bill" · "Autopay from HDFC Savings" · **"Previous bill not paid"** when a carried-over bill exists [G-5] | overdue / today / no amount yet | **Mark paid** (trailing, labelled) [TT-04] | J5 |
+| Bill / card bill (Money › Bills & dues, Home Needs you) | when · amount (S3; **Money and Home only: search result rows never show amounts**, `screens/search.md` D-S5, owner question Q-S2 pending) · marker "Card" / "Bill" · "Autopay from HDFC Savings" · **"Previous bill not paid"** when a carried-over bill exists [G-5] | overdue / today / no amount yet | **Mark paid** (trailing, labelled) [TT-04] | J5 |
 | Vehicle | reg. no. · renewal status | renewal due | **Copy reg. no.** | |
 | Holding / bank / card (Money) | kind or bank · amount (S3) · "Changed 3 d ago" | due | **Update** (trailing, labelled): opens the inline field in place. The amount is text, not a second target [TT-05, G-8] | E4 |
 | Share | recipient · expiry | active / ending / revoked | **Copy link** (active only) | |
@@ -161,7 +161,7 @@ repeats the row actions plus Open, Edit and Pin; touch has no long-press depende
 | Edit fields | Start masked; no reveal on focus (fixes `balance-input` reveal-on-focus) |
 | Notes | Privacy on: list previews **and** detail content hidden ("Note hidden · Show note"); title visible (G1 #5) |
 | Emails / phones | Never masked (G1 #4) |
-| Search | S1 never indexed; S3 never indexed; S2/S4 matches show masked or "Matches <field>" |
+| Search | S1 never indexed; S3 never indexed **and never shown on search rows** (D-S5, Q-S2); S2/S4 matches show masked or "Matches <field>". Details: `screens/search.md` §6, §12 |
 | Notifications | Card-bill bodies drop amounts while privacy is on **on the device that shows them** (device-local value; `privacy-security.md` §2.4) |
 
 *Note on the "Keep shown" warning:* WCAG 2.2.1 asks for a warning with at least 20 s to respond. With the 30 s default the announcement comes 10 s after the

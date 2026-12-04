@@ -37,7 +37,7 @@ where older wording survives, read it with these substitutions (tap counts are u
 
 ### 0.1b G2 decisions (2026-12-04): how to read affected step text
 Owner decisions in `decisions-g2.md` are binding. Lines below that still mention an owner question read as follows (rewritten where the behaviour or a tap count changed):
-- **Privacy mode is per device** (G2 #3): it never changes another device. Wherever a flow says "on every device" or "on all devices", read "on this device".
+- **Privacy mode is per device** (G2 #3): it never changes another device. Wherever a flow says privacy changes apply "on every device" or "on all devices", read "on this device" (sign-out wording in T3 flows is unaffected).
 - **S-LOCK autofocuses the master-password field on every size** (G2 #1): phone unlock is **1 + t**, as today.
 - **Locking discards unsaved work** (G2 #2), with the Settings line and the notice after unlock (`privacy-security.md` §7).
 - **Mark paid without a statement:** "Also set amount owed to ₹0" is ticked by default when paid ≥ owed (G2 #4).
@@ -51,7 +51,7 @@ Each flow lists only the edge paths that behave differently, or that matter most
 |---|---|---|
 | **EP-PRIV** | Privacy on (default) | S2 shown as `•••• 4821`, S3 as `₹ ••••`, S4 as `••••` with the label visible. S1 is always `••••••••`, even with privacy off. **Copy never needs reveal.** Reveal = toggle "Show <field>", **one value per screen** (a new reveal re-masks the previous one; privacy on clears all), re-masks on close, navigation, lock, app hidden or after 30 s; the countdown pauses on focus/hover and offers "Keep shown". Single money values can be shown while privacy stays on (`interaction-rules.md` §6) |
 | **EP-COPY** | Any copy | Toast + live region "Copied <field> for <item>". Clipboard line: "Clears in 30 s" only when clearing is guaranteed, otherwise "Clear your clipboard when you're done" (D-1 approved). Button shows a check for 1.5 s. Haptic on phone. Copy calls `markAccessed` (feeds "recently used"). Failure: toast "Couldn't copy <field>" (SHELL-25) |
-| **EP-LOCK** | Vault locks mid-flow (idle timer, app hidden, Lock in another tab) | S-LOCK replaces the shell. **The URL stays as it was**, so after unlock the same screen renders (list filter, `?q=`, `?id=`, `&edit=1`). Reveals are reset. **Verified in code:** the gate renders the app only while unlocked (`components/lock/vault-gate.tsx:83-84`), so everything not in the URL is lost: open sheets (capture, mark paid, share), form edits, upload queue, scroll position. **Revised:** after unlock a notice says what was discarded; pending undos became final when the store was disposed (`vault-store-core.ts:867-885`). Drafts are not kept (owner decision G2 #2; `privacy-security.md` §7) |
+| **EP-LOCK** | Vault locks mid-flow (idle timer, app hidden, Lock in another tab) | S-LOCK replaces the shell. **The URL stays as it was**, so after unlock the same screen renders (list filter, `?q=` when present, `?id=`, `&edit=1`; number-like search queries are never in the URL, `screens/search.md` §3.5, Q-S1). Reveals are reset. **Verified in code:** the gate renders the app only while unlocked (`components/lock/vault-gate.tsx:83-84`), so everything not in the URL is lost: open sheets (capture, mark paid, share), form edits, upload queue, scroll position. **Revised:** after unlock a notice says what was discarded; pending undos became final when the store was disposed (`vault-store-core.ts:867-885`). Drafts are not kept (owner decision G2 #2; `privacy-security.md` §7) |
 | **EP-OFFLINE** | No connection | The store is local, so retrieve, copy, reveal, edit, mark paid and balance updates work. The sync icon shows "Offline · N pending". Server actions stay focusable (`aria-disabled`) with the visible reason "Needs a connection": create/revoke share, sessions, delete account, sign out |
 | **EP-EMPTY** | No items of that type | One sentence of purpose + the type's add action (`screens.md` per view) |
 | **EP-NORES** | Filter or search finds nothing | In-view filter: global matches appear inline first ("Elsewhere in your vault (N)"), then "Nothing matches “q” here" + Clear + "Search everywhere". Global search: "Add “q” as a note" |
@@ -70,30 +70,30 @@ Each flow lists only the edge paths that behave differently, or that matter most
 
 **Phone**
 1. Tap **Search** tab (1) → S-SEARCH opens with the keyboard up (one of the allowed phone autofocus cases). Home has no search field (02b A16; P5 hypothesis H-1).
-2. Zero state (no query): Go to shortcuts · Recently used (5, frozen) · suggested commands; pins stay on Home (`navigation.md` §2.2). Each row already has its inline copy actions, so a repeat job can finish here with (2).
-3. Type `+t`. Results appear grouped by type in Vault order, ≤5 per group, "Show all N <type>". Type chips appear above the results.
+2. Zero state (no query): Go to shortcuts · Recently used (5, frozen) · suggested commands; no pins, no query history (`screens/search.md` §9.1). Each row already has its inline copy actions, so a repeat job can finish here with (2).
+3. Type `+t`. Results appear as a single **Top match** (when matches span ≥ 2 types) followed by groups in a fixed order, ≤5 per group, "Show all N <type>" (`screens/search.md` §5.3–5.4, D-S1). Type chips appear once there are results.
 4. Act inline: e.g. **Copy password** (2). Or tap the row (2) → the object's detail (D-*) in its Vault view.
-5. Android back: first press clears the query, the second returns to Home.
+5. Android back: the first press closes the keyboard; the next leaves Search for the screen it was opened from; the query is kept for the next visit (`navigation.md` §6.2 step 10; `screens/search.md` §11).
 
 **Desktop**
 1. Press `⌘K` (or `/` outside a text field) → O-SEARCH palette, input focused. Or click the sidebar search field (1).
 2. Type `+t`. `↓/↑` moves the active result, `→/←` moves among its inline actions, `Enter` opens or runs the focused action.
-3. `⌘C` with no text selected copies the active result's **primary value** (password, card/account/document number, contact value). **0 clicks.**
+3. `⌘⇧C` / `Ctrl+Shift+C` copies the active result's **non-secret** primary value (username for a login, never the password; card/account/document number; contact value). `⌘C` keeps its normal meaning. A password is copied with the row's **Password** action (→ then Enter). **0 clicks.**
 4. `⌘Enter` opens `/search?q=` as a full two-pane page. `Esc` clears the query, a second `Esc` closes.
 
-**Taps:** today 3+t (search → result → lands in the module → scroll → copy, `inventory-c.md` T5) → new **2+t** phone, **0 clicks** desktop (`⌘K`, `+t`, `⌘C`).
+**Taps:** today 3+t (search → result → lands in the module → scroll → copy, `inventory-c.md` T5) → new **2+t** phone, **0 clicks** desktop (`⌘K`, `+t`, `⌘⇧C` for non-secret values; ↓ → Enter for the password).
 
 **Privacy:** S1 never indexed. S3 (amounts) never indexed. S2 matches are shown masked (`•••• 4821`). S4 and note-body matches show only "Matches <field label>" / "Matches note text" while privacy is on. No query history is stored.
 
 **Feedback:** copy per EP-COPY. Result count announced politely ("7 results").
 
 **Edge paths**
-- *No results* → "Nothing matches “q”" + "Try a name, bank, tag, last 4 digits or a word from a note" + **Add “q” as a note** (prefills O-CAPTURE) + Clear. Amounts are not searchable and the hint doesn't say so (FP-22).
+- *No results* → "Nothing matches “q”" + "Check spelling, or try a name, bank, tag, last 4 digits or a word from a note" + (all-digit query) "Amounts aren't searchable. Try the name" + **Add “q” as a note** (prefills O-CAPTURE) + Clear search (FP-22 resolved; `screens/search.md` §9.3).
 - *Store still loading* → skeleton rows. Typed input is kept and runs when the store is ready.
-- *Locked* → [EP-LOCK]. `/search?q=` is in the URL, so the query is back after unlock. Search itself is unavailable while locked.
+- *Locked* → [EP-LOCK]. The query is back after unlock when it is in the URL; **sensitive-looking queries (number-like) are kept out of the URL** and are lost on lock (`screens/search.md` §3.5; owner question **Q-S1** pending). Search itself is unavailable while locked.
 - *Offline* → works fully (local index).
 - *Result deleted on another device after the list rendered* → open → toast "That <type> isn't in your vault anymore", list stays (B13 fix).
-- *Empty vault* → zero state has no pinned or recent items. **Not specified** what it shows (FP-22). Assumed: commands only ("Add a login", "Add sample data").
+- *Empty vault* → "Your vault is empty" + Add commands + "Add sample data" (FP-22 resolved; `screens/search.md` §9.2).
 
 ---
 

@@ -1,6 +1,6 @@
 # Gate 2 — UX architecture package
 
-Date: 2026-12-04 · Phase: P2 Define · Status: **awaiting owner approval (G2)** · No visual styling in any deliverable.
+Date: 2026-12-04 · Phase: P2 Define · Status: **G2 decided 2026-12-04** (`decisions-g2.md`: Concept C + Money hybrid approved; nine decisions below), **RM-1…RM-21 still awaiting the owner** (`removals-review.md`) · No visual styling in any deliverable.
 
 ## How it was produced
 | Step | Who | Output |
@@ -66,19 +66,19 @@ category launcher, carousels, duplicate Delete account, floating add button, and
 **Owner questions (`rationale.md` §9), each with a recommendation:**
 | Q | Question | Recommendation |
 |---|---|---|
-| Q-6 / RM-17 | Autofocus the unlock field on phone? | Yes, on the lock screen only |
-| FP-2 | Locking discards unsaved work | Keep (security), honest wording + notice after unlock |
+| Q-6 / RM-17 | Autofocus the unlock field on phone? | **Decided G2 #1:** yes, lock screen only; RM-17 withdrawn |
+| FP-2 | Locking discards unsaved work | **Decided G2 #2:** keep, honest wording + notice after unlock |
 | FP-3 | "Lock when hidden: immediately" breaks copy-and-switch | Honest wording + device check in P5 |
-| FP-5 | Privacy mode synced across devices or per device? | Per device |
-| Q-1 / B18 | Set amount owed to ₹0 when paid ≥ owed? | Yes, ticked by default |
+| FP-5 | Privacy mode synced across devices or per device? | **Decided G2 #3:** per device, on by default (`privacy-security.md` §2) |
+| Q-1 / B18 | Set amount owed to ₹0 when paid ≥ owed? | **Decided G2 #4:** yes, ticked by default |
 | Q-2 | Prefill the balance after Mark paid? | No |
-| Q-3 | Phone 60 / desktop 40 weighting right? | Owner to confirm |
+| Q-3 | Phone 60 / desktop 40 weighting right? | **Decided G2 #7:** confirmed |
 | Q-5 | Bulk delete: undo up to 5, confirm above? | Yes |
 | Q-13 | Remove confirms on ten undoable deletes (RM-20) | Approve |
-| Q-14 | Credit card number follows privacy mode (passwords/CVV stay always hidden) | Yes |
-| Q-15 | Joint holder: display only, or also optional edit? | Display + optional edit |
-| Q-16 | Keep "press back twice to exit" on Android? | Owner preference |
-| Q-17 | Include UPI ID in the shared bank-details text? | Owner preference |
+| Q-14 | Credit card number follows privacy mode (passwords/CVV stay always hidden) | **Decided G2 #5:** yes |
+| Q-15 | Joint holder: display only, or also optional edit? | **Decided G2 #6:** display + optional edit |
+| Q-16 | Keep "press back twice to exit" on Android? | **Decided G2 #8:** keep, Home only; sub-screens always go back |
+| Q-17 | Include UPI ID in the shared bank-details text? | **Decided G2 #9:** yes, with its own copy action |
 | Q-7 | Re-mask revealed values after 30 s? | Yes, with "Keep shown" |
 | Q-8…Q-11 | Smaller items | See `rationale.md` §9 |
 

@@ -61,76 +61,35 @@ Order follows the owner's frequency profile: **All · My details · Passwords ·
 ### 2.1 Entry points [R6, IA-02]
 | Platform | Entry |
 |---|---|
-| Phone | **Search tab** only (opens `/search` with the keyboard up: the one allowed mobile autofocus, because the user explicitly asked for it). **Home has no search field** (decision on the Home/Search duplication; the alternative is P5 test hypothesis H-1, `rationale.md` §4) |
+| Phone | **Search tab** only (opens `/search` with the keyboard up when the query is empty, because the user explicitly asked for it; a restored query keeps the keyboard down, `screens/search.md` §11 D-S6). **Home has no search field** (decision on the Home/Search duplication; the alternative is P5 test hypothesis H-1, `rationale.md` §4) |
 | Tablet / desktop | Search field at the top of the rail/sidebar; **⌘K / Ctrl+K** from anywhere except while a dialog or sheet is open; **`/`** per the rule in `interaction-rules.md` §9 (in a Vault view it focuses the view's filter; elsewhere it opens search; never inside text fields, composite widgets or dialogs; can be turned off, D-8) [G-3, KB-01] |
 | In-view filtering | Each Vault view has a **filter field** labelled "Filter <type>" ("Filter passwords"), with a filter icon distinct from the search icon. It narrows the current list. **When it has ≤ 3 local matches or none, global results appear inline at the top of the list** under "Elsewhere in your vault (N)", with the same row anatomy and inline copy, plus "Search everywhere for “q”" → `/search?q=` [R6] |
 
-### 2.2 Behaviour
-- **Scope: everything** by default. Type chips (toggle buttons) appear **with the results** (filter after). Choosing one sets `type=` in the URL.
-- **Matching** (keeps today's engine rules): every token must match, accent-insensitive, numbers matched with spaces and dashes ignored, **full numbers matched** (not only the last four)
-  while the result still displays the masked form.
-- **Results** are grouped by type in Vault order, at most 5 per group with "Show all N <type>". On desktop the palette has "See all results" → `/search?q=`.
-- **Each result row = the object's row anatomy, including its inline copy actions** (`interaction-rules.md` §3). Copy from a result calls `markAccessed`, so it feeds
-  "recently used". Results obey the order-stability rules (re-rank only after 300 ms idle, never under a pointer; `interaction-rules.md` §2.1) [R5].
-- **Commands** [SE-02, G-4, G-12, UN-03]: always the **last group**, under a "Commands" heading, announced as commands, and **never the default active row when any object matches**.
-  "Turn privacy off" is never auto-selected. Commands: "Update balances", "Move money", "Add <type>", **"Generate password"**, **"Undo last change"**, "Lock vault",
-  "Turn privacy on/off", "Export backup", "Theme: dark/light/system", **"Go to <Vault view>"** (Passwords, Cards… Shared links), **"Go to Money"**, **"Go to Bills & dues"**,
-  **"Go to My details"**, "Go to <settings section>". **Destructive commands are never offered** (no erase, delete account, revoke or sign out everywhere).
-- **Privacy-safe snippets:** while privacy is on, a match in an S2–S4 field shows only "Matches <field label>". Amounts are **not indexed**, because searching by amount
-  would leak S3. S1 values (password, CVV, recovery key) are **never indexed**.
-- **Empty query (zero state)** [R6]: a role distinct from Home: **Go to** shortcuts for every Vault view and Money, **Recently used** (5, from `accessedAt`, frozen while visible),
-  and suggested commands (Add…, Update balances, Generate password). Pins are not repeated here (Home owns them). **No query history** is stored or shown.
-  Empty vault: "Your vault is empty" + Add commands + "Add sample data" [FP-22].
-- **No results:** "Nothing matches “q”" + "Check spelling, or try a name, bank, tag, last 4 digits or a word from a note" + (all-digit query) "Amounts aren't searchable. Try the
-  name" [FP-22] + "Add “q” as a note" (prefills O-CAPTURE) + "Clear search".
-- **Locked or ready states:** search is unavailable while the vault is locked (gate). While the store is loading: skeleton rows, input is accepted and run when ready, and the
-  count is announced once when results arrive [ST-04].
+### 2.2 Behaviour → `screens/search.md` (authority)
+**`screens/search.md` is the single source for search behaviour**: query handling and the URL rule (§3), matching (§4), ranking, the fixed group order with a single
+**Top match** (§5, D-S1, replacing the earlier "Vault order only" wording and today's best-score group order), index coverage field by field (§6), result rows and the
+no-amounts rule (§7, D-S5), result actions and commands (§8), zero, empty-vault, no-results, loading and locked states (§9). Navigation-level invariants kept here:
+- **Scope: everything** by default; type chips filter after results appear.
+- **Commands** are always the last group, never the default active row; **no destructive command** is ever offered (no erase, delete account, revoke, sign out everywhere).
+- **No query history** is stored or shown. **Number-like queries are not written to the URL** (`screens/search.md` §3.5; owner question **Q-S1** pending); other queries
+  use `q` with `replace`, so they survive lock and reload.
+- Search is unavailable while locked (gate).
 
-### 2.3 Indexed fields (UI-composition rule: `components/layout/vault-search.ts` may be extended; it reads state only, ruling D-3)
-| Type | Indexed | Snippet rule (privacy on) |
-|---|---|---|
-| Password (login) | name, URL/host, username, category, custom-field **labels**, notes | notes and custom values → "Matches notes" / "Matches <label>"; password never indexed |
-| Card (credit/debit) | nickname, bank, network, tier, holder, **full number**, last 4 | number shown `•••• 4821` |
-| Bank account | bank, nickname, type, holder, **joint holder**, **full account number**, IFSC, UPI, customer ID, branch | S2 masked |
-| Document | title, type label, custom type, holder, issuer, **full number**, tags, set, type values, custom fields, **file names** | number masked; values → "Matches <label>" |
-| Vehicle | make, model, variant, nickname, registration no., chassis, engine, policy no., insurer, **paper titles and file names** | chassis, engine and policy → masked |
-| Note | title, body, URL, site, tags, category, checklist text | body and checklist → "Matches note text" (G1 #5) |
-| Contact | value, label, note | shown (not sensitive) |
-| Reminder (**new**: dates in Vault, bills in Money) | title, note, type (bill/date/birthday), URLs, **attachment names** | amount never indexed |
-| Holding (**new**) | name, kind ("wallet", "cash", "mutual fund", "stock") | amount never indexed |
-| Share | recipient label, document titles | — |
-| My details (**new**) | fact labels and aliases ("address", "DOB", "PAN", "blood group"…) | value masked per S4/S2 |
-| Commands and settings | labels and synonyms | — |
-Related-item titles stay indexed as today. Card statements are reached through their card (and appear in Money › Bills & dues).
+### 2.3 Indexed fields → `screens/search.md` §6 (single source)
+The field-by-field coverage table (stored today, indexed today, indexable in the redesign, needs future logic, shown in results) lives in `screens/search.md` §6.
+(The earlier summary table here listed "holder" for debit cards, but `DebitCard` has no holder field, `lib/types.ts:267-281`; removed rather than corrected, to keep one source.)
 
-### 2.4 Desktop palette: grid combobox inside a modal dialog [KB-04 blocker, KB-02, KB-05, SR-08, FP-1, FP-23]
-**Structure.** O-SEARCH is a **modal dialog** ("Search RomOS"). Inside it: a **combobox** input (`role="combobox"`, `aria-expanded`, `aria-controls` → the popup,
-`aria-activedescendant`) and a **grid popup** (`role="grid"`). Each result is a grid **row**: the first cell is the item (activating it opens the item); the following cells
-are its inline actions as buttons (Username, Password, Open site; Number, Expiry, CVV; Mark paid). Group headings are rows with a single non-interactive cell. A polite live
-region **inside the dialog** carries status and copy messages. The page behind is inert.
+### 2.4 Desktop palette (O-SEARCH) → `screens/search.md` §10
+A **modal dialog with a grid combobox** (Editing / Navigating modes; Enter on an item cell opens it, on an action cell runs it and the palette stays open; Esc clears,
+then closes; ⌘Enter opens `/search`). Key navigation-level rules: **⌘K / Ctrl+K** opens and closes it (ignored while another dialog or sheet is open);
+**⌘⇧C / Ctrl+Shift+C** copies the active row's **non-secret** primary value (username for a login, **never the password**); ⌘C / Ctrl+C keep their normal meaning [KB-05];
+"Open" means the item, "Open site" the site [FP-1]; closing returns focus to the element focused before opening; from a dirty form, opening a result goes through O-DISCARD.
+Full key table, roles and announcements: `screens/search.md` §10.
 
-**Two modes.** *Editing* (no active cell; caret keys edit the query) and *Navigating* (a cell is active; focus stays in the input via `aria-activedescendant`).
-| Key | Editing | Navigating |
-|---|---|---|
-| Typing, Backspace | Edit the query | Return to Editing and edit the query (active cell cleared) |
-| ↓ / ↑ | ↓ enters Navigating on the first item cell | Move to the item cell of the next / previous row |
-| → / ← | Move the caret | Move among the active row's cells (item → actions) |
-| Home / End | Caret to start / end | First / last cell of the row |
-| Enter | Opens the **first object** if one matches (never a command) | Item cell: **open the item** (palette closes, focus moves to its detail). Action cell: **run the action; the palette stays open** [FP-23] |
-| ⌘⇧C / Ctrl+Shift+C | Copies the first object's non-secret primary value | Copies the active row's **non-secret** primary value: **username for a login (never the password)**, number for cards, documents and accounts, value for a contact. ⌘C / Ctrl+C keep their normal text meaning [KB-05] |
-| Esc | Clear the query; if empty, close the palette | Back to Editing |
-| Tab / Shift+Tab | Leave the input for the dialog's other controls ("See all results", Close); focus is trapped in the dialog | same |
-| ⌘Enter / Ctrl+Enter | Open the full results page (`/search?q=`) | same |
-| ⌘K / Ctrl+K | Close the palette | same |
-**Announcements:** "7 results: 2 passwords, 3 cards, 2 commands" (500 ms after typing stops); active cell name ("HDFC NetBanking, password, button, 2 of 3"); copy
-confirmations ("Copied username for HDFC NetBanking"). **Close:** focus returns to the element focused before opening. From a dirty form, opening a result goes through O-DISCARD.
-**Open vs Open site** [FP-1]: "Open" always means the item; the site action is labelled **"Open site"**.
-The footer lists the keys and notes that Ctrl+K replaces the browser shortcut while RomOS has focus.
-
-### 2.5 Phone search page (not a combobox) [SE-01]
-`/search` is a page with a `search` landmark: a labelled input ("Search everything", `type="search"`), a **Clear search** button, and results as **ordinary page content**
-(headed groups, the list row model of `interaction-rules.md` §2: link + sibling buttons). A debounced polite status announces "7 results" / "No results". **Back** follows the
-Material behaviour: the first press closes the keyboard, the next leaves Search for the previous screen; the query is restored when the user returns to the Search tab.
+### 2.5 Phone search page (S-SEARCH) → `screens/search.md` §11
+A plain page with a `search` landmark, not a combobox [SE-01]. **Back:** the first press closes the keyboard, the next leaves Search for the screen it was opened from
+(Search is pushed, §6.1); the query is kept for the next visit (subject to the URL rule above). Opening a result pushes the detail; Back returns to the results with
+query, chip and scroll restored.
 
 ## 3. Quick add / capture (O-CAPTURE)
 - **Entry:** Home's "Add" button (phone), "New" (tablet/desktop), palette "Add…", empty states, `?new=` URLs. In a Vault type view, the top-bar **"Add"** opens that type's

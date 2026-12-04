@@ -1,7 +1,7 @@
 # Rationale: decisions, trade-offs, risks, open questions
 
-Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04 · **Revised 2026-12-04 (brief 02b; see § Revision log at the end)**
-Companion to `ia-concepts.md`, `information-architecture.md`, `navigation.md`, `screens.md`, `interaction-rules.md` and `wireframes.md`.
+Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04 · **Revised 2026-12-04 (brief 02b; G2 propagation, brief 04 S2; see § Revision logs at the end)**
+Companion to `ia-concepts.md`, `information-architecture.md`, `navigation.md`, `screens.md`, `interaction-rules.md`, `wireframes.md`, `privacy-security.md` and `responsive-behavior.md`.
 
 ## 1. Key decisions
 
@@ -27,6 +27,8 @@ Companion to `ia-concepts.md`, `information-architecture.md`, `navigation.md`, `
 | K16 | **Copy calls `markAccessed`** (meta-only write) so "recently used" reflects real use, not just opening | Quick access quality without new data. `markAccessed` is an existing action whose meaning ("accessed") is unchanged | SHELL-51 |
 | K17 | **Document "Remind me" relabelled "Show as expiring … before"** | The stored `reminderDays` really does drive the in-app expiry window (`getExpiringItems` uses it). The label stays honest without dropping the function | `lib/selectors.ts:96-114`; B2, G1 #8 |
 | K18 | **Notify controls for reminders are shown only where they work (Android)** | No silent no-ops on web/PWA | B3 |
+| K21 | **Privacy mode is per device** (device-local UI preference, on by default; synced `maskByDefault` untouched) | Turning privacy off at the desk must not unmask the phone in public | Owner G2 #3; ruling D-8; every reader is in `components/` (`privacy-security.md` §2.2) |
+| K22 | **Back never leaves the app except at Home** (double press) and the lock screen; Search is pushed so Back returns to where it was opened | Predictable Back; no unexpected exits | Owner G2 #8; `lib/native/back-navigation.ts` verified (`navigation.md` §6.0) |
 
 ## 2. Alternatives rejected
 
@@ -125,7 +127,7 @@ Relabelled or merged, not removed: DOC-26 ("Show as expiring … before", K17), 
 | FI-7 | Recently deleted / trash (30-day norm) | Recovery beyond 10 s | Store change. The UI must not imply a trash exists |
 | FI-8 | Linkable and stored-relation support for reminders and holdings | Related items for bills | Contract (`lib/relations.ts`) |
 | FI-9 | Longer undo window for deletes with files or share links (`finalizeDelayMs` is a store option) | WCAG 2.2.1 time limit on those deletes | `lib/` change |
-| FI-10 | Device-local privacy override (if the owner keeps privacy mode synced, FP-5) | Desk vs phone-in-public | Possible as a UI preference under D-8; needs an owner decision, not data |
+| FI-10 | ~~Device-local privacy override~~ | — | **Adopted, no longer a future candidate:** G2 #3 made privacy mode per device (`privacy-security.md` §2) |
 | — | Existing F1–F8 (`discovery/future-improvements.md`): doc/vehicle reminders, HEIC conversion, private note flag, password history, share edit/extend, FLAG_SECURE, card payment → bank balance, SMS change log | — | As recorded |
 
 ## 8. What the UI deliberately does not show
@@ -144,21 +146,23 @@ Relabelled or merged, not removed: DOC-26 ("Show as expiring … before", K17), 
 - No "Last backup" line (FI-5).
 - No device biometric (FI-6).
 
-## 9. Open questions for the owner (listed, not decided)
-Each question has a recommendation and the default the design uses until the owner answers. Section-D items from brief 02b are marked **(D)**.
+## 9. Owner questions (G2 decisions recorded; the rest still open)
+Each question has a recommendation. The last column holds the **owner decision** where G2 (`decisions-g2.md`) settled it, otherwise the default the design uses until the owner answers.
+Section-D items from brief 02b are marked **(D)**. Still open: FP-3, Q-2, Q-4 (default Show), Q-5, Q-7–Q-11, and Q-12/Q-13 (RM-1…RM-21 and the RM-20 confirm removals, awaiting the owner in `removals-review.md`).
+New open questions from brief 04 S2: `privacy-security.md` §10 (O-1…O-5) and `navigation.md` §6.3 (N-1).
 
-| # | Question | Options | Recommendation | Default until answered |
+| # | Question | Options | Recommendation | Decision (G2) / default until answered |
 |---|---|---|---|---|
-| Q-6 **(D)** | **Phone unlock autofocus (RM-17, LK-02).** Should the master-password field on S-LOCK get focus (and the keyboard) automatically on phone? | **For autofocus** (critic, FP-20): unlock comes before every frequent job, the screen's only purpose is typing the password, and it saves a tap on every auto-lock and hide-lock. **Against** (A-U23, mobile guideline): the keyboard pops over the "Forgot password" / "Sign out" options and announces focus unexpectedly | Autofocus **on S-LOCK only**; no autofocus on any other phone form | Off (as today's guideline) |
-| FP-2 **(D)** | **Lock wipes unsaved work.** The gate unmounts the app on lock, so dirty forms and open sheets are lost. Keep drafts across lock? | Keep wipe-on-lock (today), or keep drafts in memory/storage through lock | **Keep wipe-on-lock** (keeping decrypted drafts beyond the unlocked session conflicts with `docs/ARCHITECTURE.md`); say it honestly in Settings › Security › Auto-lock ("Unsaved changes are discarded when RomOS locks"), show the post-unlock notice, keep forms short | Wipe + notice |
+| Q-6 **(D)** | **Phone unlock autofocus (RM-17, LK-02).** Should the master-password field on S-LOCK get focus (and the keyboard) automatically on phone? | **For autofocus** (critic, FP-20): unlock comes before every frequent job, the screen's only purpose is typing the password, and it saves a tap on every auto-lock and hide-lock. **Against** (A-U23, mobile guideline): the keyboard pops over the "Forgot password" / "Sign out" options and announces focus unexpectedly | Autofocus **on S-LOCK only**; no autofocus on any other phone form | **Decided (G2 #1):** autofocus on S-LOCK only, every size; RM-17 withdrawn |
+| FP-2 **(D)** | **Lock wipes unsaved work.** The gate unmounts the app on lock, so dirty forms and open sheets are lost. Keep drafts across lock? | Keep wipe-on-lock (today), or keep drafts in memory/storage through lock | **Keep wipe-on-lock** (keeping decrypted drafts beyond the unlocked session conflicts with `docs/ARCHITECTURE.md`); say it honestly in Settings › Security › Auto-lock ("Unsaved changes are discarded when RomOS locks"), show the post-unlock notice, keep forms short | **Decided (G2 #2):** keep wipe-on-lock, honest Settings line, notice after unlock (`privacy-security.md` §6–§7) |
 | FP-3 **(D)** | **"Lock when hidden: Immediately"** locks on every app switch, which breaks copy-and-switch (J1/J2) and may lock during camera capture or the file picker | Keep the option with honest wording; or remove "Immediately" | **Keep it with honest wording** ("Switching apps, even to paste a password or take a photo, locks RomOS") and a **P5 device check** on Android/PWA of whether camera, file chooser and share sheet hide the WebView | Honest wording |
-| FP-5 **(D)** | **Privacy mode is synced** (`maskByDefault`): turning it off at the desk turns it off on the phone too | (a) keep synced with a clear label ("Applies on all your devices"); (b) make it a device-local UI preference (ruling D-8 allows non-sensitive device preferences in `localStorage`) | **(b) device-local**, defaulting to on for every new device: the risk is showing amounts in public on a device the owner didn't touch; (a) is acceptable if labelled | (a) synced, labelled |
-| Q-1 **(D)** | **B18: owed set to ₹0** when recording a card payment without a statement, if the paid amount ≥ owed (O-MARK-PAID checkbox "Also set amount owed to ₹0") | Ticked by default when paid ≥ owed; or always unticked | Ticked when paid ≥ owed, unticked otherwise; the toast says what happened | Ticked when paid ≥ owed |
-| Q-3 **(D)** | **Phone/desktop weighting 60/40** in the scoring | Confirm, or e.g. 80/20 | Confirm your real split; the ranking doesn't change with phone-only weights (`ia-concepts.md` sensitivity) | 60/40 |
+| FP-5 **(D)** | **Privacy mode is synced** (`maskByDefault`): turning it off at the desk turns it off on the phone too | (a) keep synced with a clear label ("Applies on all your devices"); (b) make it a device-local UI preference (ruling D-8 allows non-sensitive device preferences in `localStorage`) | **(b) device-local**, defaulting to on for every new device: the risk is showing amounts in public on a device the owner didn't touch; (a) is acceptable if labelled | **Decided (G2 #3):** per device, device-local UI preference (D-8), on by default; synced `maskByDefault` untouched (`privacy-security.md` §2) |
+| Q-1 **(D)** | **B18: owed set to ₹0** when recording a card payment without a statement, if the paid amount ≥ owed (O-MARK-PAID checkbox "Also set amount owed to ₹0") | Ticked by default when paid ≥ owed; or always unticked | Ticked when paid ≥ owed, unticked otherwise; the toast says what happened | **Decided (G2 #4):** ticked by default when paid ≥ owed |
+| Q-3 **(D)** | **Phone/desktop weighting 60/40** in the scoring | Confirm, or e.g. 80/20 | Confirm your real split; the ranking doesn't change with phone-only weights (`ia-concepts.md` sensitivity) | **Decided (G2 #7):** 60/40 confirmed |
 | Q-5 **(D)** | **Bulk delete threshold**: documents deleted together are T1 (undo) up to N, T2 (confirm) above N | 5, or another number | 5 | 5 |
 | Q-13 **(D)** | **T1 confirm removals (RM-20):** ten single-item deletes (PW-15, CT-11, DOC-20, NOTE-20, REM-11, VEH-21, MON-10, BANK-14, DEB-12, CRD-15) lose today's confirm dialog in favour of immediate delete + undo | Approve; or keep confirms on some (e.g. contacts used elsewhere, documents with share links) | Approve: undo is safer than a confirm users click through (R-DEST T1, G1); contacts show their impact before deleting, and document links survive the undo window (verified) | Approved per R-DEST/G1 |
-| Q-14 **(D)** | **CRD-04: credit card number follows privacy mode (S2)** instead of being always masked; with privacy off, the full number is visible without a tap. Passwords and CVV stay always concealed (G1 #3) | Follow privacy (one S2 rule, R-PRIV §2); or keep credit numbers always masked (an exception to the one-rule principle) | Follow privacy (consistency with debit cards and R-PRIV) | Follow privacy |
-| Q-15 **(D)** | **B16: joint holder.** G1 #10 decided "display when stored". Make it an optional **editable** field in F-BANK? (The validator already supports it: `lib/banks.ts:120,179`) | Display only; or display + optional edit | Display + optional edit (no new data, existing validator and `save`) | Display only (G1 #10) |
+| Q-14 **(D)** | **CRD-04: credit card number follows privacy mode (S2)** instead of being always masked; with privacy off, the full number is visible without a tap. Passwords and CVV stay always concealed (G1 #3) | Follow privacy (one S2 rule, R-PRIV §2); or keep credit numbers always masked (an exception to the one-rule principle) | Follow privacy (consistency with debit cards and R-PRIV) | **Decided (G2 #5):** follows privacy mode; passwords and CVV stay hidden |
+| Q-15 **(D)** | **B16: joint holder.** G1 #10 decided "display when stored". Make it an optional **editable** field in F-BANK? (The validator already supports it: `lib/banks.ts:120,179`) | Display only; or display + optional edit | Display + optional edit (no new data, existing validator and `save`) | **Decided (G2 #6):** display + optional edit, never mandatory |
 | Q-2 | **F7:** after Mark paid, may the "Update <account> balance" prompt **prefill** the balance minus the payment, for you to confirm? (A derived value) | Prefill; or empty | Empty (no computed money values without your approval) | Empty |
 | Q-4 | **Primary bank account in Quick access** (answered by brief 02b A18, owner may still reverse) | Show; or recently used only | Show (existing `primary` flag) | **Show** (changed from "No") |
 | Q-7 | Re-mask time for revealed values (now a device-local setting with 30 s / 2 min / when I leave the screen) | — | 30 s default, pause on focus, Keep shown | 30 s |
@@ -167,8 +171,8 @@ Each question has a recommendation and the default the design uses until the own
 | Q-10 | Relabel document "Remind me" to "Show as expiring … before" (it controls the Home expiry window, not a notification) | — | Yes | Yes |
 | Q-11 | Tier assignments marked \* in the function catalogue (sharing occasional, privacy toggle frequent, recovery/backup rare) | — | As catalogued | As catalogued |
 | Q-12 | Approve removals and merges **RM-1 to RM-21** | — | Approve | — |
-| Q-16 | **Double back to exit** (SHELL-30) on Android: keep, or drop (Material discourages it; it blocks the predictive-back home preview at Home) | Keep; drop | Keep (existing behaviour, announced), but P5 checks predictive back in the Capacitor shell | Keep |
-| Q-17 | "All details" / "Share details" block for bank accounts: include the UPI ID when stored? (Today it isn't included) | Include; exclude | Include (it's what payers ask for) | Include |
+| Q-16 | **Double back to exit** (SHELL-30) on Android: keep, or drop (Material discourages it; it blocks the predictive-back home preview at Home) | Keep; drop | Keep (existing behaviour, announced), but P5 checks predictive back in the Capacitor shell | **Decided (G2 #8):** keep, at Home only; Back from any sub-screen goes to the previous screen and never exits (`navigation.md` §6) |
+| Q-17 | "All details" / "Share details" block for bank accounts: include the UPI ID when stored? (Today it isn't included) | Include; exclude | Include (it's what payers ask for) | **Decided (G2 #9):** include when stored, plus its own copy action in D-BANK |
 
 ## 10. Verified vs assumed
 **Verified in code for this work:** `useVault` action list (`lib/vault-store.tsx:39-52`); store undo window 10 s (`lib/vault-store-core.ts:294`);
@@ -183,6 +187,10 @@ share viewer internals.
 867-885, `endSession` cancels them 847-851, all `lib/vault-store-core.ts`); erase kept-list `KEPT_ON_ERASE` = contacts, profile, preferences (:145) and `eraseAll` revokes
 active shares through `cleanupFor` (:825-835); no existing save refreshes `balanceUpdatedOn` without a value change (`lib/balances.ts:9-36,70-72`, `components/money/balance-input.tsx:22-24`,
 `components/money/use-update-balance.ts:65-70`, `components/money/money-item-form.tsx`); `Profile` fields (`lib/types.ts:20-31`); `jointHolder` validation (`lib/banks.ts:120,179`).
+**Verified for the G2 propagation (brief 04 S2):** every `maskByDefault` reader is a UI component and no `lib/` module reads it (`privacy-security.md` §2.2); device-preference
+conventions and cross-tab sync (`lib/vault/preferences.ts`); device wipe contents (`components/account/wipe-device-data.ts:26-44`); lock-screen autofocus (`components/lock/lock-screen.tsx:94`);
+Android back handler order, same-path skip, Home fallback, 2 s exit and native-only installation (`lib/native/back-navigation.ts`, `components/layout/android-back-handler.tsx:15-28`);
+Tailwind default breakpoints (`node_modules/tailwindcss/theme.css:327-331`); manifest orientation lock still present (`app/manifest.ts:14`).
 **Assumed (to validate in P5):** tap counts and scores; service-worker handling of client-side `replace`; Sonner `duration: Infinity` and binding a toast to the store timer;
 erase-vault offline behaviour; that lock disposes the store (inferred from the gate unmounting the app, `vault-gate.tsx:83-84`, and UN-04); performance of the extended search
 index; whether `updateProfile` accepts an empty email (G-18); camera/file-picker visibility in the Capacitor shell (FP-3).
@@ -269,3 +277,32 @@ Q-2, Q-4 (default changed by A18), Q-7–Q-12, Q-16 (double back to exit), Q-17 
 | KB-02 (part) | Ctrl+K overrides the browser's web-search shortcut | Kept, with a footer note; ignored while any dialog or sheet is open | ⌘K is the established palette convention (patterns §3); the a11y review's own recommendation was to mention the override |
 | FP-5 (direction) | Owner decision; flows leaned to "accept and state it" | Still an owner question; my recommendation is **device-local** | D-8 now allows a device-local preference, which removes the "unhide on the phone from the desk" risk without data changes |
 | a11y usability risk 9 | Zero-count chips only on tablet/desktop, or after a divider | Applied the first option | — (accepted; listed here only because the first pass deliberately showed zero-count chips, citing Apple's guidance; their empty states remain reachable through "All types") |
+
+## Revision log G2 propagation (brief 04 S2, 2026-12-04)
+Inputs: `decisions-g2.md` (nine binding owner decisions), brief 04 S2, code verification listed in §10. `removals-review.md` was not edited (RM items still awaiting the owner).
+New files: **`privacy-security.md`** (P7 user-facing privacy and security spec) and **`responsive-behavior.md`** (P8 responsive spec). New IDs: K21, K22; open questions O-1…O-5 (`privacy-security.md` §10) and N-1 (`navigation.md` §6.3).
+
+| # | Change | Where | Source |
+|---|---|---|---|
+| G2-1 | S-LOCK autofocus on every size; RM-17 withdrawn; phone unlock back to 1 + t; recovery-screen autofocus raised as O-4 | interaction-rules §5.5, §13; screens S-LOCK; flows X3, summary table, §0.1b, FP-20; preservation LK-02; privacy-security §6.3; §9 Q-6 | G2 #1 |
+| G2-2 | Lock discards unsaved work: Settings line "Unsaved changes are discarded when RomOS locks.", notice after unlock with wording per case, item remembered by ID in memory only. Rule **moved** from interaction-rules §5.7 to privacy-security §7 (pointer left) | interaction-rules §5.7, §13; screens Conventions "Locked", S-SET-SECURITY; navigation §8; flows EP-LOCK, X3, J9 edge path, FP-2; §9 FP-2 | G2 #2 |
+| G2-3 | Privacy mode per device: device-local preference (D-8), on by default, existing devices start on (O-1), not seeded from or written to `maskByDefault`; notifications follow the device's own setting; reset on delete account / clear local data recommended (O-2). Scope rule **moved** to privacy-security §2 (interaction-rules §6 points there) | interaction-rules §6; screens S-SHELL, S-SET-PRIVACY; navigation §5; flows J6, J11, X1, FP-5; summary; §9 FP-5; FI-10 adopted; K21 | G2 #3 |
+| G2-4 | "Also set amount owed to ₹0" ticked by default when paid ≥ owed | screens O-MARK-PAID; flows J5; defects B18/F-5; preservation CRD-12; §9 Q-1 | G2 #4 |
+| G2-5 | Credit card number follows privacy mode (S2), passwords and CVV always hidden | interaction-rules §6 "Global mode"; screens D-CARD; preservation CRD-04, G-19; privacy-security §3; §9 Q-14 | G2 #5 |
+| G2-6 | Joint holder shown when stored and optionally editable, never mandatory | screens D-BANK, F-BANK; flows J9 bank edge path; defects B16/F-4; preservation BANK-18; §9 Q-15 | G2 #6 |
+| G2-7 | 60/40 weighting confirmed | responsive-behavior header; summary; §9 Q-3 | G2 #7 |
+| G2-8 | Android Back: double press to exit at Home only; every sub-screen goes back; Search is now **pushed** (resolves the old conflict between "tab switch = replace" and "Search Back → previous screen"); pushed-page step added; overlay pages without a route are closed by the back handler; today's handler verified (native-only, same-path skip → detail/edit Back must use component handlers); installed PWA behaviour stated and overlay Back raised as N-1; phone invariant "Home below every tab root" | navigation §6.0–§6.3, §1.1; flows EP-BACK; preservation SHELL-29/30; §9 Q-16; K22 | G2 #8 |
+| G2-9 | UPI ID in the bank-details block when stored, with its own Copy in D-BANK | interaction-rules §3 bank row; screens S-VAULT[bank], D-BANK; flows J9, FP-25; preservation BANK-08; §9 Q-17 | G2 #9 |
+| S2-1 | **Navigation authority**: navigation.md declares itself the single source; new §1.1 lists how Home (dashboard), Search, Vault, Documents, Money, Bills & dues, My details and Settings are reached and what Back does from each | navigation header, §1.1 | Brief 04 S2 |
+| S2-2 | interaction-rules §14 (reflow, short screens, orientation, safe areas, split width) **moved** to responsive-behavior.md; pointer left | interaction-rules §14; responsive-behavior §4–§8 | Brief 04 S2 (one source) |
+| S2-3 | Clipboard wording rule **moved** to privacy-security §5 (interaction-rules §6 "Copy feedback" points there); S-SET-PRIVACY copy line points there | interaction-rules §6; screens S-SET-PRIVACY | Brief 04 S2 (one source) |
+| S2-4 | Consistency fix outside G2: flows E1 still described a Home search field and pins in the Search zero state (both removed in 02b A16) | flows E1 steps 1–2 | 02b A16; `navigation.md` §2.2 |
+| S2-5 | Contradiction recorded, not edited: R-PRIV §3.1 says privacy mode is backed by `maskByDefault`; G2 #3 supersedes it | privacy-security §0 | G2 #3 |
+| S2-6 | **Search authority:** navigation §2.2–§2.5 reduced to navigation-level invariants with pointers to `screens/search.md` (§3, §5, §6, §9–§11); screens S-SEARCH already points to navigation, which now points onward | navigation §2.2–§2.5 | Coordinator input; search.md §15 |
+| S2-7 | flows E1 aligned to search.md / navigation: no Home search field (C-1), zero state = Go to + Recently used (5) + commands, no pins (C-2), Android Back closes keyboard then leaves keeping the query (C-3), ⌘⇧C non-secret only, ⌘C unchanged (C-4), empty-vault and amounts hint resolved by FP-22 (C-5), Top match + fixed group order (C-11) | flows E1 | search.md §15 C-1…C-5, C-11 |
+| S2-8 | navigation §2.3 listed "holder" for debit cards; `DebitCard` has none (`lib/types.ts:267-281`). Table removed in favour of search.md §6 | navigation §2.3 | search.md C-6 |
+| S2-9 | IA `/search` `type` values: **`me` for My details proposed, not decided** (owner/orchestrator question Q-S3) | IA §5.2 | search.md C-7 |
+| S2-10 | Bill rows keep their amount in Money and Home; **search rows never show amounts** (D-S5), pending owner question Q-S2 | interaction-rules §3 bill row, §6 Search row | search.md C-8 |
+| S2-11 | `factPreview` (`lib/personal/details.ts:322`) masks phone numbers against G1 #4: the UI must not use it for emails/phones; `lib/` untouched | privacy-security §3 | search.md C-9 |
+| S2-12 | `q` in the URL: number-like queries are kept out of the URL (search.md §3.5), pending owner question Q-S1; IA §5.1 rule 4, §5.2, navigation §2.2, flows E1 and EP-LOCK wording aligned | IA §5.1, §5.2; navigation §2.2; flows E1, EP-LOCK | search.md C-12 |
+| S2-13 | Test to update at implementation (no edit now): `tests/dashboard/vault-search.test.ts:109-113` asserts full card/account numbers do **not** match; the redesign requires they do. Also the UI tests listed in `privacy-security.md` §2.4 that seed `maskByDefault` | — (implementation note) | search.md C-13; G2 #3 |

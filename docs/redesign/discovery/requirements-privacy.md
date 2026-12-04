@@ -34,7 +34,7 @@ Search snippets (`vault-search.ts:207-212`) and card-reminder notification bodie
 
 ## 3. Required behaviour
 
-1. **One global privacy mode**, backed by the existing `preferences.maskByDefault`. There are no per-page amount toggles. Every screen,
+1. **One global privacy mode** ~~backed by the existing `preferences.maskByDefault`~~. **Superseded by owner decision G2 #3 (2026-12-04): privacy mode is per device**, stored as a device-local UI preference; `maskByDefault` stays untouched. Behaviour: `ux/privacy-security.md` §2. There are no per-page amount toggles. Every screen,
    overlay, search result, notification, tooltip, card face and form obeys the same mode.
 2. **Privacy ON (default):** every S1–S4 value is masked everywhere, including card faces, KPIs and derived percentages.
 3. **Privacy OFF:** S2–S4 are shown. **S1 stays masked until revealed** (recommended; decision P-1). The control's label states

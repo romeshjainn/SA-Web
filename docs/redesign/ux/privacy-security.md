@@ -50,7 +50,7 @@ is in `interaction-rules.md` §6 rows "Global mode" and "Single money values whi
 | Its default is `true` | `lib/vault-store-core.ts:146` (`DEFAULT_PREFERENCES`) |
 | Changing it goes through `setPreference`, which persists the `preferences` record like any vault record, so it syncs to every device | `lib/vault-store-core.ts:779-781`; the record is an encrypted vault row in tests (`tests/finance/money-ui.test.tsx:75`) |
 | Erase keeps it | `KEPT_ON_ERASE` includes `preferences` (`lib/vault-store-core.ts:145`) |
-| **No `lib/` code reads it.** Every reader is a UI component | repo search: only `lib/types.ts` and `lib/vault-store-core.ts` mention it under `lib/` |
+| **No `lib/` code reads it.** Every reader is a UI component | repo search: only `lib/types.ts` and `lib/vault-store-core.ts` mention it under `lib/`. Confirmed independently by `technical/store-contract.md` §9 G-1 (no per-device privacy exists; `vault:*` lock keys are the precedent) |
 
 UI readers today [verified], all of which the redesign replaces or re-points:
 
@@ -115,7 +115,7 @@ Search columns summarise `navigation.md` §2.3; `screens/search.md` is the detai
 | Personal records: DOB, address, document holder and type values, sensitive custom fields | S4 | `••••` + visible label | Shown | Yes | Yes | Label matched; "Matches <label>" when on |
 | Notes (preview and content) | S4 | Title shown; preview and content hidden in lists **and** detail ("Note hidden · Show note") (G1 #5) | Shown | Show note | **Copy text works while hidden** (FP-19) | Matched; "Matches note text" when on |
 | Login notes, credential custom values | S4 (S1 if the label looks like PIN/CVV) | Masked | Shown (S1 stays masked) | Yes | Yes | Labels indexed |
-| Emails and mobile numbers | not sensitive | Shown (G1 #4) | Shown | — | Yes | Indexed, shown |
+| Emails and mobile numbers | not sensitive | Shown (G1 #4) | Shown | — | Yes | Indexed, shown. **Do not use `factPreview` to render them:** `lib/personal/details.ts:322` masks phone numbers (`•••• 1234`), which contradicts G1 #4. `lib/` stays read-only; the UI renders the raw value (`factText`, `:315-317`) for emails and phones, on My details and in search (`screens/search.md` §15 C-9) [verified] |
 | Item names, banks, networks, expiry dates | not sensitive | Shown | Shown | — | Expiry: Yes | Indexed |
 | Card-bill notification text (Android) | S3 | Amount dropped | Amount included | — | — | — |
 

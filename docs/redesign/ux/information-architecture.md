@@ -99,7 +99,7 @@ Outside the vault: /login (S-LOGIN) · lock gate (S-LOCK, S-RECOVERY, S-SETUP, S
    design" while specifying bespoke toolbars; the critique was right, R2.)
 3. **No server redirects for anything a notification or offline user can hit.** A server redirect inside a warmed offline shell is unverified
    behaviour. Legacy paths are therefore *rendering aliases* of the same Vault view, not redirects (§5.4).
-4. **List state lives in the URL** (`q`, `type`, `kind`, `filter`, `tag`, `sort`, `tab`). Filter and search changes **replace** history. Opening a detail
+4. **List state lives in the URL** (`q`, `type`, `kind`, `filter`, `tag`, `sort`, `tab`), except number-like search queries, which stay in UI memory (`screens/search.md` §3.5, Q-S1). Filter and search changes **replace** history. Opening a detail
    **pushes** on phone (Back closes it) and **replaces** on desktop split view (Back doesn't walk through every row you clicked).
 5. **Transient overlays are not in the URL** (capture, copy feedback, confirms, file viewer, share sheet), with two exceptions: detail (`id`) and edit (`edit=1`),
    because Android Back and refresh must restore them.
@@ -109,7 +109,7 @@ Outside the vault: /login (S-LOGIN) · lock gate (S-LOCK, S-RECOVERY, S-SETUP, S
 | Route | Screen | Query parameters | Status |
 |---|---|---|---|
 | `/` | S-HOME | `#attention` | Existing route, new content |
-| `/search` | S-SEARCH | `q`, `type` (logins, cards, documents, bank, notes, contacts, dates, vehicles, shared, money, settings) | **New** |
+| `/search` | S-SEARCH | `q` (**not written for number-like queries**, `screens/search.md` §3.5; owner question Q-S1), `type` (logins, cards, documents, bank, notes, contacts, dates, vehicles, shared, money, settings; **proposed: `me` for My details**, owner/orchestrator question Q-S3, undecided) | **New** |
 | `/vault` | S-VAULT (All) | `q`, `new=1` (opens capture picker) | **New** |
 | `/me` | S-ME (read-only view) | `edit=1` (F-PROFILE form page) | **New** |
 | `/passwords` | S-VAULT[logins] | `q`, `filter=attention\|social\|banking\|work\|shopping\|email\|custom`, `sort=name\|used`, `id`, `edit=1`, `new=1` | Existing |
