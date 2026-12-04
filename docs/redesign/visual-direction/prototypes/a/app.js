@@ -11,7 +11,7 @@
   const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[n] || ""}</svg>`;
   const days = (iso) => Math.round((new Date(iso.slice(0, 10) + "T00:00:00") - TODAY) / 864e5);
   const inr = (n) => "₹ " + Math.round(n).toLocaleString("en-IN");
-  const last4 = (s) => String(s).replace(/[\s-]/g, "").slice(-4);
+  const last4 = (s) => String(s).replace(/\s/g, "").slice(-4);
   const shortDate = (iso) => new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const longDate = (iso) => new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return url; } };
@@ -105,7 +105,7 @@
     const k = `ccnum:${c.id}`;
     return `<li class="row ${opts.selected ? "selected" : ""}">
       <span class="mark">${icon(markFor.card)}</span>
-      <span class="body"><a class="name" href="#" data-act="go" data-screen="bills" data-id="${c.id}">${esc(c.short)} ${esc(c.tier)} · ${c.kind}</a><span class="sub">${esc(c.network === "amex" ? "Amex" : c.network[0].toUpperCase() + c.network.slice(1))} · ${sv(k, "S2", groupNum(c.number), "Card number")}</span></span>
+      <span class="body"><a class="name" href="#" data-act="go" data-screen="bills" data-id="${c.id}">${esc(c.short)} ${esc(c.tier)} · ${c.kind}</a><span class="sub">${esc(c.network === "amex" ? "Amex" : c.network[0].toUpperCase() + c.network.slice(1))}<span class="gap"></span>${sv(k, "S2", groupNum(c.number), "Card number")}</span></span>
       <span class="status">${opts.status || ""}</span>
       <div class="actions"><span class="lead" aria-hidden="true">copy</span>${copyBtn("Number", "card number", `${c.short} ${c.kind.toLowerCase()} card`, c.number)}${copyBtn("Expiry " + c.expiry, "expiry", `${c.short} ${c.kind.toLowerCase()} card`, c.expiry)}<span class="sep" aria-hidden="true"></span>${c.cvv ? copyBtn("CVV", "CVV", `${c.short} ${c.kind.toLowerCase()} card`, c.cvv) : missingBtn("No CVV", `No CVV saved for ${c.short}`)}</div>
     </li>`;
@@ -114,7 +114,7 @@
     const k = `acct:${b.id}`;
     return `<li class="row ${opts.selected ? "selected" : ""}">
       <span class="mark">${icon(markFor.bank)}</span>
-      <span class="body"><a class="name" href="#" data-act="go" data-screen="privacy" data-id="${b.id}">${esc(b.bankName)}${b.primary ? ` <span class="sc" style="font-size:14px;margin-left:4px">primary</span>` : ""}</a><span class="sub">${esc(b.type)} · ${sv(k, "S2", b.accountNumber, "Account number")}</span></span>
+      <span class="body"><a class="name" href="#" data-act="go" data-screen="privacy" data-id="${b.id}">${esc(b.bankName)}${b.primary ? ` <span class="sc" style="font-size:14px;margin-left:4px">primary</span>` : ""}</a><span class="sub">${esc(b.type)}<span class="gap"></span>${sv(k, "S2", b.accountNumber, "Account number")}</span></span>
       <span class="status">${opts.status || ""}</span>
       <div class="actions"><span class="lead" aria-hidden="true">copy</span>${copyBtn("Account no.", "account number", b.bankName, b.accountNumber)}${copyBtn("IFSC", "IFSC", b.bankName, b.ifsc)}${copyBtn("All details", "all details", b.bankName, `${b.bankName}\n${b.holder}\n${b.accountNumber}\n${b.ifsc}\n${b.upiId || ""}`)}</div>
     </li>`;
@@ -125,7 +125,7 @@
     const status = e !== null && e <= 60 ? `<span>Expires in ${e} days</span>` : "";
     return `<li class="row ${opts.selected ? "selected" : ""}">
       <span class="mark">${icon(markFor.doc)}</span>
-      <span class="body"><a class="name" href="#" data-act="go" data-screen="preview" data-id="${d.id}">${esc(d.title)}</a><span class="sub">${esc(d.holder)} · ${sv(k, "S2", d.number, d.title + " number")}</span></span>
+      <span class="body"><a class="name" href="#" data-act="go" data-screen="preview" data-id="${d.id}">${esc(d.title)}</a><span class="sub">${esc(d.holder)}<span class="gap"></span>${sv(k, "S2", d.number, d.title + " number")}</span></span>
       <span class="status">${status}</span>
       <div class="actions">${showBtn(k, "S2", d.title + " number", "Show number")}${copyBtn("Copy number", "number", d.title, d.number)}</div>
       ${st.reveal === k ? `<div style="grid-column:2/4">${countdown(k, d.title + " number")}</div>` : ""}
@@ -138,7 +138,7 @@
     const showAmt = b.amount != null && st.privacy ? showBtn("amt:" + b.id, "S3", `amount for ${b.name}`) : "";
     const act = paid ? `<span class="saved">${icon("check", "sm")}Paid</span>` : `<button class="tb" data-act="markpaid" data-id="${b.id}" aria-label="Mark ${esc(b.name)} paid">Mark paid</button>`;
     return `<li class="lrow ${paid ? "is-paid" : ""} ${opts.selected ? "selected" : ""}" data-bill="${b.id}">
-      <span><span class="name">${esc(b.name)}</span><span class="sub">${b.kind} · ${late}${b.repeat ? ` · repeats ${b.repeat}` : ""}</span></span>
+      <span class="name">${esc(b.name)}</span><span class="sub">${b.kind} · ${late}${b.repeat ? ` · ${b.repeat}` : ""}</span>
       <span class="fig">${amt}</span>
       <span class="fig-actions">${showAmt}${act}</span>
     </li>`;
@@ -150,7 +150,7 @@
   const syncIcon = () => `<button class="icon-btn" data-act="toast" data-msg="Up to date. Last synced 2 minutes ago" aria-label="Sync status: up to date">${icon("cloud-check")}</button>`;
   const TABS = [["home", "Home", "house"], ["vault", "Vault", "library-big"], ["money", "Money", "wallet"], ["search", "Search", "search"]];
   const tabOf = (s) => ({ home: "home", search: "search", results: "search", money: "money", bills: "money", settings: "none", unlock: "none" }[s] || "vault");
-  const overdueCount = () => allBills.filter((b) => b.d <= 0 && !st.paid.has(b.id)).length;
+  const overdueCount = () => (st.state === "empty" && st.screen === "home") ? 0 : allBills.filter((b) => b.d <= 0 && !st.paid.has(b.id)).length;
 
   function phoneShell(v) {
     // v: { title, back, add, body, tabbar (bool), foot, noTopTools }
@@ -194,7 +194,7 @@
       <div class="main">
         <header class="content-head"><h1 class="page-title">${esc(v.title)}</h1>${v.headExtra || ""}${privacySwitch()}<span class="sync">${icon("cloud-check", "sm")}Up to date</span></header>
         <main class="content" id="scroll">${v.body}${v.overlay || ""}${toastHtml()}</main>
-      </div>
+      </div>${v.appOverlay || ""}
     </div>`;
   }
   function toastHtml(bottom) {
@@ -261,8 +261,10 @@
     if (p.get("toast") === "undo") st.toast = { text: "HDFC credit card bill marked paid. Owed set to ₹0", undo: true, sticky: true };
     if (p.get("motion") === "reduce") frameEl.classList.add("reduce-motion");
     st.paid = new Set(); st.updateRows = {}; st.balances = {}; st.owedZero = new Set();
-    if (st.screen === "bills" && st.state === "paid") { st.paid.add("bill-sample-cc-hdfc"); st.owedZero.add("sample-cc-hdfc"); st.toast = { text: "HDFC credit card bill marked paid. Owed set to ₹0", undo: true, sticky: true, action: "Update HDFC Bank balance" }; }
+    if (st.screen === "bills" && st.state === "paid") { st.paid.add("bill-sample-cc-hdfc"); st.owedZero.add("sample-cc-hdfc"); st.toast = { text: "HDFC credit card bill marked paid. Owed set to ₹0", undo: true, sticky: true }; }
     if (st.screen === "money" && st.state === "update") { st.updateRows = { "sample-acc-hdfc": { saved: 84250 }, "sample-acc-sbi": { checked: true } }; }
+    st.sheet = st.screen === "bills" && st.state === "sheet" ? "bill-sample-cc-hdfc" : null; st.editing = null;
+    frameEl.classList.toggle("shot", p.get("shot") === "1");
     if (st.reveal) startReveal(st.reveal);
     if (st.screen === "privacy" && st.state === "revealed" && !st.reveal) { startReveal("acct:sample-acc-hdfc"); st.toast = { text: "Copied IFSC for HDFC Bank", sub: "Clear your clipboard when you're done" }; }
   }
