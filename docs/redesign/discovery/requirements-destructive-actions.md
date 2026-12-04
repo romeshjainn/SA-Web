@@ -1,6 +1,6 @@
 # Requirement R-DEST — Destructive actions and vault deletion (CRITICAL · usability + safety)
 
-Status: **Binding requirement for P2–P7** (owner, 2026-12-04). Discovery only. **No deletion logic is changed.**
+Status: **Binding requirement for P2–P7**, approved at G1 (2026-12-04): all three tiers; erase = password + `ERASE`; delete account = password + `DELETE`; accurate counts and a backup opportunity first. Discovery only. **No deletion logic is changed.**
 The redesign changes only the confirmation UI around existing store/settings actions (`remove`, `eraseAll`, delete account, revoke…).
 
 ## 1. Critical issue: "Erase vault" is weakly protected

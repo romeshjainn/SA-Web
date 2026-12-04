@@ -60,7 +60,12 @@ Search snippets (`vault-search.ts:207-212`) and card-reminder notification bodie
 - Turning privacy ON hides every S2–S4 value on the current screen without reload.
 - Copy works for every S1–S2 value without revealing it, and the toast text matches actual behaviour.
 
-## 5. Decisions needed (at G1/G2)
+## 5. Decisions (resolved at G1, 2026-12-04)
+- **P-1 → Yes.** Passwords and CVV stay concealed even when privacy mode is off; one-at-a-time reveal.
+- **P-2 → Not sensitive.** Emails and mobile numbers are not masked by privacy mode.
+- **P-3 → Stronger than recommended.** With privacy on, note previews **and note contents** are hidden in lists **and** detail views until explicitly revealed (UI only).
+
+### Original options (for reference)
 - **P-1** Should S1 secrets (passwords, CVV) stay masked even when privacy mode is off? **Recommended: yes** (standard password-manager behaviour).
 - **P-2** Should emails and mobile numbers count as sensitive (S4)? Recommended: no (they are pasted into forms often), but they follow privacy on Home and in search.
 - **P-3** Note content: notes have no "private" flag in the data contract. Options: (a) mask all note bodies in lists when privacy is on (UI only);

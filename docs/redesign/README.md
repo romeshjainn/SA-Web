@@ -1,6 +1,6 @@
 # RomOS Frontend Redesign — Source of Truth
 
-Status: **Phase 1 — Discovery** · Next gate: **G1 (discovery findings)** · Last updated: 2026-12-04
+Status: **Phase 2 — UX architecture** · Next gate: **G2** · Last updated: 2026-12-04
 
 This folder is the single source of truth for the RomOS frontend redesign. Every agent reads this file first.
 If an agent's work conflicts with this folder, this folder wins until the orchestrator changes it.
@@ -98,9 +98,9 @@ The UI is branded **RomOS**: navigation, branding, login, metadata and manifest 
 (package name, storage keys, AAD strings, DB names) keep their current names.
 
 ## Baseline (from G0)
-- `feat/document-cards-and-previews` @ `206ad1b`: WIP commit of all of the owner's previously uncommitted work. Unpushed; undo with `git reset --soft HEAD~1`.
-- `redesign/romos`: created from `206ad1b`. **All redesign work happens here.**
-- Off-repo backup: `D:\VS Learn\romos-baseline-backup-2026-12-04\` (patch + untracked files + base commit).
+- `feat/document-cards-and-previews` @ `295857d`: WIP commit of all of the owner's previously uncommitted work (sanitized by SF-1, replacing `206ad1b`), followed by `fb1b4fe` (harness pages gated, SF-2). Unpushed.
+- `redesign/romos`: rebased onto `fb1b4fe`. **All redesign work happens here.**
+- Off-repo backup: `D:\VS Learn\romos-baseline-backup-2026-12-04\` (sanitized `wip-changes.patch` + untracked files + base commit).
 
 ## Decision log
 | Date | Decision | By |
@@ -116,8 +116,8 @@ The UI is branded **RomOS**: navigation, branding, login, metadata and manifest 
 | Gate | Name | Status |
 |---|---|---|
 | G0 | Plan & open decisions | ✅ Approved 2026-12-04 |
-| G1 | Discovery findings accepted | ✅ Approved 2026-12-04 (decisions 3–11 pending) |
-| G2 | UX architecture (IA, navigation, journeys) | — |
+| G1 | Discovery findings accepted | ✅ Approved 2026-12-04 (all 11 decisions, see `decisions-g1.md`) |
+| G2 | UX architecture (IA, navigation, journeys) | In progress |
 | G3 | Visual direction selected | — |
 | G4 | Design system finalized | — |
 | G5 | Start full implementation | — |

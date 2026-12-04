@@ -1,6 +1,20 @@
 # Security findings outside the redesign scope
 
-These findings were made during discovery. **Nothing here has been changed.** Each item needs the owner's explicit approval
+## Status (2026-12-04, separate security task, approved at G1)
+- **SF-1 done (except the final purge):**
+  - The prefill was removed from source (`login-form.tsx` is identical to its pre-WIP version), and the WIP commit was amended to `295857d`.
+  - `redesign/romos` was rebased.
+  - The value appears in **0** commits on any branch and **0** tracked files. The backup was regenerated (`wip-changes.patch`, 0 matches).
+  - Auth tests pass (8 files, 107 tests); typecheck and lint pass.
+  - **Remaining (owner action):**
+    1. Purge the now-unreachable old commit objects (`206ad1b`), which are still kept by the reflog. The tool permission system blocked the orchestrator from running this.
+    2. Delete the `.next` dev cache (9 compiled files contain the value; it is regenerated automatically).
+    3. Rotate the password if it was real.
+- **SF-2 done:** harness pages return 404 outside development (`fb1b4fe`). Their components were kept as `harness.tsx`.
+  Residual: the harness code may still be compiled into production build chunks, even though no route serves it.
+- **SF-3 open:** covered by R-PRIV copy rules; behaviour change decided in P2/P5.
+
+These findings were made during discovery. Originally **nothing here had been changed**. Each item needs the owner's explicit approval
 before any action, because it touches authentication files or git history.
 
 ## SF-1 — Hard-coded development sign-in password (HIGH)
