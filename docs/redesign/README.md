@@ -76,6 +76,7 @@ change the data layer.
 - **No existing functionality is silently removed.** Any removal or merge is listed and approved at a gate.
 - The final frontend is independently reviewed.
 - Backend integration is a separate future phase. No backend, database, auth or encryption work.
+- **Issue taxonomy (G1):** every finding is kept in exactly one class: UX problem (`heuristic-audit.md`), frontend defect and protected-logic defect (`functional-bugs.md`, FE vs PROTECTED), security issue (`security-findings.md`), future improvement (`future-improvements.md`). They are never merged.
 - **R-PRIV** (`discovery/requirements-privacy.md`) and **R-DEST** (`discovery/requirements-destructive-actions.md`) bind every later phase.
 
 ## Data contract (from G0)
@@ -115,7 +116,7 @@ The UI is branded **RomOS**: navigation, branding, login, metadata and manifest 
 | Gate | Name | Status |
 |---|---|---|
 | G0 | Plan & open decisions | ✅ Approved 2026-12-04 |
-| G1 | Discovery findings accepted | **Awaiting owner** (package: `discovery/summary.md`) |
+| G1 | Discovery findings accepted | ✅ Approved 2026-12-04 (decisions 3–11 pending) |
 | G2 | UX architecture (IA, navigation, journeys) | — |
 | G3 | Visual direction selected | — |
 | G4 | Design system finalized | — |

@@ -37,3 +37,16 @@ around **situations**. Several jobs cut across 2–4 current modules.
 3. **Money jobs (J5–J7) are disconnected from each other:** paying, balance and net position don't update together.
 4. **Trust jobs (J11, J12, J16) are cross-cutting.** They need one consistent system, not a page each.
 5. **Capture (J8, J14) is slowed by forms and hidden add buttons**, and in places blocked outright (vehicle fields).
+
+## Owner frequency estimates (G1, 2026-12-04): these replace the hypotheses above
+| Tier | Jobs |
+|---|---|
+| **Very frequent** | J1 find and copy passwords |
+| **Frequent** | J2 card details · J3 documents, document numbers, personal information · J10 search · J14 notes · J6 check bank balances |
+| **Weekly** | J7 update bank balances · J4/J5 check bills and payment dates |
+| **Weekly / monthly** | J5 credit card dues |
+| **Occasional** | Manage bank accounts · J8 add documents · J15 vehicle records · review investments (part of J6) · update personal records |
+| *Not ranked by owner (hypotheses kept)* | J9 share, J11 privacy (constant, cross-cutting), J12 recovery/backup, J13 fix security, J16 erase/leave |
+
+Design implication for P2: the hierarchy must favour **retrieve-and-copy** (J1 → J2/J3/J10) and **glanceable balances** (J6)
+over management screens. Management flows (accounts, vehicles, investments, personal records) are reached deliberately, not foregrounded.
