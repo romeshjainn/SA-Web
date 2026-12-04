@@ -2,7 +2,9 @@
 
 The phases follow the Double Diamond: **Discover → Define** (problem), then **Develop → Deliver** (solution).
 Each phase ends at a gate. The owner approves the gates; the orchestrator makes every decision inside them.
-Gates G1 and G2 are assumed, because the original brief was truncated at that point (see README D5).
+Status 2026-12-04: G0–G2 approved. **Owner blueprint (2026-12-04):** complete every planning, design and documentation phase now
+(P3, P4 as a specification, screen specs, technical plan, task breakdown, QA plan, `IMPLEMENTATION_HANDOFF.md`); production
+implementation (P5–P7) starts later from the handoff, without new discovery.
 
 ```
 P0 Init ─G0─► P1 Discover ─G1─► P2 Define (UX) ─G2─► P3 Visual direction ─G3─► P4 Design system ─G4─►
@@ -25,7 +27,7 @@ P0 Init ─G0─► P1 Discover ─G1─► P2 Define (UX) ─G2─► P3 Visual
 
 ---
 
-## P0 — Initialization (current)
+## P0 — Initialization (done)
 Deliverables: `README.md`, `ROADMAP.md`, `TEAM.md`, `briefs/01-discovery.md`, tooling inventory, open decisions.
 **G0:** the owner approves the plan and answers D1–D6.
 
@@ -49,19 +51,26 @@ inventory (empty, loading, error, offline, locked), and low-fidelity wireframes 
 
 ## P3 — Visual direction
 Team: Creative Director + 2–3 parallel explorers. Skills: `frontend-design`, UI UX Pro Max (if installed), `dataviz` for money views.
-Each direction is a static, high-fidelity HTML prototype of the **same 3 screens** in the new IA (Home,
-Passwords list + detail, a Money/Cards screen), shown at mobile and desktop, light and dark, with a typography
-and colour rationale. The Creative Director recommends one, with reasons and the risks of the others.
+Each direction is a working, isolated HTML prototype of the **same 12 screens** in the new IA (unlock, Home, search,
+results, password detail, Money, cards and bills, documents, preview, add/edit, privacy mode, settings), shown at phone and
+desktop, light and dark, with a concept document (`visual-direction/concept-*.md`), inspected screenshots and a decision matrix
+(`visual-direction/comparison.md`). Brief: `briefs/03-visual-direction.md`. The Creative Director recommends one, with reasons and the risks of the others.
 **G3:** the owner selects the direction (or a combination of them).
 
 ## P4 — Design system
 Team: Design Systems Engineer (+ UX & A11y Specialist for contrast and target sizes). Skills: `frontend-design`,
 `web-design-guidelines`, Emil Kowalski guidance (motion, if installed).
-Deliverables: token set (colour, type scale, spacing, radius, elevation, motion) implemented in `app/globals.css`;
+**Preparation phase (now): specification only**, in `design-system/`. Implementation in P5 then delivers: token set (colour, type scale, spacing, radius, elevation, motion) implemented in `app/globals.css`;
 restyled `components/ui` primitives; component standards (list rows, detail panes, sheets, forms, masked values,
 empty/skeleton states); responsive rules; motion spec; a dev-only reference page that renders every component.
 **G4:** the owner approves the design system.
 **G5:** the owner approves the start of full implementation. This can be combined with G4.
+
+## P4b — Implementation preparation (documentation only)
+In parallel where independent (brief `04-specs-and-technical.md`): `screens/search.md`, `ux/privacy-security.md`,
+`ux/responsive-behavior.md`, `technical/architecture.md`, `technical/store-contract.md`, `technical/dependencies.md`.
+After G3: design-system spec, `screens/*` specs, `technical/file-ownership.md`, `technical/implementation-order.md`,
+`implementation/*`, `qa/*`, `deferred/*` and `IMPLEMENTATION_HANDOFF.md`.
 
 ## P5 — Build
 1. **Shell (orchestrator):** the new navigation, layout, top-level search, quick add and theme in

@@ -1,6 +1,6 @@
 # RomOS Frontend Redesign — Source of Truth
 
-Status: **Phase 2 — UX architecture** · Next gate: **G2** · Last updated: 2026-12-04
+Status: **Phase 3 — Visual direction** (with direction-independent specs in parallel) · Next gate: **G3** · Last updated: 2026-12-04
 
 This folder is the single source of truth for the RomOS frontend redesign. Every agent reads this file first.
 If an agent's work conflicts with this folder, this folder wins until the orchestrator changes it.
@@ -13,7 +13,12 @@ If an agent's work conflicts with this folder, this folder wins until the orches
 | `briefs/` | One brief per delegated task (the agent's full context) | Orchestrator |
 | `discovery/` | Phase 1 outputs | Discovery agents |
 | `ux/` | Phase 2 outputs (IA, journeys, flows) | UX Architect |
-| `visual/` | Phase 3 outputs (directions, references, decision) | Creative Director |
+| `visual-direction/` | Phase 3: concepts A/B/C, prototypes, comparison, final decision | Creative Director |
+| `screens/` | Screen-by-screen implementation specs (incl. `search.md`) | UX Architect / orchestrator |
+| `technical/` | Source-tree architecture, store contract, dependencies, file ownership, order | Technical Architect |
+| `implementation/` | Master plan, task breakdown, acceptance criteria, agent instructions | Orchestrator |
+| `deferred/` | Backend/security work and known limitations outside this redesign | Orchestrator |
+| `IMPLEMENTATION_HANDOFF.md` | Single entry point for the future implementation agent | Orchestrator |
 | `design-system/` | Phase 4 outputs (tokens, components, motion, responsive rules) | Design Systems Engineer |
 | `qa/` | Audit, accessibility and visual QA reports | QA / A11y / Reviewer |
 
@@ -119,6 +124,7 @@ The UI is branded **RomOS**: navigation, branding, login, metadata and manifest 
 | 2026-12-04 | Installed `ui-ux-pro-max`, `impeccable`, `emil-design-eng` (user scope) and Playwright (isolated venv). See `TEAM.md` | Orchestrator |
 | 2026-12-04 | Owner added binding requirements R-PRIV (privacy mode, high) and R-DEST (destructive actions, critical); see `discovery/requirements-*.md`. No auth, privacy, deletion or encryption logic changes | Owner |
 | 2026-12-04 | Discovery package complete (3 inventories + synthesis); screenshot pass pending Docker | Orchestrator |
+| 2026-12-04 | G2 approved (conditional on RM review); owner blueprint: finish all preparation docs now, implementation later | Owner |
 | 2026-12-04 | Project `CLAUDE.md` is stale ("UI only, mock data, no backend") and lists six project skills that do not exist. Flagged to the owner; left unedited | Orchestrator |
 
 ## Gate status
@@ -126,8 +132,8 @@ The UI is branded **RomOS**: navigation, branding, login, metadata and manifest 
 |---|---|---|
 | G0 | Plan & open decisions | ✅ Approved 2026-12-04 |
 | G1 | Discovery findings accepted | ✅ Approved 2026-12-04 (all 11 decisions, see `decisions-g1.md`) |
-| G2 | UX architecture (IA, navigation, journeys) | **Awaiting owner** (package: `ux/summary.md`) |
-| G3 | Visual direction selected | — |
+| G2 | UX architecture (IA, navigation, journeys) | ✅ Approved 2026-12-04, Concept C + Money hybrid; 9 decisions in `decisions-g2.md`. **RM-1…RM-21 still under owner review** (`ux/removals-review.md`) |
+| G3 | Visual direction selected | In progress (brief: `briefs/03-visual-direction.md`) |
 | G4 | Design system finalized | — |
 | G5 | Start full implementation | — |
 | G6 | Redesign approved | — |
