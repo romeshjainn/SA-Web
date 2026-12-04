@@ -52,6 +52,15 @@ purely presentational helpers, and UI tests that assert markup.
   `package.json` dependencies (ask first)
 - Domain logic tests under `tests/` (crypto, sync, sharing, store, validation…) must keep passing unchanged
 
+**UI-composition rule (orchestrator ruling, P2):** UI-layer code in `components/**` (including `use-*.ts(x)` hooks such as
+`components/credit-cards/use-bill-actions.tsx`, and `components/layout/vault-search.ts`) may be reworked to **compose existing store
+actions and existing `lib/` helpers**, using `lib/` read-only, provided the **stored data is identical** to what an existing UI path
+already produces. That means no new fields, no new value semantics and no changes to `lib/`. Examples that are allowed: extending search
+indexing to more collections and fields (privacy-safe snippets); a single "Mark paid" that, when no statement exists, performs exactly the save
+that today's "Add bill + Already paid" path performs; a bulk balance-update screen using the existing balance save. Not allowed: anything in
+`lib/sms/` or other protected folders, or a new derived rule that changes what gets stored (e.g. auto-deducting a card payment from a bank balance:
+see `future-improvements.md` F7, which needs an owner decision).
+
 If a redesign needs data the contract does not expose, the agent **stops and reports it**. It does not
 change the data layer.
 
