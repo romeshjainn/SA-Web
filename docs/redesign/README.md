@@ -1,0 +1,120 @@
+# RomOS Frontend Redesign — Source of Truth
+
+Status: **Phase 1 — Discovery** · Next gate: **G1 (discovery findings)** · Last updated: 2026-12-04
+
+This folder is the single source of truth for the RomOS frontend redesign. Every agent reads this file first.
+If an agent's work conflicts with this folder, this folder wins until the orchestrator changes it.
+
+| File | Purpose | Owner |
+|---|---|---|
+| `README.md` | Vision, scope, guardrails, decision log, gate status | Orchestrator |
+| `ROADMAP.md` | Phases, dependencies, deliverables, approval gates | Orchestrator |
+| `TEAM.md` | Agent roster, tooling inventory, file ownership, briefing protocol | Orchestrator |
+| `briefs/` | One brief per delegated task (the agent's full context) | Orchestrator |
+| `discovery/` | Phase 1 outputs | Discovery agents |
+| `ux/` | Phase 2 outputs (IA, journeys, flows) | UX Architect |
+| `visual/` | Phase 3 outputs (directions, references, decision) | Creative Director |
+| `design-system/` | Phase 4 outputs (tokens, components, motion, responsive rules) | Design Systems Engineer |
+| `qa/` | Audit, accessibility and visual QA reports | QA / A11y / Reviewer |
+
+## Product
+RomOS (codebase package name: `vault`) is a private, single-user digital vault and life organizer:
+passwords, documents, notes, bills and dates, vehicles, bank accounts, debit and credit cards, money
+overview, emails and mobile numbers, shared links and settings. It runs as a web app, PWA and Android
+app (Capacitor). Core value: **find anything in seconds, feel safe doing it.**
+
+## Redesign mandate
+- Rethink the whole frontend experience. The current UI is a **source of functional requirements, not a
+  design template.** Do not inherit the current navigation, dashboard, layouts, cards, forms or hierarchy.
+- Design from real user tasks (JTBD), not from data collections or the current route list.
+- Optimize for final quality, not development speed. Do not spend effort on unrelated engineering.
+- Methods: Double Diamond, JTBD, Information Architecture, Progressive Disclosure, OOUX, Design
+  Systems Thinking, Human-Centred Design, Accessibility-First, Iterative Visual Design.
+
+### Quality bar: avoid
+Generic AI dashboard templates, excessive cards, oversized headings, huge banners, unnecessary forms,
+random gradients, decorative clutter, excessive whitespace, inconsistent layouts, desktop layouts squeezed
+into mobile, unnecessary animation. **Every element must justify its existence.**
+
+## Scope: frontend only
+
+**In scope:** `app/**/page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `template.tsx`
+(presentation only), `components/**` (presentation), `app/globals.css`, `components/ui/**`, `lib/nav.ts`,
+purely presentational helpers, and UI tests that assert markup.
+
+**Out of scope (read-only for all agents):**
+- `lib/crypto/`, `lib/auth/`, `lib/vault/`, `lib/sync/`, `lib/supabase/`, `lib/sharing/`, `lib/backup/`,
+  `lib/files/` (transport/crypto), `lib/sms/`, `lib/query/`, `lib/ota/`, `lib/pwa/`, `lib/security/`,
+  `lib/reminders/`, `lib/validation/`
+- `lib/vault-store.tsx`, `lib/vault-store-core.ts`: these are the **data contract** the UI consumes
+- `app/api/**`, `app/(auth)/_lib/**`, every `actions.ts` and `_lib/` server module, `proxy.ts`,
+  `next.config.ts`, `capacitor.config.ts`, `android/`, Supabase schema, migrations and records,
+  `package.json` dependencies (ask first)
+- Domain logic tests under `tests/` (crypto, sync, sharing, store, validation…) must keep passing unchanged
+
+If a redesign needs data the contract does not expose, the agent **stops and reports it**. It does not
+change the data layer.
+
+## Guardrails for every agent
+1. Read `README.md`, `TEAM.md` and your brief before working. Read `AGENTS.md`: Next.js 16 differs
+   from training data, so check `node_modules/next/dist/docs/` before using an unfamiliar API.
+2. Touch only the files your brief assigns. Shared files (`globals.css`, `components/ui/**`,
+   `components/layout/**`, `components/common/**`, `lib/nav.ts`, `app/(app)/layout.tsx`) belong to the orchestrator.
+3. Never invent facts, APIs or skill instructions. Say what you could not verify.
+4. End every task with a report: files changed, decisions made, open issues, and what was verified and what was not.
+
+## Owner requirements (binding, from G0)
+- Product usability takes priority over visual decoration.
+- The existing app is a source of functional requirements, not a design template.
+- UX architecture is settled before visual design.
+- **Three genuinely different** visual directions are explored, as actual prototypes rather than descriptions.
+- Shared components and design tokens exist before parallel implementation starts.
+- Every agent has clear file ownership.
+- All modules follow one coherent design system.
+- Every important interaction works, and mobile and desktop both get real design attention.
+- Browser screenshots are inspected, not just captured.
+- **No existing functionality is silently removed.** Any removal or merge is listed and approved at a gate.
+- The final frontend is independently reviewed.
+- Backend integration is a separate future phase. No backend, database, auth or encryption work.
+
+## Data contract (from G0)
+- The existing `useVault` store (`lib/vault-store.tsx`, `lib/vault-store-core.ts`) is the fixed data contract. Its implementation is never modified.
+- Development and testing use the app's built-in fictional **sample data** (`lib/sample-data.ts`).
+- UI-only state (view modes, filters, open panels) stays local to components.
+- No separate mock app is built, so nothing has to be reconnected later.
+
+## Test environment (from G0)
+- The app allows one owner per Supabase project (`vault_owner` singleton), so testing uses a **local Supabase in Docker**
+  built from the repo's own `supabase/` migrations, with a fictional owner and sample data only.
+- Its values live in a gitignored env file loaded only by the test dev server (port 3100). The owner's `.env.local` is untouched.
+- Credentials are never committed, logged, put in agent prompts or shown in screenshots. No auth or master-password bypass.
+  Agents never use the owner's real account or data.
+- Status: waiting for Docker Desktop to be started by the owner.
+
+## Product name (from G0)
+The UI is branded **RomOS**: navigation, branding, login, metadata and manifest name. Technical identifiers
+(package name, storage keys, AAD strings, DB names) keep their current names.
+
+## Baseline (from G0)
+- `feat/document-cards-and-previews` @ `206ad1b`: WIP commit of all of the owner's previously uncommitted work. Unpushed; undo with `git reset --soft HEAD~1`.
+- `redesign/romos`: created from `206ad1b`. **All redesign work happens here.**
+- Off-repo backup: `D:\VS Learn\romos-baseline-backup-2026-12-04\` (patch + untracked files + base commit).
+
+## Decision log
+| Date | Decision | By |
+|---|---|---|
+| 2026-12-04 | Redesign docs live in `docs/redesign/`; existing `docs/*.md` (architecture, security) remain authoritative for the backend | Orchestrator |
+| 2026-12-04 | G0 approved: data contract, local Supabase test env, WIP baseline + `redesign/romos`, RomOS name, 7 gates, installs | Owner |
+| 2026-12-04 | Installed `ui-ux-pro-max`, `impeccable`, `emil-design-eng` (user scope) and Playwright (isolated venv). See `TEAM.md` | Orchestrator |
+| 2026-12-04 | Project `CLAUDE.md` is stale ("UI only, mock data, no backend") and lists six project skills that do not exist. Flagged to the owner; left unedited | Orchestrator |
+
+## Gate status
+| Gate | Name | Status |
+|---|---|---|
+| G0 | Plan & open decisions | ✅ Approved 2026-12-04 |
+| G1 | Discovery findings accepted | — |
+| G2 | UX architecture (IA, navigation, journeys) | — |
+| G3 | Visual direction selected | — |
+| G4 | Design system finalized | — |
+| G5 | Start full implementation | — |
+| G6 | Redesign approved | — |
