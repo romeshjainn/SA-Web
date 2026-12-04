@@ -13,3 +13,4 @@ they aren't lost or silently built. Each entry gives its source and the reason i
 | F6 | Android `FLAG_SECURE` / app-switcher blur | requirements-privacy §3.12 | Native shell |
 | F7 | Card payment updates the bank balance automatically | inventory-c U5 | Product decision; may be possible in the UI via `save` (evaluate in P2) |
 | F8 | SMS sync change log with undo | inventory-c U9 | SMS state is outside the store contract |
+| F9 | Run or persist pending file/share cleanups at session end, so deleted files aren't orphaned | functional-bugs B19 (`lib/vault-store-core.ts:847-851`) | Protected store logic; backend phase |
