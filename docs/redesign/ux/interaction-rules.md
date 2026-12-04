@@ -1,6 +1,7 @@
 # Interaction rules
 
-Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04 · **Revised 2026-12-04 (brief 02b)**
+Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04 · **Revised 2026-12-04 (brief 02b; G2 propagation, brief 04 S2: see `rationale.md` § Revision log G2)**
+Privacy-mode scope, lock behaviour and clipboard wording are owned by `privacy-security.md`; breakpoints and reflow by `responsive-behavior.md`.
 These rules apply to every screen in `screens.md`. Where a rule implements R-PRIV or R-DEST, the clause is cited. Where a rule depends on something
 outside the UI layer, it is marked **[dependency]** and listed in `rationale.md`. Revised rules carry the finding they answer in brackets
 (critique `R1`–`R10`, a11y `KB-04` etc., flow problems `FP-n`, preservation gaps `G-n`); the full list is in `rationale.md` § Revision log.
@@ -73,7 +74,7 @@ appears on a Vault row or Vault header.
 |---|---|---|---|---|
 | Password (login) | username · host | weak / reused / old marker | **Username · Password**, and on a second line **Open site** when a URL exists [FP-1] | J1 needs both copies and the site. Fixes the missing username copy on phone (A-U4) |
 | Credit / debit card | bank · `•••• 4821` · kind | due / expired / expires soon | **Action strip (second line): Number · Expiry 12/28 ‖ CVV**. CVV sits at the far end, after a gap of at least one target width and a divider, never adjacent to Number [TT-01] | J2 checkout needs all three; CVV copies without reveal (S1) |
-| Bank account | bank · type · `•••• 1234` · Primary | — | **Action strip: Account no. · IFSC · All details** | Being paid needs the number + IFSC, or the whole block. **No balance** (amount rule) |
+| Bank account | bank · type · `•••• 1234` · Primary | — | **Action strip: Account no. · IFSC · All details** ("All details" copies the block defined in `screens.md` S-VAULT[bank], which **includes the UPI ID when stored**, G2 #9) | Being paid needs the number + IFSC, or the whole block. **No balance** (amount rule) |
 | Document | type · holder · `•••• 7781` | expires in N d / missing info | **Show number · Copy number** | J3: numbers are read aloud as often as pasted. Files open in the detail |
 | Vehicle paper (in Documents) | vehicle · kind | expires in N d | Open | Retrieval is the file |
 | Contact | label · Primary | — | **Copy** | Not sensitive (G1 #4) |
@@ -130,14 +131,14 @@ repeats the row actions plus Open, Edit and Pin; touch has no long-press depende
 4. **Validation:** on blur for fields the user has touched, and on submit for everything. On submit the first invalid field is focused, its section opens, and an
    error summary at the top lists each error as a link to its field (long forms: F-VEHICLE, F-CARD-CREDIT, F-BANK, F-DOC) [FM-02]. Errors are associated with their
    field (`aria-describedby`) and are text, not only colour. `maxLength` equals the validation limit (B10).
-5. **Focus on open** [FM-05]: phone forms do **not** autofocus (except Search and O-CAPTURE's text field, which the user opened to type; S-LOCK is owner question
-   Q-6). Desktop forms focus the first field. Correct `type` / `inputmode` / `autocomplete` (`autocomplete="off"` on fields that store *other people's* or one-off
+5. **Focus on open** [FM-05]: phone forms do **not** autofocus, with three exceptions: Search and O-CAPTURE's text field (the user opened them to type) and **S-LOCK's
+   master-password field, on every size (owner decision G2 #1; RM-17 withdrawn)**. Recovery gate screens: `privacy-security.md` §6.3 (open question O-4). Desktop forms focus the first field. Correct `type` / `inputmode` / `autocomplete` (`autocomplete="off"` on fields that store *other people's* or one-off
    values, e.g. share recipient), paste never blocked, Enter moves to the next field on phone (SHELL-34).
 6. **Saving:** primary button at the bottom (phone, sticky above the keyboard while there is room, §14) / bottom-right of the pane (desktop), labelled with the outcome
    ("Save login", "Add card"). After save, the **detail opens** (A-U14). Toast "Gmail saved".
 7. **Unsaved changes:** neutral O-DISCARD on Cancel, Esc, Back, outside tap or navigation. Swipe-to-dismiss is disabled while dirty. `beforeunload` while dirty.
-   **Lock with a dirty form** [FP-2, FM-06]: the gate unmounts the app on lock (`vault-gate.tsx:83-84`), so the draft is lost. After unlock, one notice says so
-   ("RomOS locked, so unsaved changes to Swift were discarded"; item title only, in-memory flag). Keeping drafts across lock is owner question FP-2 (`rationale.md` §9).
+   **Lock with a dirty form** [FP-2, FM-06]: the draft is discarded (owner decision **G2 #2**). What is lost, the Settings wording, the notice after unlock and how the item is
+   remembered across the lock: **`privacy-security.md` §7** (single source).
 8. **Sensitive inputs** (password, CVV, PIN-like custom fields, balances while hidden) start masked. They reveal only through the eye button, or show typed characters only as
    the user types a replacement (R-PRIV §3.7). Focus alone never reveals. Inputs have **visible labels**, never placeholder-only ("New balance", not "[Enter new balance]") [FM-04].
 9. **Password change hint** [FP-30]: when the password field of an existing login changes, one line appears: "Change it on the site first. RomOS doesn't keep the old password."
@@ -147,20 +148,21 @@ repeats the row actions plus Open, Edit and Pin; touch has no long-press depende
 | Rule | Behaviour |
 |---|---|
 | Classes | S1 always masked `••••••••`; S2 `•••• 4821`; S3 `₹ ••••`; S4 `••••` with the label visible. One mask format per class |
-| Global mode | **Privacy mode** on (default): S1–S4 masked everywhere: rows, details, card faces, search, Home, Money, forms, utilisation %, net. Off: S2–S4 shown, S1 still masked (G1 #3) |
-| Privacy control [SR-05] | A **switch** named "Privacy mode", visible state text "Privacy on" / "Privacy off". Toggling announces "Privacy on: numbers and amounts hidden. Passwords always stay hidden" / "Privacy off: numbers, amounts and personal details shown on this screen. Passwords and CVVs stay hidden". Whether the state is synced across devices or device-local is owner question FP-5 |
+| Global mode | **Privacy mode** on (default): S1–S4 masked everywhere: rows, details, card faces, search, Home, Money, forms, utilisation %, net. Off: S2–S4 shown, S1 still masked (G1 #3). **Card numbers, credit and debit alike, are S2 and follow this mode** (G2 #5); CVV and passwords stay hidden. Per-item matrix: `privacy-security.md` §3 |
+| Scope [FP-5] | **Per device** (owner decision G2 #3): a device-local UI preference (ruling D-8), **on** for a device that has never set it; the synced `maskByDefault` is neither read nor written. Storage, defaults, other tabs, notifications: `privacy-security.md` §2 (single source) |
+| Privacy control [SR-05] | A **switch** named "Privacy mode", visible state text "Privacy on" / "Privacy off". Toggling announces the wording in `privacy-security.md` §2.5 (it says "on this device") |
 | Per-value reveal | **Toggle button** with a constant name "Show <field>" and `aria-pressed` [SR-03]. Reveals one value. **One reveal covers every representation of that value on screen** (card face + number field; document face + number) |
 | One reveal at a time [FP-6] | At most one revealed value per screen: a new reveal re-masks the previous one (list rows included). Turning privacy **on**, locking, hiding the app or leaving the screen clears every reveal. Turning privacy **off** never reveals S1 |
 | Single money values while privacy is on [FP-4] | The Home money line, the Money headline, each Money row amount, each Update all "was" value and each detail balance have their own "Show amount" toggle, under the same one-at-a-time rule. Privacy stays on |
 | Re-mask timer [SR-04] | A revealed value re-masks after **30 s** (device-local preference "Hide shown values after": 30 s / 2 min / when I leave the screen, D-8; default 30 s, owner Q-7). The countdown **pauses while the value or its Show/Copy buttons have focus or hover** and restarts on leave. A "Keep shown" button sits next to every revealed value; **20 s before re-masking** it is announced politely once ("Card number hides in 20 seconds. Keep shown"). Keep shown keeps the value shown until the user leaves the screen. Re-masking on close, navigation, lock and hide is unconditional |
 | Copy | **Never requires reveal.** Available on every S1/S2 field and every row action. Copy calls `markAccessed` (and `lastUsedAt` for passwords, as today). D-NOTE **Copy text works while the note is hidden** [FP-19] |
-| Copy feedback [SR-06] | Toast + live region naming the **field and item**: "Copied password for Gmail". The button shows a check for 1.5 s but **keeps its accessible name** (no "Copied" rename, so the confirmation is announced once). Clipboard line: the always-true "Clear your clipboard when you're done" unless SF-3 makes clearing guaranteed (R-PRIV §3.5, B5). Wording change in `lib/use-copy.ts` approved by ruling **D-1** |
+| Copy feedback [SR-06] | Toast + live region naming the **field and item**: "Copied password for Gmail". The button shows a check for 1.5 s but **keeps its accessible name** (no "Copied" rename, so the confirmation is announced once). Clipboard line and what may be promised: `privacy-security.md` §5 (single source; B5, SF-3, ruling D-1) |
 | Screen-reader announcements [SR-01, SR-02] | S1: "Password, hidden". S2: "Card number, hidden, ends in 4 8 2 1". S3: "Balance, hidden". S4: "Date of birth, hidden". Revealed long numbers are exposed in groups as displayed ("4 8 2 1, 5 5 0 0…"), codes such as IFSC and PAN character by character. Revealing announces "Card number shown"; re-masking announces "Card number hidden" only if focus is on the value or its buttons |
 | Edit fields | Start masked; no reveal on focus (fixes `balance-input` reveal-on-focus) |
 | Notes | Privacy on: list previews **and** detail content hidden ("Note hidden · Show note"); title visible (G1 #5) |
 | Emails / phones | Never masked (G1 #4) |
 | Search | S1 never indexed; S3 never indexed; S2/S4 matches show masked or "Matches <field>" |
-| Notifications | Card-bill bodies already drop amounts while privacy is on. Unchanged |
+| Notifications | Card-bill bodies drop amounts while privacy is on **on the device that shows them** (device-local value; `privacy-security.md` §2.4) |
 
 *Note on the "Keep shown" warning:* WCAG 2.2.1 asks for a warning with at least 20 s to respond. With the 30 s default the announcement comes 10 s after the
 reveal. Pausing on focus/hover already removes the time limit for anyone interacting with the value. Notes follow the same rule (no exception class): "Keep shown"
@@ -319,22 +321,12 @@ No navigation depends on a swipe. Predictive back: no touch targets inside the s
 | Filter or chip change | Stays on the control that changed | Debounced count |
 | Mark paid / done on a row | Stays on the same button, which now reads "Undo" in the struck-through row (§2.1) | Toast |
 | Palette open / close | Input / the element focused before opening | Dialog name / — |
-| Lock (manual or auto) | S-LOCK password field on desktop; on phone the page `h1` "RomOS is locked" (field autofocus per Q-6) | "Vault locked" |
-| Unlock | The restored route's `h1` (or the restored detail's heading) | "Vault unlocked" + any lock notice (§5.7, §7.2) |
+| Lock (manual or auto) | S-LOCK master-password field on **every size** (G2 #1) | "Vault locked" |
+| Unlock | The restored route's `h1` (or the restored detail's heading) | "Vault unlocked" + any lock notice (`privacy-security.md` §6.4, §7.2; §7.2 here) |
 | Session ended / load failed | Message heading on the system screen | Message text |
 | Item deleted elsewhere while open | The "deleted on another device" message | Message text |
 | Update all: save a row or No change | Next row's field | "Saved HDFC Savings. Next: SBI Salary" / "No change for HDFC Savings. Next: SBI Salary" [FM-07] |
 
 ## 14. Reflow, short screens and obscured focus [LD-03, FM-03, LD-02, NV-04; ruling D-9]
-- **Narrowest supported width: 320 CSS px** (e.g. 1280 px at 400 % zoom). At 320: action strips wrap onto a further line, the chip row keeps its fixed "All types" and
-  "Filters · N" buttons and scrolls the type chips between them, the top bar drops the sync icon into the avatar menu ("Sync: up to date"), and no content scrolls horizontally
-  except the chip scroller.
-- **Short viewports (height < 500 CSS px**, e.g. landscape phone, 400 % zoom): sticky elements unstick: section labels, the form Save bar, the Update all footer, the T3 final
-  button and the detail header scroll with the content. The tab bar stays (it is the only navigation) but toasts move to the top of the content area.
-- **Focused element never hidden** (WCAG 2.4.11): `scroll-padding-top/bottom` equals the height of the sticky elements currently shown; a field that receives focus is
-  scrolled clear of the keyboard and of sticky bars.
-- **Orientation:** no lock. The PWA manifest's `orientation: "portrait-primary"` is removed (ruling **D-9**, orchestrator-owned change in `app/manifest.ts`). Landscape phone uses
-  the phone layout with the short-viewport rules; tablet landscape gets the split view. The Android shell's native orientation is a P5 check.
-- **Safe areas:** top bar uses `safe-area-inset-top`; tab bar, toasts and sheets use `safe-area-inset-bottom`; landscape uses left/right insets (`viewportFit: "cover"` is set).
-- **Desktop split width** [LD-01]: at 1024–1279 px the sidebar auto-collapses to the rail while a detail is open, so the list keeps at least 375 px (the width the row anatomy
-  is designed for). Below that width the layout is single-pane with push, as on tablet portrait.
+**Moved (brief 04 S2) to `responsive-behavior.md`**, which is now the single source for: the 320 px minimum (§1, §3), short viewports < 500 px (§6), focused element never hidden
+and text zoom (§7), orientation and D-9 (§4), safe areas (§5) and the desktop split width (§8). References elsewhere to "`interaction-rules.md` §14" mean those sections.

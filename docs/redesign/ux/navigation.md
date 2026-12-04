@@ -1,11 +1,15 @@
 # Navigation model
 
-Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04 · **Revised 2026-12-04 (brief 02b)**
+Phase: P2 Define · WP4 · Author: Senior UX Architect · Date: 2026-12-04 · **Revised 2026-12-04 (brief 02b; G2 propagation and navigation authority, brief 04 S2)**
 Screen IDs refer to `screens.md`. Routes refer to `information-architecture.md` §5. Bracketed tags cite the finding a revised rule answers (`rationale.md` § Revision log).
+
+**This file is the single navigation authority**: destinations and how each is reached (§1, §1.1), search access (§2.1), capture entry (§3), detail model (§4), settings and
+account entry (§5), Back and history on every platform (§6), deep links (§7) and shell states (§8). Other files point here instead of restating these rules. Breakpoint
+behaviour of non-navigation regions is in `responsive-behavior.md`; the detailed search spec is `screens/search.md`.
 
 ## 1. Primary navigation by breakpoint
 
-| | Phone (<768, designed at 375, works at 320) | Tablet (768–1023) | Desktop (≥1024, designed at 1280) |
+| | Phone (<768, designed at 375, works at 320; other regions per breakpoint: `responsive-behavior.md`) | Tablet (768–1023) | Desktop (≥1024, designed at 1280) |
 |---|---|---|---|
 | Container | **Bottom tab bar**, 4 items, always visible except inside full-screen forms, the file viewer and the gate | **Navigation rail** (left, icons + labels), 4 items + search + New | **Sidebar** (collapsible to a rail, ⌘B / Ctrl+B outside text fields; state persisted as today, SHELL-05/06). Auto-collapses to the rail at 1024–1279 while a detail is open [LD-01] |
 | Items | Home · Vault · Money · Search | Home · Vault · Money, with search as a field at the rail top | Search field (⌘K) · **New** button · Home · Vault · Money · footer: Settings · Lock · avatar |
@@ -22,6 +26,21 @@ Screen IDs refer to `screens.md`. Routes refer to `information-architecture.md` 
   and card dues, counted from Money › Bills & dues); the count is part of the link name ("Home, 2 overdue bills"). Overdue dates and birthdays get a Needs-you row, no badge (G-22).
 - Safe areas: top bar `safe-area-inset-top`; tab bar, toasts and sheets clear `safe-area-inset-bottom` and the Android gesture bar; landscape clears left/right insets [NV-04].
   Toasts sit directly above the tab bar and push the list's bottom padding so they never cover row actions (`interaction-rules.md` §8).
+
+### 1.1 How each destination is reached (all platforms)
+"Dashboard" in code and older docs means **Home** (`/`; the Android back code calls it `DASHBOARD_PATH`, `lib/native/back-navigation.ts:3` [verified]). The UI says "Home" everywhere
+(S-ERROR's button is "Go to Home").
+
+| Destination | Phone | Tablet / desktop | Also reached from | Back from its root |
+|---|---|---|---|---|
+| **Home** (dashboard) `/` | Home tab (first). App start and unlock land here unless a URL is being restored | Sidebar/rail "Home"; brand link | Every "Go to Home" (errors, not found, T3 end state) | Android: double press to exit (§6.2 step 11). Never a further screen |
+| **Search** `/search` | Search tab (last); keyboard up | Search field at the top of the sidebar/rail; ⌘K / Ctrl+K palette; `/` outside Vault views (§2.1) | "Search everywhere for “q”" from a Vault filter; "See all results" in the palette | Back returns to the screen Search was opened from (§6.1 row "Open Search") |
+| **Vault** `/vault` + type views | Vault tab; reopens the last-used view (first visit: All) | Sidebar/rail "Vault" | Home Quick access rows (open the item's detail in its view); search results; "Go to <view>" commands; related-item links; notifications | Non-Home tab root → Home (§6.2 step 10) |
+| **Documents** `/documents` | Vault tab → **Documents** chip (Vault remembers it, so usually 1 tap). Vehicle papers are a Documents filter (`filter=vehicle-papers`, G1 #9) | Same, in the sidebar's Vault | "Go to Documents" command; pinned documents on Home; search; document links and shares (D-SHARE → its documents) | Detail → Documents list → Home |
+| **Money** `/money` | Money tab | Sidebar/rail "Money" | Home money line and "Update balances"; Needs-you bill rows and "Show all" (`/money#due`); Cards view's "Next bill" header link; "Go to Money" / "Go to Bills & dues" / "Update balances" / "Move money" commands; SMS toast "View"; Mark paid follow-up "Update <account> balance" | Non-Home tab root → Home |
+| **Bills & dues** `/money#due` | Section of Money (anchor) | Same | Needs you; legacy `/notes/dates?filter=bills` and bill-reminder ids render here (`information-architecture.md` §5.2) | As Money |
+| **My details** `/me` | Vault chip "My details"; account menu | Sidebar avatar menu | Search ("PAN", "address"); Vault All first row | Page → previous screen |
+| **Settings** `/settings` | Avatar (top bar) → account menu → Settings; then index → section page | Sidebar footer "Settings"; two-pane index · section | "Go to <settings section>" commands; Sync status "Sign in again"; the `/settings/profile` legacy path hands off to `/me` | Section → index → previous screen (Settings is not a tab, so it pushes) |
 
 ### Vault type views (inside S-VAULT, presented as filters, addressed as routes)
 Order follows the owner's frequency profile: **All · My details · Passwords · Cards · Documents · Bank accounts · Notes · Emails & phones · Dates · Vehicles · Shared links**.
@@ -141,7 +160,7 @@ Material behaviour: the first press closes the keyboard, the next leaves Search 
 ## 5. Settings, account, lock, privacy
 | Control | Phone | Desktop |
 |---|---|---|
-| **Privacy switch** (R-PRIV §3.9) [SR-05] | Top bar on every screen: switch "Privacy mode", visible state "Privacy on" / "Privacy off" | Content header, same control |
+| **Privacy switch** (R-PRIV §3.9) [SR-05] | Top bar on every screen: switch "Privacy mode", visible state "Privacy on" / "Privacy off". **Applies to this device only** (G2 #3; `privacy-security.md` §2) | Content header, same control |
 | Avatar / account menu (O-ACCOUNT-MENU) | Top bar right: **Lock vault** (first) · My details · Settings · Sign out | Sidebar footer |
 | Lock vault | Account menu (2 taps) + palette/Search command "Lock vault" | **Sidebar footer button** (1 click) + palette |
 | My details | **"My details" chip in the Vault** + account menu + search ("PAN", "address") [R9] | Same + sidebar avatar |
@@ -156,36 +175,59 @@ Account metadata (member since, vault ID) is shown in the Settings index's accou
 
 ## 6. History and Back, per platform [NV-02, NV-03, FP-13]
 
+**Owner decision G2 #8 (binding):** double-press to exit exists **only on Home**. Back from any sub-screen goes to the previous screen and **never closes the app unexpectedly**.
+
+### 6.0 How Back works today [verified]
+| Fact | Evidence |
+|---|---|
+| The Android back handler is installed only in the **native Android (Capacitor) app**; the installed PWA and mobile browsers use the browser's own history Back | `components/layout/android-back-handler.tsx:15` (`isNativeAndroid()`), mounted in `app/layout.tsx:51` |
+| Order: (1) close the top open overlay (`dialog`, `alertdialog`, `menu`, `listbox` with `data-state="open"`, or fullscreen) by sending Escape; (2) else the most recently registered component handler; (3) else, at `/` or `/login`, request exit; (4) else go back in history | `lib/native/back-navigation.ts:9,47-57,79-90` |
+| Exit needs a **second press within 2 s**; the first shows the toast "Press back again to exit" | `back-navigation.ts:4,72-77`; `android-back-handler.tsx:25-28` |
+| History Back goes to the previous entry **with a different pathname**, skipping same-path entries (so `/passwords?id=x` → Back skips `/passwords`), and stops at `/login` and `/index.html` | `back-navigation.ts:8,36-45` |
+| With no earlier entry, Back **replaces with Home** instead of exiting | `back-navigation.ts:59-66`; `android-back-handler.tsx:24` |
+| Components can claim Back while a mode is active (Documents selection mode; gate recovery → password) | `useBackHandler`, `back-navigation.ts:24-34`; `components/documents/documents-view.tsx:189-192`; `components/lock/vault-gate.tsx:77-81` |
+
+Consequence for the redesign: because the default skips same-path entries, the detail, edit and sub-form steps below (which change only the query string) must be handled by
+**component back handlers** (`useBackHandler`, as selection mode does today) that step back exactly one screen. This needs no change to `lib/native/back-navigation.ts`.
+
 ### 6.1 History model (all platforms)
 | Navigation | History operation |
 |---|---|
-| Tab switch | **`replace`** the current entry with the target tab's restored URL. Back never walks into another tab's history |
+| Tab switch to Home, Vault or Money | **`replace`** the current entry with the target tab's restored URL. Back never walks into another tab's history |
+| **Open Search** (Search tab on phone, `/search` from "Search everywhere" or "See all results") | **push**, so Back returns to the screen Search was opened from. Switching from Search to another tab replaces the Search entry. (Clarifies the earlier conflict between "tab switch = replace" and "Search Back leaves for the previous screen") |
 | Vault type chip, kind chip, filter, sort, search query | `replace` |
 | Open detail | **push** on phone and tablet portrait; `replace` in the desktop/landscape split (Back doesn't walk through every row clicked) |
 | Open edit form (`edit=1`) | push |
 | Sub-form from a form (e.g. F-BANK from F-CARD-DEBIT) | push; returning pops |
+| Settings, settings section, My details, Update all | push (they are routed pages, not tabs) |
 | Deep link into a detail (phone) | A synthetic list entry is inserted beneath it, so Back goes to the list, not out of the app |
-| Sheets, dialogs, palette, file viewer | No history entry (Android Back closes them through the back handler) |
+| Sheets, dialogs, palette, file viewer, and full-screen overlay pages without a route (O-SHARE and O-LINK-PICKER on phone, the T3 page: no URL may start a destructive flow, IA §5.1.6) | No history entry (the Android back handler closes them; see §6.3 for the PWA) |
+| **Invariant (phone)** | Below any non-Home tab root there is Home. Back from a tab root other than Home always lands on Home, never outside the app. In the Capacitor app this already holds through the Home fallback (§6.0); in the installed PWA it needs a Home entry beneath tab roots [assumed mechanism; `technical/architecture.md` decides, P5 check] |
 
-### 6.2 Android (Capacitor shell and installed PWA): back order, innermost first; one press = one step
+### 6.2 Android app (Capacitor): back order, innermost first; one press = one step
 0. **Busy operation** (O-SHARE encrypting/uploading, O-EXPORT, O-RESTORE, T3 erasing/deleting, unlock in progress): Back does nothing and announces "<Creating link / Exporting / Erasing>… Please wait". Esc on desktop behaves the same [FP-13]
 1. Soft keyboard (system)
 2. Open menu, popover, select or tooltip
 3. **Confirm dialog** → closes it **without acting** (R-DEST)
 4. Full-screen file viewer
-5. Bottom sheet (capture, mark paid, share, filters, link picker). A dirty capture sheet → "Discard draft?"
+5. Bottom sheet or full-screen overlay page (capture, mark paid, filters, pins; O-SHARE and O-LINK-PICKER on phone; the T3 page → back to Settings › Data & backup). A dirty capture sheet → "Discard draft?"
 6. Selection mode (Documents) → exits selection
 7. Edit form → back to detail, with the discard guard if dirty (a sub-form returns to its parent form with the parent's draft kept)
 8. Detail → list (the list's scroll position and filter are restored)
-9. Search with the keyboard closed → previous screen (the query is kept for the next visit; Back does not spend a press clearing it) [SE-01]
-10. Tab root other than Home → **Home** (`replace`)
-11. Home → "Press back again to exit" (announced politely), then exit within 2 s (SHELL-30 kept; dropping it is listed for the owner, `rationale.md` §9) [NV-03]
-Gate screens: recovery → password screen → exit (LK-16 kept).
+9. Pushed page (Settings section → Settings index → previous screen; My details, Update all → previous screen)
+10. Search with the keyboard closed → the screen Search was opened from (the query is kept for the next visit; Back does not spend a press clearing it) [SE-01]
+11. Tab root other than Home (Vault, Money) → **Home**
+12. **Home only:** "Press back again to exit" (announced politely), then exit on a second press within 2 s (SHELL-30 kept; **owner decision G2 #8**) [NV-03]. No other screen ever exits on Back.
+Gate screens: recovery → password screen → exit (LK-16 kept). The lock screen is the only screen outside Home where Back can leave the app, as today.
 
-### 6.3 Desktop browser and iOS standalone PWA
-- **Desktop browser:** Back and Forward follow §6.1's history; the Android back handler steps don't apply. Esc closes overlays (step 2–5 equivalents).
+### 6.3 Installed PWA on Android, desktop browser, iOS standalone PWA
+- **Installed PWA and mobile browser on Android:** the system Back is the browser's history Back (§6.0). Steps 7–11 hold through §6.1's history model. Leaving the app happens
+  only by pressing Back at Home (the browser's own behaviour; there is no double-press there, because the exit toast exists only in the native app). Open overlays (steps 2–5)
+  have no history entry, so a Back press with a sheet open would navigate the page underneath: **open question N-1** (default: phone-width overlays add a transient history
+  state, with no URL change, so Back closes them first; P5 check).
+- **Desktop browser:** Back and Forward follow §6.1's history; the Android steps don't apply. Esc closes overlays (step 2–5 equivalents).
 - **iOS standalone PWA** (no system Back): **every non-root screen shows a visible ‹ Back** (detail, edit form, sub-form, settings section, My details, Update all, T3 page,
-  share page). No flow depends on edge-swipe history.
+  share page, Search when pushed). No flow depends on edge-swipe history.
 
 ## 7. Deep links
 See `information-architecture.md` §5.3. Shell rules:
@@ -196,7 +238,7 @@ See `information-architecture.md` §5.3. Shell rules:
 ## 8. Shell-level states
 | State | Phone | Desktop | Behaviour |
 |---|---|---|---|
-| **Locked** | Gate screen (S-LOCK) replaces the shell; no tab bar | Same, centred | Re-masking happens on lock (R-PRIV §3.4). Pending deep link held. **Unsaved form data is discarded** (the gate unmounts the app) and a notice says so after unlock; **pending undos become final** (`interaction-rules.md` §5.7, §7.2) [FP-2, UN-04]. Focus and announcements per `interaction-rules.md` §13 [ST-02] |
+| **Locked** | Gate screen (S-LOCK) replaces the shell; no tab bar | Same, centred | Re-masking happens on lock (R-PRIV §3.4). Pending deep link held. **Unsaved form data is discarded** (G2 #2) and a notice says so after unlock; **pending undos become final** (`privacy-security.md` §6–§7; `interaction-rules.md` §7.2) [FP-2, UN-04]. Focus and announcements per `interaction-rules.md` §13 [ST-02] |
 | **Store loading** | Destination skeleton chosen by **exact route** (fixes B12): list rows, Money sections, Home groups | Same in each pane | Tab bar active. Search accepts input. Skeletons `aria-hidden`, container `aria-busy` |
 | **Offline** | Sync icon shows "Offline · N pending" and the change is announced. A one-line banner appears **only** on screens whose actions need a connection (Shared links, share page, Settings › Security sessions, sign out) | Same | Everything else works offline (store is local). Server-only actions stay **focusable `aria-disabled`** with visible reason text ("Needs a connection") [ST-01] |
 | **Sync failed** | Sync icon shows the failed state. Tapping it → retry | Same | Live region announces it |

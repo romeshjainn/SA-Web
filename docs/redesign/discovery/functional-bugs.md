@@ -26,6 +26,7 @@ Legend: **FE** = presentation-layer fix possible during P5 · **PROTECTED** = to
 | B17 | **Undo toast (4 s) is shorter than the store's undo window (10 s)** | Sonner default; `lib/vault-store-core.ts:150` | Minor | FE (R-DEST) |
 | B18 | **"Add bill" with "Already paid" leaves outstanding unchanged** (may be intended) | `use-bill-actions.tsx:223-232` | ? | Owner decision |
 | B19 | **Pending file/share cleanups are cancelled on session end without running**, so deleted files may stay orphaned in storage (found in P2) | `lib/vault-store-core.ts:847-851` | Minor | PROTECTED (backend phase) |
+| B20 | **Deleting a contact leaves its id in the profile** (`emailId`, `phoneId`, `altPhoneId`); the contact cascade clears credentials and bank accounts only. UI must render a dangling id as "None" (found in P4b) | `lib/vault-store-core.ts:219-230` | Minor | PROTECTED (backend phase; UI mitigation in redesign) |
 
 Owner decision requested at G1: should FE-class bugs be fixed **as part of the redesign** (P5, recommended, since most are rebuilt anyway),
 or as separate work? PROTECTED items (B2, B15 conversion) wait for explicit approval or the backend phase. Meanwhile the redesigned UI must

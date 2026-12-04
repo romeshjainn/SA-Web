@@ -35,6 +35,15 @@ where older wording survives, read it with these substitutions (tap counts are u
 - **Mark paid / Mark done** is a labelled trailing button; the row stays in place, struck through, with "Paid · Undo" until you leave the screen.
 - Tap counts for Vault paths are given as **remembered / not remembered** where they differ (critique 4.9).
 
+### 0.1b G2 decisions (2026-12-04): how to read affected step text
+Owner decisions in `decisions-g2.md` are binding. Lines below that still mention an owner question read as follows (rewritten where the behaviour or a tap count changed):
+- **Privacy mode is per device** (G2 #3): it never changes another device. Wherever a flow says "on every device" or "on all devices", read "on this device".
+- **S-LOCK autofocuses the master-password field on every size** (G2 #1): phone unlock is **1 + t**, as today.
+- **Locking discards unsaved work** (G2 #2), with the Settings line and the notice after unlock (`privacy-security.md` §7).
+- **Mark paid without a statement:** "Also set amount owed to ₹0" is ticked by default when paid ≥ owed (G2 #4).
+- **Credit card numbers follow privacy mode** (G2 #5). **Joint holder** is shown when stored and optionally editable (G2 #6). **UPI ID** is in the bank-details block and has its own Copy (G2 #9).
+- **Android Back:** double press to exit only at Home; every sub-screen goes back one screen (G2 #8, `navigation.md` §6).
+
 ### 0.2 Shared edge paths (apply to every flow unless the flow says otherwise)
 Each flow lists only the edge paths that behave differently, or that matter most for that job. These shared definitions are referenced as `[EP-x]`.
 
@@ -42,12 +51,12 @@ Each flow lists only the edge paths that behave differently, or that matter most
 |---|---|---|
 | **EP-PRIV** | Privacy on (default) | S2 shown as `•••• 4821`, S3 as `₹ ••••`, S4 as `••••` with the label visible. S1 is always `••••••••`, even with privacy off. **Copy never needs reveal.** Reveal = toggle "Show <field>", **one value per screen** (a new reveal re-masks the previous one; privacy on clears all), re-masks on close, navigation, lock, app hidden or after 30 s; the countdown pauses on focus/hover and offers "Keep shown". Single money values can be shown while privacy stays on (`interaction-rules.md` §6) |
 | **EP-COPY** | Any copy | Toast + live region "Copied <field> for <item>". Clipboard line: "Clears in 30 s" only when clearing is guaranteed, otherwise "Clear your clipboard when you're done" (D-1 approved). Button shows a check for 1.5 s. Haptic on phone. Copy calls `markAccessed` (feeds "recently used"). Failure: toast "Couldn't copy <field>" (SHELL-25) |
-| **EP-LOCK** | Vault locks mid-flow (idle timer, app hidden, Lock in another tab) | S-LOCK replaces the shell. **The URL stays as it was**, so after unlock the same screen renders (list filter, `?q=`, `?id=`, `&edit=1`). Reveals are reset. **Verified in code:** the gate renders the app only while unlocked (`components/lock/vault-gate.tsx:83-84`), so everything not in the URL is lost: open sheets (capture, mark paid, share), form edits, upload queue, scroll position. **Revised:** after unlock a notice says what was discarded; pending undos became final when the store was disposed (`vault-store-core.ts:867-885`). Keeping drafts is owner question FP-2 |
+| **EP-LOCK** | Vault locks mid-flow (idle timer, app hidden, Lock in another tab) | S-LOCK replaces the shell. **The URL stays as it was**, so after unlock the same screen renders (list filter, `?q=`, `?id=`, `&edit=1`). Reveals are reset. **Verified in code:** the gate renders the app only while unlocked (`components/lock/vault-gate.tsx:83-84`), so everything not in the URL is lost: open sheets (capture, mark paid, share), form edits, upload queue, scroll position. **Revised:** after unlock a notice says what was discarded; pending undos became final when the store was disposed (`vault-store-core.ts:867-885`). Drafts are not kept (owner decision G2 #2; `privacy-security.md` §7) |
 | **EP-OFFLINE** | No connection | The store is local, so retrieve, copy, reveal, edit, mark paid and balance updates work. The sync icon shows "Offline · N pending". Server actions stay focusable (`aria-disabled`) with the visible reason "Needs a connection": create/revoke share, sessions, delete account, sign out |
 | **EP-EMPTY** | No items of that type | One sentence of purpose + the type's add action (`screens.md` per view) |
 | **EP-NORES** | Filter or search finds nothing | In-view filter: global matches appear inline first ("Elsewhere in your vault (N)"), then "Nothing matches “q” here" + Clear + "Search everywhere". Global search: "Add “q” as a note" |
 | **EP-MISSING** | The item lacks the value the flow needs | **Specified (revised):** the slot keeps its position, shows "No CVV", is focusable `aria-disabled` and announces "No CVV saved for <item>"; the detail shows an "Add CVV" alert (`interaction-rules.md` §3) |
-| **EP-BACK** | Android back | Innermost first (`navigation.md` §6): keyboard → menu → confirm (closes **without acting**) → file viewer → sheet (dirty capture → "Discard draft?") → selection mode → edit form (discard guard) → detail → list (scroll and filter restored) → Search leaves (query kept) → non-root tab → Home → "Press back again to exit". **Busy operations** (share upload, export, restore, erase, unlock): Back does nothing and announces "…Please wait" |
+| **EP-BACK** | Android back | Innermost first (`navigation.md` §6): keyboard → menu → confirm (closes **without acting**) → file viewer → sheet (dirty capture → "Discard draft?") → selection mode → edit form (discard guard) → detail → list (scroll and filter restored) → Search leaves (query kept) → non-root tab → Home → "Press back again to exit" (**Home only**, G2 #8). **Busy operations** (share upload, export, restore, erase, unlock): Back does nothing and announces "…Please wait" |
 | **EP-DIRTY** | Leaving a form with unsaved changes | Neutral O-DISCARD "Discard changes to <item>?" · **Keep editing** (default) · Discard. Swipe-to-dismiss is disabled while dirty. `beforeunload` guard on web |
 | **EP-SYNC** | The same item was changed on another device | Store keeps one edit and shows the existing toast "An item was edited on two devices…", naming which edit was kept (SHELL-22). Notes have the conflict banner Keep mine / Use theirs / Save as new (NOTE-23). An item deleted elsewhere while open → the detail **stays** and shows "This item was deleted on another device" + Back to list (revised, ST-05) |
 | **EP-UNDO** | T1 action (delete, mark paid, balance edit, archive) | No confirm. **Revised per ruling D-10:** deletes **without** files or live share links and every non-delete T1 action → persistent undo toast (until closed or replaced) and "Undo last change" for the session; deletes **with** files or live share links → the toast states the real 10 s deadline, bound to the store's timer, then "Too late to undo: the files were removed". Cascade named. Lock or sign-out makes pending undos final. Balance and mark-paid undo keep the store refusal "Can't undo. A balance has changed since then." |
@@ -60,8 +69,8 @@ Each flow lists only the edge paths that behave differently, or that matter most
 **Trigger:** "I know it's in there somewhere." Very frequent entry point for J1, J2, J3 and J10.
 
 **Phone**
-1. Tap **Search** tab (1) → S-SEARCH opens with the keyboard up (the one allowed phone autofocus). Or tap the search field at the top of S-HOME (1), same screen.
-2. Zero state (no query): Pinned (≤4) · Recently used (≤8) · suggested commands. Each row already has its inline copy actions, so a repeat job can finish here with (2).
+1. Tap **Search** tab (1) → S-SEARCH opens with the keyboard up (one of the allowed phone autofocus cases). Home has no search field (02b A16; P5 hypothesis H-1).
+2. Zero state (no query): Go to shortcuts · Recently used (5, frozen) · suggested commands; pins stay on Home (`navigation.md` §2.2). Each row already has its inline copy actions, so a repeat job can finish here with (2).
 3. Type `+t`. Results appear grouped by type in Vault order, ≤5 per group, "Show all N <type>". Type chips appear above the results.
 4. Act inline: e.g. **Copy password** (2). Or tap the row (2) → the object's detail (D-*) in its Vault view.
 5. Android back: first press clears the query, the second returns to Home.
@@ -128,9 +137,9 @@ E3 is the union of three jobs. Each has a full flow below: **passwords → J1**,
 
 **Taps:** today 3 + swipes through the carousel (`inventory-c.md` T8) → new **1–3**, no swipes.
 
-**Privacy:** account number S2 `•••• 1234`. Balance on the row S3. UPI ID and customer ID S2 inside D-BANK. "All details" copies the full, unmasked block. That is explicit user intent, but the block's contents are not defined (FP-25).
+**Privacy:** account number S2 `•••• 1234`. No balance on Vault rows (amount rule). UPI ID (own Copy, G2 #9) and customer ID S2 inside D-BANK. "All details" copies the full, unmasked block (explicit user intent; contents defined in `screens.md` S-VAULT[bank], FP-25 resolved).
 
-**Edge paths:** *no IFSC saved* → [EP-MISSING]. *Joint holder* only shown when stored (G1 #10). [EP-OFFLINE] works. [EP-LOCK] after ⇄ if hide-lock is "Immediately" (FP-3).
+**Edge paths:** *no IFSC saved* → [EP-MISSING]. *Joint holder* only shown when stored (G1 #10), editable as an optional field (G2 #6). [EP-OFFLINE] works. [EP-LOCK] after ⇄ if hide-lock is "Immediately" (FP-3).
 
 ---
 
@@ -164,7 +173,7 @@ Today (a) More → Money → row → type → Enter = 3 (`inventory-c.md` T2) �
 - *Offline* → **Create link** disabled with "Needs a connection". Files not yet uploaded are unticked and disabled in O-SHARE (SH-16).
 - *HEIC file* → preview panel "Preview isn't available for HEIC photos. Download to view" (no conversion promise).
 - *File not cached offline* → "This file isn't available offline" on open or download.
-- *Locked during upload* → [EP-LOCK]: the share is not created, and O-SHARE is gone after unlock (not in the URL). The user starts again. **Not specified** in `screens.md` (FP-2).
+- *Locked during upload* → [EP-LOCK]: the share is not created, and O-SHARE is gone after unlock (not in the URL). The user starts again; the notice after unlock says "RomOS locked, so the share link for Passport wasn't created" (`privacy-security.md` §7.2; G2 #2).
 - *Back while encrypting/uploading* → close is blocked today. The Android back order doesn't say what Back does in that state (FP-13).
 - *Share placement:* W9b shows a visible **Share…** button; the `screens.md` template puts Share in ⋯. E5 needs the visible button (FP-9).
 - Capture and revoke are in **J9 / "Document lifecycle"** below.
@@ -303,7 +312,7 @@ Same control on S-MONEY › Bills & dues (the single bill list) and D-CARD's Bil
 - Feedback: the row updates in place, haptic, toast "HDFC Regalia bill marked paid · Undo" (persistent until closed, [EP-UNDO]). If the card has an autopay account, the toast also offers **Update HDFC Savings balance** (manual entry, no computed value, F7).
 
 **B. Card bill with no recorded statement**
-*Phone:* row shows the due date and "No amount yet" (assumed wording, FP-24) → **Mark paid** (1) → O-MARK-PAID bottom sheet "Record payment": Amount (prefilled from owed) · Paid on (today) · **Also set amount owed to ₹0** (on when the amount ≥ owed: Q-1 default) → **Save** (2).
+*Phone:* row shows the due date and "No amount yet" (assumed wording, FP-24) → **Mark paid** (1) → O-MARK-PAID bottom sheet "Record payment": Amount (prefilled from owed) · Paid on (today) · **Also set amount owed to ₹0** (on when the amount ≥ owed: owner decision G2 #4) → **Save** (2).
 If owed is unknown, type the amount `+t`.
 *Desktop:* **Mark paid** (1) → popover → **Save** (2).
 - Stored result: exactly today's "Add bill + Already paid" save (CRD-12), plus CRD-11's save when the checkbox is on. Nothing new is stored (README UI-composition ruling).
@@ -334,7 +343,7 @@ S-HOME › Needs you → **Mark paid** (1). A recurring bill advances: toast "Ne
 
 **Phone**
 1. S-HOME money line: "Net after card dues ₹ ••••" · "Updated 3 days ago" · **Update balances**. With privacy **off**: the amount is visible, **0 taps**.
-2. With privacy **on** (default): there is **no per-value reveal** on the money line in `screens.md`. The only way is the top-bar privacy toggle (1), which reveals every S2–S4 value on every device (FP-4, FP-5).
+2. With privacy **on** (default): **Show amount** on the money line (1) reveals that one value while privacy stays on (FP-4 resolved). The top-bar privacy switch (1) shows every S2–S4 value **on this device only** (G2 #3).
 3. Detail: tap the line or **Money** tab (1) → S-MONEY headline + breakdown "In accounts, wallets and investments" − "Owed on cards" + per-section rows.
 
 **Desktop:** Home right column money line, or Money in the sidebar (1).
@@ -444,7 +453,7 @@ S-HOME › Needs you → **Mark paid** (1). A recurring bill advances: toast "Ne
 #### Share bank details
 *Phone:* Vault (1) → **Bank accounts** chip (2) → row (3) → D-BANK **Share details** (4) → system share sheet. Or copy the block from the row: **All details** (3).
 Today: More → Bank Accounts → swipe → Share = 3 + swipes (`inventory-c.md` T8) → new **4** (share sheet) / **3** (copy block). **+1 tap** for the share-sheet path; no swipes.
-What the shared text contains (today: full account number, holder, IFSC, bank, branch, type; no UPI) is **not defined** in `screens.md` (FP-25).
+The shared text is the block defined in `screens.md` S-VAULT[bank]: bank, holder, account no., IFSC, branch, and **the UPI ID when stored** (G2 #9; today's text has no UPI). FP-25 resolved.
 
 ---
 
@@ -482,7 +491,7 @@ What the shared text contains (today: full account number, holder, IFSC, bank, b
 2. Effect, immediately and without reload, on the current screen and every other one: privacy **on** masks S2–S4 everywhere (rows, details, card faces, search, Home, Money, forms, %), privacy **off** shows S2–S4. **S1 stays masked either way.**
 3. Live region: "Privacy on: numbers and amounts hidden. Passwords always stay hidden." / "Privacy off: numbers, amounts and personal details shown. Passwords and CVVs stay hidden."
 4. Also: palette command "Turn privacy on/off"; Settings › Privacy switch (same preference, with the full explanation).
-- **The preference is synced** (`preferences.maskByDefault`, SHELL-17/ST-19). Turning it off on the desktop also turns it off on the phone. The flows and the toggle copy don't say so (FP-5).
+- **Per device** (owner decision G2 #3): a device-local preference, **on** for a device that has never set it. Turning it off at the desk leaves the phone private. The synced `maskByDefault` is no longer used by the UI (`privacy-security.md` §2). FP-5 resolved.
 
 **One-at-a-time reveal**
 1. In D-CARD: **Show card number** (1) → the field **and the card face** show the full number, with "Hides in 30 s".
@@ -589,7 +598,7 @@ Same page pattern (O-T3-DELETE), entry **only** Settings › Data & backup › D
 
 ### X1 · Privacy toggle and one-at-a-time reveal with auto re-mask
 See **J11**. Summary sequence on phone, privacy on:
-D-DOC (Passport) → **Show passport number** (1) → face + field revealed, "Hides in 30 s" → (a) 30 s pass → re-masked, announced; or (b) **Show** on Details › DOB (2) → passport number re-masks (G1 #3; unspecified, FP-6); or (c) Back → re-masked; or (d) app hidden → re-masked; or (e) top-bar toggle to "Shown" (1) → S2–S4 visible everywhere, **on all devices** (FP-5), S1 still masked.
+D-DOC (Passport) → **Show passport number** (1) → face + field revealed, "Hides in 30 s" → (a) 30 s pass → re-masked, announced; or (b) **Show** on Details › DOB (2) → passport number re-masks (G1 #3; unspecified, FP-6); or (c) Back → re-masked; or (d) app hidden → re-masked; or (e) top-bar switch to "Privacy off" (1) → S2–S4 visible on every screen **of this device only** (G2 #3), S1 still masked.
 
 ### X2 · First run: empty vault
 1. S-LOGIN: temporary password `+t` → **Sign in** (1) → S-LOGIN-SETUP: new sign-in password + confirm `+t` → **Continue** (2).
@@ -604,11 +613,11 @@ D-DOC (Passport) → **Show passport number** (1) → face + field revealed, "Hi
 ### X3 · Unlock after auto-lock and return to where the user was
 **Phone**
 1. Idle timeout or app hidden → S-LOCK replaces the shell. No tab bar. Reveals reset.
-2. Tap the password field (1). No autofocus on phone (RM-17, Q-6) `+t` → **Unlock** (2) (or ↵).
-3. The same URL renders: list + filter (`?filter=`, `?q=`), open detail (`?id=`), edit form (`&edit=1`, **reloaded from stored values; edits lost**). Lost: scroll position, open sheets (capture, mark paid, share, filters), the upload queue, drafts of new items (`?new=1` reopens empty), reveal state (intended).
+2. The password field already has focus and the keyboard is up (G2 #1; RM-17 withdrawn) `+t` → **Unlock** (1) (or ↵).
+3. The same URL renders: list + filter (`?filter=`, `?q=`), open detail (`?id=`), edit form (`&edit=1`, **reloaded from stored values; edits lost**). Lost: scroll position, open sheets (capture, mark paid, share, filters), the upload queue, drafts of new items (`?new=1` reopens empty), reveal state (intended). When something dirty was lost, a notice says so (`privacy-security.md` §7.2).
 4. A deep link (notification) that arrived while locked is held and restored after unlock.
 **Desktop:** autofocus on the field `+t` ↵ (0 clicks). Same restoration. Lock is broadcast to every tab (LK-27).
-**Taps:** today 1 + t (autofocus; `inventory-a.md` T6) → new phone **2 + t**, desktop **0–1 + t**.
+**Taps:** today 1 + t (autofocus; `inventory-a.md` T6) → new phone **1 + t** (G2 #1), desktop **0–1 + t**.
 **Edge paths:** *wrong password* → inline, field cleared. *Rate limit* → "Too many attempts. Try again in 24 s" (with the reason). *Forgot* → S-RECOVERY → Back returns to S-LOCK. *Offline* → "Offline. You can still unlock" (cached keys). *Session revoked while locked* → after unlock, S-SESSION-ENDED. *Unsynced changes* survive the lock (store, not UI state).
 
 ---
@@ -634,15 +643,15 @@ Confidence = how sure the new count is: **H** the steps are fully defined in scr
 | J3 Personal fact (address, DOB) | ~4 | 2+t · 3 | −1 to −2 | H |
 | J4 What needs me | 0 (incomplete) | 0 (complete) | 0 | H |
 | J5 Card bill paid, statement recorded | 1 | 1 | 0 | H |
-| J5 Card bill paid, no statement | 3+t, owed unchanged (+1–2 to clear) | 2 (or 2+t) | −1 to −3 | M (Q-1) |
+| J5 Card bill paid, no statement | 3+t, owed unchanged (+1–2 to clear) | 2 (or 2+t) | −1 to −3 | H (G2 #4 default) |
 | J5 Utility bill paid | 2 | 1 | −1 | H |
-| J6 Check money (privacy on) | ~3 | 1 (Show amount on Home) · 2 per account (Money) | −1 to −2 | H (single-value reveal, FP-4 resolved; sync scope is owner question FP-5) |
+| J6 Check money (privacy on) | ~3 | 1 (Show amount on Home) · 2 per account (Money) | −1 to −2 | H (single-value reveal, FP-4; per-device privacy, G2 #3) |
 | J7/E4 Update all balances (any N) | 5 | 3 (+1 per No change on touch, 0 by keyboard) | −2 | H (FP-16 resolved; No change writes nothing, FP-15) |
 | J8 Add a login | 4–6 + t | 4–6 + t, detail opens | 0 | H |
 | J8 Add a credit card | ~4–5 | ~5 (with scan; +1 from kind All) | ~0 | H (FP-17 resolved) |
 | J8/E5 Add a document, camera front + back | 8–10 + t | ~7 + t | −1 to −3 | L (camera + hide-lock, FP-3) |
 | J9 Revoke a share | 5 | 4+t search · 5 / 6 browse | −1 to +1 | H (path defined, FP-14) |
-| J9 Share bank details | 3 + swipes | 4 share sheet · 3 copy block | +1 / 0, no swipes | H (block defined; UPI inclusion owner-visible, FP-25) |
+| J9 Share bank details | 3 + swipes | 4 share sheet · 3 copy block | +1 / 0, no swipes | H (block defined incl. UPI, G2 #9) |
 | J10 Vague search incl. reminders, holdings, file names | 3+t (those types: no result) | 2+t | −1, and now possible | H |
 | J11 Privacy toggle | 1 (inconsistent) | 1 (consistent) | 0 | H |
 | J11 Reveal one value | 1 | 1 (auto re-mask, pauses on focus) | 0 | H (one-at-a-time rule, FP-6 resolved) |
@@ -652,10 +661,10 @@ Confidence = how sure the new count is: **H** the steps are fully defined in scr
 | J15 Renew insurance + attach paper | 8–10 | ~5 from Home · ~7–8 from Vault | −2 to −5 | M |
 | J16 Erase vault (T3) | ~5, one click to confirm | 5+t (7+t with backup) | 0 path, +safeguards (intended) | M (offline D-6; FP-12 resolved: page, Export the only dialog) |
 | J16 Delete account (T3) | ~5+t | 5+t | 0 | H |
-| X3 Unlock after auto-lock | 1+t | 2+t phone · 0–1+t desktop | +1 phone | L (Q-6) |
+| X3 Unlock after auto-lock | 1+t | 1+t phone · 0–1+t desktop | 0 | H (G2 #1) |
 | X2 First run to Home | ~6+t | ~6+t | 0 | H |
 
-**Reading the table:** the biggest gains are where retrieval used to need a module + detail (J1 username and site, J2 expiry, J3, J10) and the multi-surface jobs (J5 without a statement, J13, J15). Phone unlock is slower (+1) until Q-6 is decided. Revoke and bank-share are not shorter. Vault paths cost one more tap when the Vault last showed another type (critique 4.9). *Revised 02b.*
+**Reading the table:** the biggest gains are where retrieval used to need a module + detail (J1 username and site, J2 expiry, J3, J10) and the multi-surface jobs (J5 without a statement, J13, J15). Phone unlock is unchanged (autofocus kept, G2 #1). Revoke and bank-share are not shorter. Vault paths cost one more tap when the Vault last showed another type (critique 4.9). *Revised 02b.*
 
 ---
 
@@ -706,10 +715,10 @@ Category tags: `[swipe]` swipe-only step · `[hidden]` frequent action behind Mo
 | FP | Status | Where |
 |---|---|---|
 | FP-1 | Resolved: inline **Open site** on password rows; palette "Open" = item, "Open site" = site | `interaction-rules.md` §3; `navigation.md` §2.4 |
-| FP-2 | Partly: behaviour stated + post-unlock notice; keeping drafts = **owner question** | `interaction-rules.md` §5.7; `rationale.md` §9 |
+| FP-2 | **Resolved (G2 #2):** discard on lock, honest Settings line, notice after unlock | `privacy-security.md` §6–§7 |
 | FP-3 | Partly: honest "Immediately" wording; P5 device check = **owner question** | `screens.md` S-SET-SECURITY; `rationale.md` §9 |
 | FP-4 | Resolved: single money values can be shown while privacy is on | `interaction-rules.md` §6 |
-| FP-5 | **Owner question** (synced vs device-local; D-8 allows device-local) | `rationale.md` §9 |
+| FP-5 | **Resolved (G2 #3):** per device, device-local preference, on by default | `privacy-security.md` §2 |
 | FP-6 | Resolved: one reveal per screen; privacy on clears all | `interaction-rules.md` §6 |
 | FP-7, FP-8 | Resolved: order frozen while visible; mark-paid row stays in place | `interaction-rules.md` §2.1 |
 | FP-9 | Resolved: Share… and Open full screen in D-DOC's primary block | `screens.md` §3 |
@@ -721,12 +730,12 @@ Category tags: `[swipe]` swipe-only step · `[hidden]` frequent action behind Mo
 | FP-17 | Resolved: kind All → Credit / Debit choice | `navigation.md` §3 |
 | FP-18 | Resolved: no second chip row; "Filters · N" button | `interaction-rules.md` §2.2 |
 | FP-19 | Resolved: Copy text works while hidden | `screens.md` D-NOTE |
-| FP-20 | **Owner question** Q-6 (both sides presented) | `rationale.md` §9 |
+| FP-20 | **Resolved (G2 #1):** autofocus on S-LOCK only | `interaction-rules.md` §5.5; `screens.md` S-LOCK |
 | FP-21 | Resolved: Export link in Security; "Last backup" line dropped | `screens.md` §6 |
 | FP-22 | Resolved: empty-vault zero state; digits hint | `navigation.md` §2.2 |
 | FP-23 | Resolved: palette stays open after inline actions | `navigation.md` §2.4 |
 | FP-24 | Resolved: "No amount yet" rows in Bills & dues and Needs you | `information-architecture.md` §6, §7.2 |
-| FP-25 | Resolved: block defined; UPI inclusion owner-visible | `screens.md` S-VAULT[bank] |
+| FP-25 | Resolved: block defined, UPI included when stored (G2 #9) | `screens.md` S-VAULT[bank] |
 | FP-26 | Accepted as is (Update balances in Money header and Search commands) | — |
 | FP-27 | Covered by Keep shown + device-local re-mask setting (Q-7) and SF-3 | `interaction-rules.md` §6 |
 | FP-28 | Resolved: detail-header notice when another device's edit won | `interaction-rules.md` §4 |
@@ -755,5 +764,5 @@ tier map and undo window (`interaction-rules.md` §7), function behaviours (`fun
 5. A card bill without a statement shows "No amount yet" in Needs you (FP-24).
 6. Whether the Android camera, file chooser and share sheet trigger `visibilityState = hidden` in the Capacitor shell (FP-3).
 7. Erase works offline (D-6), and the T3 counts are computable from store state (D-7).
-8. Q-1 default (owed set to ₹0 when the paid amount ≥ owed), Q-2 (no prefill), Q-6 (no autofocus on phone) as written in `rationale.md` §9.
+8. Q-2 (no prefill) as written in `rationale.md` §9. Q-1 and Q-6 are now owner decisions (G2 #4: owed set to ₹0 by default when paid ≥ owed; G2 #1: S-LOCK autofocus), no longer assumptions.
 9. The first-run sequence (temporary password → sign-in password → master password → recovery key) follows today's gate (LK-10–12, LK-20). The welcome-block handover is assumed (FP-29).
