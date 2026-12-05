@@ -1,22 +1,27 @@
-import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
-import { stampBuild } from "./lib/ota/stamp";
-import { securityHeaderRules } from "./lib/security/headers";
 
-const isDev = process.env.NODE_ENV === "development";
-
-const ownAddresses = Object.values(networkInterfaces()).flatMap((entries) => (entries ?? []).map((entry) => entry.address));
-
-const build = isDev ? undefined : stampBuild();
-
+// ADR-0002: cacheComponents/partialPrefetching are off. Every HTML response carries a
+// per-request CSP nonce (src/proxy.ts), which requires dynamic rendering anyway.
 const nextConfig: NextConfig = {
-  env: build,
-  cacheComponents: true,
-  partialPrefetching: true,
-  experimental: { staleTimes: { dynamic: 300, static: 300 } },
-  allowedDevOrigins: isDev ? ownAddresses : undefined,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  reactStrictMode: true,
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  // Static assets bypass src/proxy.ts; give them the non-CSP baseline (Phase 01 review).
+  async headers() {
+    const base = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+      ...(process.env.NODE_ENV === "production"
+        ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
+        : []),
+    ];
+    return [
+      { source: "/_next/static/:path*", headers: base },
+      { source: "/favicon.ico", headers: base },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -24,9 +29,6 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
-  },
-  async headers() {
-    return securityHeaderRules({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, isDev, build });
   },
 };
 

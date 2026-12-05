@@ -1,0 +1,9 @@
+# Minimal Supabase CLI config (no secrets). Local `supabase start` is not used (no Docker,
+# ADR-0002); this file exists so `supabase link` / `supabase db push` work against a hosted project.
+project_id = "personal-vault"
+
+[db]
+major_version = 15
+
+[db.migrations]
+enabled = true

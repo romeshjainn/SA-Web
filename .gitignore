@@ -1,45 +1,43 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# copied from node_modules by scripts/copy-ocr-assets.mjs
-/public/ocr/*.wasm
-/public/pdfjs/
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
+# dependencies and build output
+node_modules/
+.next/
+out/
+build/
+coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
+
+# environment and secrets (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# local databases / supabase local state
+supabase/.branches/
+supabase/.temp/
+*.sqlite
+*.db
+
+# editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# agent worktrees and scratch
+../pv-wt-*/
+.scratch/
+tmp/
+*.log
+
+# local PGlite database (dev/test data, synthetic only)
+.data/
+# local Claude Code settings (machine-specific plugin enablement)
+.claude/settings.json
+.claude/settings.local.json
 next-env.d.ts
+.vercel
+npm-debug.log*
